@@ -21,6 +21,7 @@
 @code {
     private bool _authenticationChecked;
     private bool _isAuthenticated;
+    private bool _disposed;
 
     protected override async Task OnInitializedAsync()
     {
@@ -36,8 +37,18 @@
 
     private async void OnAuthenticationStateChanged(Task<AuthenticationState> authStateTask)
     {
-        ApplyAuthState(await authStateTask);
-        await InvokeAsync(StateHasChanged);
+        // This signature is fixed by the event, so an exception here would reach
+        // the process. The circuit can also go away between the two awaits.
+        try
+        {
+            ApplyAuthState(await authStateTask);
+            if (!_disposed)
+                await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or JSDisconnectedException)
+        {
+            // Circuit gone while the sign-in state changed.
+        }
     }
 
     private void ApplyAuthState(AuthenticationState state)
@@ -54,6 +65,7 @@
 
     public void Dispose()
     {
+        _disposed = true;
         AuthStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
     }
 }

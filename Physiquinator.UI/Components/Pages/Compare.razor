@@ -31,21 +31,23 @@ else if (_sessionA is null || _sessionB is null)
 }
 else
 {
-    <MudStack Spacing="2" Class="compare-page-links">
-        <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" StartIcon="@Icons.Material.Filled.ChevronRight" OnClick="@(() => GoSession(_sessionA.Id))">
-            @($"Open A: {_sessionA.PlanName}")
-        </MudButton>
-        <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" StartIcon="@Icons.Material.Filled.ChevronRight" OnClick="@(() => GoSession(_sessionB.Id))">
-            @($"Open B: {_sessionB.PlanName}")
-        </MudButton>
-    </MudStack>
-    <SessionCompareView @ref="_view"
-                        SessionA="_sessionA"
-                        SessionB="_sessionB"
-                        SetsA="_setsA"
-                        SetsB="_setsB"
-                        BodyweightKgA="_bodyweightA"
-                        BodyweightKgB="_bodyweightB" />
+    <div class="app-fab-page-padding">
+        <MudStack Spacing="2" Class="compare-page-links">
+            <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" StartIcon="@Icons.Material.Filled.ChevronRight" OnClick="@(() => GoSession(_sessionA.Id))">
+                @($"Open A: {_sessionA.PlanName}")
+            </MudButton>
+            <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" StartIcon="@Icons.Material.Filled.ChevronRight" OnClick="@(() => GoSession(_sessionB.Id))">
+                @($"Open B: {_sessionB.PlanName}")
+            </MudButton>
+        </MudStack>
+        <SessionCompareView @ref="_view"
+                            SessionA="_sessionA"
+                            SessionB="_sessionB"
+                            SetsA="_setsA"
+                            SetsB="_setsB"
+                            BodyweightKgA="_bodyweightA"
+                            BodyweightKgB="_bodyweightB" />
+    </div>
 }
 
 @code {

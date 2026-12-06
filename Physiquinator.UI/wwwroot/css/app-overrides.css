@@ -2391,6 +2391,12 @@ button.plan-card__start,
 
 /* Plan add exercise input form */
 .plan-add-exercise { display:flex; align-items:center; gap:8px; margin-top:12px; width:100%; min-width:0; }
+/* Phone widths put the fixed Save FAB in the bottom-right corner, over the
+   right end of this row. Inset the row so the Add button never sits under the
+   FAB, at any scroll position. */
+@media (max-width: 768px) {
+  .plan-add-exercise { padding-right: 56px; }
+}
 .plan-add-exercise__input { flex:1 1 0; min-width:0; }
 .plan-add-exercise__input .mud-input-control { min-width:0; }
 .plan-add-exercise__btn.mud-button-root {

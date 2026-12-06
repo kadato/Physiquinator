@@ -1,4 +1,6 @@
+@using Microsoft.Extensions.DependencyInjection
 @using Microsoft.JSInterop
+@using Physiquinator.Core.Services
 @using Physiquinator.UI
 
 @if (_ready)
@@ -47,6 +49,9 @@ else
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
+
+    [Inject]
+    private IServiceProvider Services { get; set; } = default!;
 
     [Inject]
     private ILogger<App> Logger { get; set; } = default!;
@@ -99,6 +104,28 @@ else
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "PageHide hook install failed");
+        }
+
+        // Run first-launch initialization behind the splash and write the result
+        // to Cache Storage before the UI opens. That step sets the theme, loads
+        // the schedule, and seeds demo data.
+        //
+        // Without this save, the seed flags land in localStorage immediately
+        // while the database file only changes on the autosave timer. A reload
+        // between the two restores the pre-seed file with the flags already set,
+        // leaving an empty app that never seeds again.
+        //
+        // Resolved through the provider, not injected. Resolving it during
+        // component construction would construct AppDatabase before the restore
+        // above, and SQLite would keep the empty pre-restore file open.
+        try
+        {
+            await Services.GetRequiredService<AppInitializationService>().EnsureInitializedAsync();
+            await Persistence.SaveAllAsync(force: true);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Initial database save failed");
         }
 
         _ = StartAutosaveLoopAsync();
@@ -160,7 +187,11 @@ else
     {
         try
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(20));
+            // The save itself is skipped when the database file is unchanged, so a
+            // short interval is cheap. It bounds what a reload or tab close can
+            // lose to about two seconds. The pagehide hook is the fast path, but
+            // its async interop does not always finish while the page tears down.
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
             while (await timer.WaitForNextTickAsync())
             {
                 try

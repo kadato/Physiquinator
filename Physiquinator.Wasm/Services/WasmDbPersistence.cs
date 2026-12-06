@@ -15,6 +15,13 @@ public sealed class WasmDbPersistence(IJSRuntime js, ILogger<WasmDbPersistence> 
     private const string ModulePath = "./js/wasm-persist.js";
     private IJSObjectReference? _module;
 
+    // Stamp of the bytes last written to Cache Storage, per database file. The
+    // autosave timer runs every 2 s, so without this an idle tab would
+    // checkpoint and re-upload the whole database at that rate.
+    private readonly Dictionary<string, FileStamp> _exported = [];
+
+    private readonly record struct FileStamp(DateTime WrittenUtc, long Length);
+
     public async Task<IReadOnlyList<string>> RestoreAllAsync(CancellationToken cancellationToken = default)
     {
         try
@@ -47,7 +54,11 @@ public sealed class WasmDbPersistence(IJSRuntime js, ILogger<WasmDbPersistence> 
     }
 
     /// <summary>Writes every wasm-filesystem database file back into Cache Storage.</summary>
-    public async Task SaveAllAsync(CancellationToken cancellationToken = default)
+    /// <param name="force">
+    /// Writes even when the file stamp is unchanged. The pagehide/visibility hook
+    /// uses this so a write from the last few seconds is never skipped.
+    /// </param>
+    public async Task SaveAllAsync(bool force = false, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -63,6 +74,11 @@ public sealed class WasmDbPersistence(IJSRuntime js, ILogger<WasmDbPersistence> 
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
+                    // Checking the stamp before the checkpoint keeps an idle
+                    // tab from touching the database at all.
+                    if (!force && !HasChanged(file))
+                        continue;
+
                     var checkpointConnection = new SQLite.SQLiteAsyncConnection(file);
                     await checkpointConnection.ExecuteAsync("PRAGMA wal_checkpoint(TRUNCATE);").WaitAsync(TimeSpan.FromSeconds(3), cancellationToken);
                     await checkpointConnection.CloseAsync();
@@ -75,6 +91,7 @@ public sealed class WasmDbPersistence(IJSRuntime js, ILogger<WasmDbPersistence> 
 
                 var bytes = await File.ReadAllBytesAsync(file, cancellationToken);
                 await module.InvokeVoidAsync("saveDatabase", cancellationToken, Path.GetFileName(file), bytes).AsTask().WaitAsync(TimeSpan.FromSeconds(8), cancellationToken);
+                _exported[file] = GetStamp(file);
                 logger.LogInformation("Exported {Name} to Cache Storage ({Length} bytes)", Path.GetFileName(file), bytes.Length);
             }
         }
@@ -86,6 +103,29 @@ public sealed class WasmDbPersistence(IJSRuntime js, ILogger<WasmDbPersistence> 
         {
             logger.LogWarning(ex, "Database save failed");
         }
+    }
+
+    /// <summary>
+    /// True when the main file or its WAL sidecar differ from the stamp recorded
+    /// after the last export. A WAL-only write leaves the main file untouched, so
+    /// both are compared.
+    /// </summary>
+    private bool HasChanged(string file) =>
+        !_exported.TryGetValue(file, out FileStamp exported) || GetStamp(file) != exported;
+
+    private static FileStamp GetStamp(string file)
+    {
+        var info = new FileInfo(file);
+        DateTime writtenUtc = info.Exists ? info.LastWriteTimeUtc : DateTime.MinValue;
+        long length = info.Exists ? info.Length : 0;
+
+        var wal = new FileInfo(file + "-wal");
+        if (wal.Exists && wal.LastWriteTimeUtc > writtenUtc)
+            writtenUtc = wal.LastWriteTimeUtc;
+        if (wal.Exists)
+            length += wal.Length;
+
+        return new FileStamp(writtenUtc, length);
     }
 
     /// <summary>
@@ -109,7 +149,7 @@ public sealed class WasmDbPersistence(IJSRuntime js, ILogger<WasmDbPersistence> 
     private sealed class PageHideCallback(WasmDbPersistence owner)
     {
         [JSInvokable]
-        public Task OnPageHide() => owner.SaveAllAsync();
+        public Task OnPageHide() => owner.SaveAllAsync(force: true);
     }
 
     public async Task ClearAllAsync(CancellationToken cancellationToken = default)

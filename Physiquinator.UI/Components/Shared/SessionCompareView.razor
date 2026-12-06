@@ -173,6 +173,10 @@
     private Dictionary<string, double?> _percentA = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, double?> _percentB = new(StringComparer.OrdinalIgnoreCase);
     private List<ExerciseComparisonRow> _rows = [];
+    private WorkoutSessionLogEntity? _builtSessionA;
+    private WorkoutSessionLogEntity? _builtSessionB;
+    private List<WorkoutSetLogEntity>? _builtSetsA;
+    private List<WorkoutSetLogEntity>? _builtSetsB;
 
     private string? DurationLabelA => FormatDuration(SessionA);
     private string? DurationLabelB => FormatDuration(SessionB);
@@ -203,14 +207,35 @@
         int TotalRepsB,
         int RepsDelta);
 
-    protected override void OnParametersSet() => BuildComparison();
+    protected override void OnParametersSet()
+    {
+        // The parent re-renders on unrelated state changes. Rebuilding regroups
+        // every set and parses both plan snapshots, so skip it while the inputs
+        // are the same instances. This view is read-only and never mutates them.
+        if (ReferenceEquals(SessionA, _builtSessionA)
+            && ReferenceEquals(SessionB, _builtSessionB)
+            && ReferenceEquals(SetsA, _builtSetsA)
+            && ReferenceEquals(SetsB, _builtSetsB)
+            && _rows.Count > 0)
+        {
+            return;
+        }
+
+        _builtSessionA = SessionA;
+        _builtSessionB = SessionB;
+        _builtSetsA = SetsA;
+        _builtSetsB = SetsB;
+        BuildComparison();
+    }
 
     private void BuildComparison()
     {
-        _logTypesA = BuildLogTypes(SessionA);
-        _logTypesB = BuildLogTypes(SessionB);
-        _percentA = BuildPercents(SessionA);
-        _percentB = BuildPercents(SessionB);
+        (Dictionary<string, ExerciseLogType> snapshotLogTypesA, Dictionary<string, double?> snapshotPercentsA) = ReadSnapshot(SessionA);
+        (Dictionary<string, ExerciseLogType> snapshotLogTypesB, Dictionary<string, double?> snapshotPercentsB) = ReadSnapshot(SessionB);
+        _logTypesA = snapshotLogTypesA;
+        _logTypesB = snapshotLogTypesB;
+        _percentA = snapshotPercentsA;
+        _percentB = snapshotPercentsB;
 
         var groupedA = SetsA
             .GroupBy(s => s.ExerciseName, StringComparer.OrdinalIgnoreCase)
@@ -302,24 +327,29 @@
         TotalVolumeLabelB = totalVolB > 0 ? ExerciseWeightFormatter.FormatVolumeWithUnit(totalVolB, WeightUnitService.Current) : null;
     }
 
-    private static Dictionary<string, ExerciseLogType> BuildLogTypes(WorkoutSessionLogEntity? session)
+    /// <summary>
+    /// Reads the plan snapshot once into the two per-exercise lookups the row
+    /// builder needs. The snapshot JSON used to be parsed twice per session.
+    /// </summary>
+    private static (Dictionary<string, ExerciseLogType> LogTypes, Dictionary<string, double?> Percents) ReadSnapshot(
+        WorkoutSessionLogEntity? session)
     {
-        var dict = new Dictionary<string, ExerciseLogType>(StringComparer.OrdinalIgnoreCase);
-        if (session == null) return dict;
-        var snapshot = WorkoutHistoryRepository.TryParsePlanSnapshot(session.PlanSnapshotJson);
-        if (snapshot == null) return dict;
-        foreach (var ex in snapshot.Exercises) dict.TryAdd(ex.Name, ex.LogType);
-        return dict;
-    }
+        var logTypes = new Dictionary<string, ExerciseLogType>(StringComparer.OrdinalIgnoreCase);
+        var percents = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
+        if (session == null)
+            return (logTypes, percents);
 
-    private static Dictionary<string, double?> BuildPercents(WorkoutSessionLogEntity? session)
-    {
-        var dict = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
-        if (session == null) return dict;
         var snapshot = WorkoutHistoryRepository.TryParsePlanSnapshot(session.PlanSnapshotJson);
-        if (snapshot == null) return dict;
-        foreach (var ex in snapshot.Exercises) dict.TryAdd(ex.Name, ex.BodyweightPercent);
-        return dict;
+        if (snapshot == null)
+            return (logTypes, percents);
+
+        foreach (var ex in snapshot.Exercises)
+        {
+            logTypes.TryAdd(ex.Name, ex.LogType);
+            percents.TryAdd(ex.Name, ex.BodyweightPercent);
+        }
+
+        return (logTypes, percents);
     }
 
     private static ExerciseLogType GetLogTypeFor(string name, Dictionary<string, ExerciseLogType> dict)

@@ -246,11 +246,35 @@ else
         return entries.ToArray();
     }
 
-    private void ApplyRangeAndRebuild()
+    private void ApplyRangeAndRebuild(bool resetPaging = true)
     {
         _entries = ApplyRange(_allEntries);
         BuildChartData();
-        ResetListPaging();
+        if (resetPaging)
+        {
+            ResetListPaging();
+            return;
+        }
+
+        // Single-row edits keep the reader's place in the list instead of
+        // collapsing back to the first page.
+        _loadedListCount = Math.Max(_loadedListCount, Math.Min(ListPageSize, _entries.Count));
+        _hasMoreListItems = _loadedListCount < _entries.Count;
+    }
+
+    /// <summary>
+    /// Mirrors one saved or deleted day into the cached list. The page used to
+    /// re-read every bodyweight row and rebuild the chart page from scratch for
+    /// a single edit, which also jumped the list back to its first page.
+    /// </summary>
+    private void ApplyLocalEntryChange(DateOnly date, double? bodyweightKg)
+    {
+        var updated = _allEntries.Where(e => e.DateOnly != date).ToList();
+        if (bodyweightKg is { } kg)
+            updated.Add(new BodyweightEntry(date, kg));
+        updated.Sort((a, b) => b.DateOnly.CompareTo(a.DateOnly));
+        _allEntries = updated;
+        ApplyRangeAndRebuild(resetPaging: false);
     }
 
     private IReadOnlyList<BodyweightEntry> ApplyRange(IReadOnlyList<BodyweightEntry> entries)
@@ -299,8 +323,6 @@ else
         {
             axisScale = ChartAxisScale.SuggestYAxis(maxValue);
         }
-
-        _ = ChartAxisScale.SuggestYAxisMin(minValue);
 
         var series = new ChartSeriesList
         {
@@ -396,8 +418,7 @@ else
                 async () =>
                 {
                     await HistoryRepo.UpsertBodyweightLogAsync(entry.DateOnly, kg);
-                    _allEntries = await LoadEntriesAsync();
-                    ApplyRangeAndRebuild();
+                    ApplyLocalEntryChange(entry.DateOnly, kg);
                     SyncProfileBodyweightIfToday(entry.DateOnly, kg);
                 },
                 "Entry updated.",
@@ -426,8 +447,7 @@ else
             return;
         }
 
-        _allEntries = await LoadEntriesAsync();
-        ApplyRangeAndRebuild();
+        ApplyLocalEntryChange(entry.DateOnly, null);
         if (entry.DateOnly == DateOnly.FromDateTime(DateTime.Today) && _allEntries.FirstOrDefault() is { } newest)
             UpdateProfileBodyweight(newest.BodyweightKg);
         UiFeedback.SuccessWithUndo("Entry deleted.", () => RestoreEntryAsync(entry));
@@ -438,8 +458,7 @@ else
             async () =>
             {
                 await HistoryRepo.UpsertBodyweightLogAsync(entry.DateOnly, entry.BodyweightKg);
-                _allEntries = await LoadEntriesAsync();
-                ApplyRangeAndRebuild();
+                ApplyLocalEntryChange(entry.DateOnly, entry.BodyweightKg);
                 SyncProfileBodyweightIfToday(entry.DateOnly, entry.BodyweightKg);
             },
             "Entry restored.",

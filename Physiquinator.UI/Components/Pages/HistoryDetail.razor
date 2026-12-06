@@ -324,18 +324,23 @@ else
 
     </MudStack>
 
-    @* Off-screen share card, captured to PNG by the Share button. *@
-    <WorkoutShareCard PlanName="@_session.PlanName"
-                      DateLabel="@ShareDateLabel"
-                      DurationLabel="@(DurationLabel ?? "-")"
-                      VolumeLabel="@TotalVolumeLabel"
-                      SetsLogged="@ShareSetsLogged"
-                      Exercises="@ShareCardExercises"
-                      Theme="@ShareTheme"
-                      IncludeVolume="@ShareIncludeVolume"
-                      IncludeDuration="@ShareIncludeDuration"
-                      IncludeSets="@ShareIncludeSets"
-                      IncludedExerciseNames="@ShareIncludedExerciseNames" />
+    @* Off-screen share card, captured to PNG by the Share button. Mounted only
+       while a share is in flight so a session page does not keep a second full
+       copy of every logged set in the DOM. *@
+    @if (_shareOptions != null)
+    {
+        <WorkoutShareCard PlanName="@_session.PlanName"
+                          DateLabel="@ShareDateLabel"
+                          DurationLabel="@(DurationLabel ?? "-")"
+                          VolumeLabel="@TotalVolumeLabel"
+                          SetsLogged="@ShareSetsLogged"
+                          Exercises="@ShareCardExercises"
+                          Theme="@ShareTheme"
+                          IncludeVolume="@ShareIncludeVolume"
+                          IncludeDuration="@ShareIncludeDuration"
+                          IncludeSets="@ShareIncludeSets"
+                          IncludedExerciseNames="@ShareIncludedExerciseNames" />
+    }
 }
 
 

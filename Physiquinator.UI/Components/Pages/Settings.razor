@@ -19,6 +19,7 @@
 @inject AiAssistantService AiAssistant
 @inject AiToolRegistry ToolRegistry
 @inject WeightUnitService WeightUnitService
+@inject WorkoutSessionService SessionService
 @inject IAccountService Account
 @inject IJSRuntime JS
 @implements IDisposable
@@ -808,6 +809,7 @@
     {
         RestAlertSettings.Changed += HandleSettingsChanged;
         WorkoutSchedule.Changed += HandleSettingsChanged;
+        SessionService.AppActivated += OnAppActivated;
         _overlayPermissionGranted = RestNotifications.HasOverlayPermission();
         _currentVersion = AppUpdateService.CurrentVersion.ToString();
         _autoCheckEnabled = AppUpdateSettings.AutoCheckEnabled;
@@ -815,17 +817,20 @@
     }
 
     /// <summary>
-    /// Re-checks the overlay permission on every render so the status updates
-    /// after the user returns from the system settings screen.
+    /// The permission changes in the system settings screen, outside the app,
+    /// so re-read it when the app comes back to the foreground instead of on
+    /// every render.
     /// </summary>
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private void OnAppActivated(object? sender, EventArgs e) => _ = InvokeAsync(RefreshOverlayPermissionAsync);
+
+    private async Task RefreshOverlayPermissionAsync()
     {
         var granted = RestNotifications.HasOverlayPermission();
-        if (granted != _overlayPermissionGranted)
-        {
-            _overlayPermissionGranted = granted;
-            await InvokeAsync(StateHasChanged);
-        }
+        if (granted == _overlayPermissionGranted)
+            return;
+
+        _overlayPermissionGranted = granted;
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task OpenOverlaySettingsAsync()
@@ -1123,5 +1128,6 @@
     {
         RestAlertSettings.Changed -= HandleSettingsChanged;
         WorkoutSchedule.Changed -= HandleSettingsChanged;
+        SessionService.AppActivated -= OnAppActivated;
     }
 }

@@ -42,6 +42,9 @@ jobs:
     - name: Install WebAssembly tools workload
       run: dotnet workload install wasm-tools
 
+    - name: Install JS tooling
+      run: npm ci
+
     - name: Publish WASM host
       run: dotnet publish Physiquinator.Wasm/Physiquinator.Wasm.csproj --configuration Release -o ./artifacts/wasm-publish
 
@@ -53,9 +56,6 @@ jobs:
         find ./artifacts/wasm-publish/wwwroot -type f \( -name '*.br' -o -name '*.gz' \) -delete
         find ./artifacts/wasm-publish/wwwroot -type f -name '*.map' -delete
         echo "File count: $(find ./artifacts/wasm-publish/wwwroot -type f | wc -l)"
-
-    - name: Install JS tooling
-      run: npm ci
 
     - name: Deploy to Cloudflare Workers
       run: npx cf deploy

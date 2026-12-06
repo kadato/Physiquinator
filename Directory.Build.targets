@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- Minify the published app stylesheets. The source stays readable and the
+       published copies shrink. Skipped when the Node minifier is not installed,
+       so a plain build does not require Node. -->
+  <Target Name="MinifyAppStylesheets"
+          AfterTargets="Publish"
+          Condition="Exists('$(MSBuildThisFileDirectory)node_modules/lightningcss') and Exists('$(PublishDir)wwwroot/_content/Physiquinator.UI/css/app-overrides.css')">
+    <ItemGroup>
+      <AppStylesheetDir Include="$(PublishDir)wwwroot/_content/Physiquinator.UI/css/" />
+    </ItemGroup>
+    <Exec Command="node &quot;$(MSBuildThisFileDirectory)tools/minify-css.mjs&quot; &quot;%(AppStylesheetDir.FullPath)&quot;" />
+  </Target>
+
+</Project>

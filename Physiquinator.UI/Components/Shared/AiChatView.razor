@@ -145,7 +145,7 @@
 									}
 									else
 									{
-										<div class="ai-msg__content ai-rendered-markdown">@((MarkupString)RenderMarkdown(msg.Content))@if (isStreaming)
+										<div class="ai-msg__content ai-rendered-markdown">@((MarkupString)RenderMarkdown(msg))@if (isStreaming)
 {<span class="ai-streaming-cursor" aria-hidden="true">▍</span>}</div>
 									}
 								</div>
@@ -677,6 +677,8 @@
 	private string _inputText = string.Empty;
 	private bool _isSending = false;
 	private string _promptGoal = string.Empty;
+	private readonly Dictionary<AiChatMessage, (string Content, string Html)> _markdownCache = new();
+	private long _lastScrollTimestamp;
 	private bool _includePlans = true;
 	private bool _includeBodyweight = true;
 	private bool _includeStats = true;
@@ -710,11 +712,28 @@
 		}
 	}
 
-	private static string RenderMarkdown(string? rawMarkdown) =>
-		AiMarkdownFormatter.ToHtml(rawMarkdown ?? string.Empty);
-
 	private static string GetAssistantClass(AiChatMessage msg) =>
 		msg.IsError ? "ai-msg ai-msg--assistant ai-msg--error ai-message" : "ai-msg ai-msg--assistant ai-message";
+
+	/// <summary>
+	/// Renders markdown once per message content. While a response streams,
+	/// only the active message changes. Prior messages reuse their HTML.
+	/// </summary>
+	private string RenderMarkdown(AiChatMessage message)
+	{
+		var content = message.Content ?? string.Empty;
+		if (_markdownCache.TryGetValue(message, out var cached)
+			&& string.Equals(cached.Content, content, StringComparison.Ordinal))
+		{
+			return cached.Html;
+		}
+
+		var html = AiMarkdownFormatter.ToHtml(content);
+		if (_markdownCache.Count > 200)
+			_markdownCache.Clear();
+		_markdownCache[message] = (content, html);
+		return html;
+	}
 
 	private static string FormatTime(DateTime timestamp) =>
 		timestamp.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture);
@@ -1200,9 +1219,21 @@
 
 	private void HandleMessagesChanged()
 	{
-		InvokeAsync(async () =>
+		_ = InvokeAsync(async () =>
 		{
+			if (AiAssistant.Messages.Count == 0)
+				_markdownCache.Clear();
+
 			StateHasChanged();
+
+			// Token updates are already throttled in the service. Keep the
+			// scroll interop to a lower rate too. Forcing layout per update
+			// makes long streams janky.
+			long now = Environment.TickCount64;
+			if (now - _lastScrollTimestamp < 120)
+				return;
+
+			_lastScrollTimestamp = now;
 			await ScrollIfNearAsync();
 		});
 	}
@@ -1250,6 +1281,8 @@
 		finally
 		{
 			_isSending = false;
+			await InvokeAsync(StateHasChanged);
+			await ScrollIfNearAsync();
 		}
 	}
 
@@ -1300,6 +1333,8 @@
 		finally
 		{
 			_isSending = false;
+			await InvokeAsync(StateHasChanged);
+			await ScrollIfNearAsync();
 		}
 	}
 

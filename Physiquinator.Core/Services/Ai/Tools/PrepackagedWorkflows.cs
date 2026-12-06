@@ -33,8 +33,15 @@ public sealed class GenerateDeloadPlanWorkflowTool(WorkoutPlanService planServic
                 Id = Guid.NewGuid(),
                 Name = e.Name,
                 SetCount = Math.Max(2, (int)Math.Ceiling(e.SetCount * 0.5)),
+                WarmupSetCount = e.WarmupSetCount,
+                SupersetGroupId = e.SupersetGroupId,
                 DefaultReps = e.DefaultReps,
-                DefaultWeightKg = e.DefaultWeightKg.HasValue ? Math.Round(e.DefaultWeightKg.Value * 0.9, 1) : null,
+                // Only weighted exercises get a lighter target. A 10% cut would
+                // reduce assistance on a bodyweight offset, making it harder,
+                // and a hold keeps its added load.
+                DefaultWeightKg = e.LogType == ExerciseLogType.WeightAndReps && e.DefaultWeightKg.HasValue
+                    ? Math.Round(e.DefaultWeightKg.Value * 0.9, 1)
+                    : e.DefaultWeightKg,
                 RestIntervalSeconds = Math.Max(60, e.RestIntervalSeconds - 15),
                 Order = e.Order,
                 BodyweightPercent = e.BodyweightPercent,
@@ -75,21 +82,39 @@ public sealed class CalculateProgressiveOverloadWorkflowTool(WorkoutHistoryRepos
             {
                 if (!latestByExercise.TryGetValue(exercise.Name, out ExerciseProgressRow? latestSession) || latestSession is null) continue;
 
-                var recommendedWeight = latestSession.BestWeightKg.HasValue
-                    ? Math.Round(latestSession.BestWeightKg.Value * 1.025, 1)
-                    : exercise.DefaultWeightKg;
+                double? recommendedWeight;
+                string reason;
+                if (exercise.LogType == ExerciseLogType.Duration)
+                {
+                    recommendedWeight = exercise.DefaultWeightKg;
+                    reason = "Add 5 seconds per hold before adding load.";
+                }
+                else if (exercise.LogType == ExerciseLogType.BodyweightReps)
+                {
+                    recommendedWeight = latestSession.BestWeightKg ?? exercise.DefaultWeightKg;
+                    reason = "Add one rep per set at the same added load, or use less assistance, before adding weight.";
+                }
+                else if (latestSession.BestWeightKg is { } lastWeight)
+                {
+                    recommendedWeight = Math.Round(lastWeight * 1.025, 1);
+                    reason = $"Increase weight by +2.5% from {lastWeight}kg to {recommendedWeight}kg for next session.";
+                }
+                else
+                {
+                    recommendedWeight = exercise.DefaultWeightKg;
+                    reason = "Focus on adding 1 extra rep per set before increasing weight.";
+                }
 
                 recommendations.Add(new
                 {
                     planName = plan.Name,
                     exerciseName = exercise.Name,
+                    logType = exercise.LogType,
                     lastLoggedWeightKg = latestSession.BestWeightKg,
                     lastLoggedTotalReps = latestSession.TotalReps,
                     targetRepsConfigured = exercise.DefaultReps,
                     recommendedWeightKg = recommendedWeight,
-                    recommendationReason = latestSession.BestWeightKg.HasValue
-                        ? $"Increase weight by +2.5% from {latestSession.BestWeightKg.Value}kg to {recommendedWeight}kg for next session."
-                        : "Focus on adding 1 extra rep per set before increasing weight."
+                    recommendationReason = reason
                 });
             }
         }

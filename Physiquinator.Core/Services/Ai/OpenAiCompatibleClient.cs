@@ -16,11 +16,6 @@ public abstract class AiChatResponseBase
     public string ErrorMessage { get; set; } = string.Empty;
 }
 
-public sealed class OpenAiCompatibleResponse : AiChatResponseBase
-{
-    public string AssistantContent { get; set; } = string.Empty;
-}
-
 public sealed class StreamingChatChunk : AiChatResponseBase
 {
     public string DeltaContent { get; set; } = string.Empty;
@@ -94,7 +89,7 @@ public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAi
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var endpointUrl = GetChatCompletionsUrl(settings.GetEffectiveBaseUrl());
-        using HttpRequestMessage request = BuildHttpRequest(endpointUrl, settings, messageHistory, toolsSchema, stream: true);
+        using HttpRequestMessage request = BuildHttpRequest(endpointUrl, settings, messageHistory, toolsSchema);
 
         HttpResponseMessage? response = null;
         string? connectionError = null;
@@ -184,46 +179,11 @@ public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAi
         }
     }
 
-    public async Task<OpenAiCompatibleResponse> SendChatCompletionAsync(
-        AiProviderSettings settings,
-        List<AiChatMessage> messageHistory,
-        object? toolsSchema = null,
-        CancellationToken cancellationToken = default)
-    {
-        var response = new OpenAiCompatibleResponse();
-
-        try
-        {
-            var endpointUrl = GetChatCompletionsUrl(settings.GetEffectiveBaseUrl());
-            using HttpRequestMessage request = BuildHttpRequest(endpointUrl, settings, messageHistory, toolsSchema, stream: false);
-
-            HttpResponseMessage httpResponse = await httpClient.SendAsync(request, cancellationToken);
-            var responseString = await httpResponse.Content.ReadAsStringAsync(cancellationToken);
-
-            if (!httpResponse.IsSuccessStatusCode)
-            {
-                response.IsError = true;
-                response.ErrorMessage = $"HTTP {(int)httpResponse.StatusCode} ({httpResponse.ReasonPhrase}): {ExtractErrorDetail(responseString)}";
-                return response;
-            }
-
-            ParseJsonResponse(responseString, response);
-            return response;
-        }
-        catch (Exception ex)
-        {
-            response.IsError = true;
-            response.ErrorMessage = $"Connection error: {ex.Message}";
-            return response;
-        }
-    }
-
     private static HttpRequestMessage BuildHttpRequest(
         string endpointUrl,
         AiProviderSettings settings,
         List<AiChatMessage> messageHistory,
-        object? toolsSchema,
-        bool stream = false)
+        object? toolsSchema)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         AddAuthenticationHeader(request, settings);
@@ -233,7 +193,7 @@ public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAi
         {
             ["model"] = settings.GetEffectiveModel(),
             ["messages"] = FormatMessagesPayload(messageHistory),
-            ["stream"] = stream
+            ["stream"] = true
         };
 
         if (toolsSchema != null)
@@ -386,51 +346,6 @@ public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAi
             return assistantDict;
         })];
     }
-
-    private static void ParseJsonResponse(string responseString, OpenAiCompatibleResponse response)
-    {
-        using var doc = JsonDocument.Parse(responseString);
-        if (!doc.RootElement.TryGetProperty("choices", out JsonElement choices) || choices.GetArrayLength() == 0)
-        {
-            response.IsError = true;
-            response.ErrorMessage = "Received empty choice response from AI provider.";
-            return;
-        }
-
-        JsonElement messageElem = choices[0].GetProperty("message");
-        if (messageElem.TryGetProperty("content", out JsonElement contentElem) && contentElem.ValueKind == JsonValueKind.String)
-        {
-            response.AssistantContent = contentElem.GetString() ?? string.Empty;
-        }
-
-        if (messageElem.TryGetProperty(ReasoningContentProperty, out JsonElement rcElem) && rcElem.ValueKind == JsonValueKind.String)
-        {
-            response.ReasoningContent = rcElem.GetString() ?? string.Empty;
-        }
-        else if (messageElem.TryGetProperty("thinking", out JsonElement thElem) && thElem.ValueKind == JsonValueKind.String)
-        {
-            response.ReasoningContent = thElem.GetString() ?? string.Empty;
-        }
-
-        ParseJsonResponseToolCalls(messageElem, response.ToolCalls);
-    }
-
-
-    private static void ParseJsonResponseToolCalls(JsonElement messageElem, List<AiToolCallInfo> toolCalls) =>
-        AppendToolCalls(messageElem, toolCalls, static tc =>
-        {
-            var tcId = tc.TryGetProperty("id", out JsonElement idp) ? idp.GetString() ?? Guid.NewGuid().ToString("N") : Guid.NewGuid().ToString("N");
-            JsonElement fn = tc.GetProperty("function");
-            var fnName = fn.GetProperty("name").GetString() ?? string.Empty;
-            var fnArgs = fn.GetProperty("arguments").GetString() ?? "{}";
-
-            return new AiToolCallInfo
-            {
-                Id = tcId,
-                Name = fnName,
-                ArgumentsJson = fnArgs
-            };
-        });
 
     private const int MaxErrorDetailLength = 300;
 

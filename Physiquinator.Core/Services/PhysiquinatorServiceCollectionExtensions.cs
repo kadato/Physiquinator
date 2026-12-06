@@ -81,12 +81,13 @@ public static class PhysiquinatorServiceCollectionExtensions
         // Default no-op. Hosted builds (web) override with a real implementation.
         services.AddScoped<IAccountService, NoopAccountService>();
 
-        // AI services and tools (registered as scoped to safely consume scoped dependencies like ThemeService)
-        services.AddScoped(sp =>
+        // AI tools are scoped so they can use scoped dependencies such as ThemeService.
+        // The AI client owns a dedicated HttpClient. The updater's shared client
+        // uses a 15-second timeout, which is too short for model list requests.
+        services.AddSingleton(_ => new OpenAiCompatibleClient(new HttpClient
         {
-            var http = sp.GetService<HttpClient>() ?? new HttpClient { Timeout = TimeSpan.FromSeconds(100) };
-            return new OpenAiCompatibleClient(http);
-        });
+            Timeout = TimeSpan.FromSeconds(100)
+        }));
 
         services.AddScoped<IAiTool, GetWorkoutPlansTool>();
         services.AddScoped<IAiTool, CreateWorkoutPlanTool>();

@@ -27,6 +27,7 @@ public sealed class GetWorkoutPlansTool(WorkoutPlanService planService) : IAiToo
                 TargetSets = e.SetCount,
                 TargetReps = e.DefaultReps,
                 TargetWeightKg = e.DefaultWeightKg,
+                BodyweightPercent = e.BodyweightPercent,
                 RestTimerSeconds = e.RestIntervalSeconds
             })
         });
@@ -147,15 +148,17 @@ public sealed class UpdateWorkoutPlanTool(WorkoutPlanService planService) : IAiT
 
         if (root.TryGetProperty("exercises", out JsonElement exArray) && exArray.ValueKind == JsonValueKind.Array)
         {
-            plan.Exercises = ParseUpdatedExercises(exArray);
+            plan.Exercises = ParseUpdatedExercises(exArray, plan.Exercises);
         }
 
         await planService.SavePlanAsync(plan);
         return JsonSerializer.Serialize(new { success = true, message = $"Updated workout plan '{plan.Name}'." });
     }
 
-    private static List<ExercisePlan> ParseUpdatedExercises(JsonElement exArray) =>
-        WorkoutPlanToolHelper.ParseExerciseList(exArray);
+    private static List<ExercisePlan> ParseUpdatedExercises(
+        JsonElement exArray,
+        IReadOnlyList<ExercisePlan> existingExercises) =>
+        WorkoutPlanToolHelper.ParseExerciseList(exArray, existingExercises);
 }
 
 public sealed class DeleteWorkoutPlanTool(WorkoutPlanService planService) : IAiTool
@@ -179,37 +182,130 @@ public sealed class DeleteWorkoutPlanTool(WorkoutPlanService planService) : IAiT
 
 internal static class WorkoutPlanToolHelper
 {
-    public static List<ExercisePlan> ParseExerciseList(JsonElement array)
+    public static List<ExercisePlan> ParseExerciseList(
+        JsonElement array,
+        IReadOnlyList<ExercisePlan>? existingExercises = null)
     {
         var list = new List<ExercisePlan>();
         var order = 0;
         foreach (JsonElement exElem in array.EnumerateArray())
         {
-            list.Add(ParseExerciseItem(exElem, order++));
+            list.Add(ParseExerciseItem(exElem, order++, existingExercises));
         }
 
         return list;
     }
 
-    public static ExercisePlan ParseExerciseItem(JsonElement exElem, int order)
+    public static ExercisePlan ParseExerciseItem(
+        JsonElement exElem,
+        int order,
+        IReadOnlyList<ExercisePlan>? existingExercises = null)
     {
-        var exName = exElem.GetProperty("name").GetString() ?? "Exercise";
-        Guid exId = exElem.TryGetProperty("id", out JsonElement idProp) && Guid.TryParse(idProp.GetString(), out Guid g) ? g : Guid.NewGuid();
-        var targetSets = exElem.TryGetProperty("targetSets", out JsonElement ts) && ts.TryGetInt32(out var tsVal) ? tsVal : 4;
-        var targetReps = exElem.TryGetProperty("targetReps", out JsonElement tr) && tr.TryGetInt32(out var trVal) ? trVal : 10;
-        var targetWeight = exElem.TryGetProperty("targetWeightKg", out JsonElement tw) && tw.TryGetDouble(out var twVal) ? twVal : (double?)null;
-        var restSeconds = exElem.TryGetProperty("restTimerSeconds", out JsonElement rt) && rt.TryGetInt32(out var rtVal) ? rtVal : 60;
+        var exName = exElem.TryGetProperty("name", out JsonElement nameProp)
+            ? nameProp.GetString() ?? "Exercise"
+            : "Exercise";
+        Guid exId = exElem.TryGetProperty("id", out JsonElement idProp) && Guid.TryParse(idProp.GetString(), out Guid g)
+            ? g
+            : Guid.NewGuid();
+
+        ExercisePlan? existing = FindExisting(exId, exName, existingExercises);
+        ExerciseCatalogEntry? catalog = ExerciseCatalog.Find(exName);
+
+        var targetSets = exElem.TryGetProperty("targetSets", out JsonElement ts) && ts.TryGetInt32(out var tsVal)
+            ? tsVal
+            : existing?.SetCount ?? 4;
+        var targetReps = exElem.TryGetProperty("targetReps", out JsonElement tr) && tr.TryGetInt32(out var trVal)
+            ? trVal
+            : existing?.DefaultReps ?? catalog?.DefaultReps ?? 10;
+        var targetWeight = exElem.TryGetProperty("targetWeightKg", out JsonElement tw) && tw.TryGetDouble(out var twVal)
+            ? twVal
+            : existing?.DefaultWeightKg ?? catalog?.DefaultWeightKg;
+        var restSeconds = exElem.TryGetProperty("restTimerSeconds", out JsonElement rt) && rt.TryGetInt32(out var rtVal)
+            ? rtVal
+            : existing?.RestIntervalSeconds ?? 60;
+        var warmupSets = exElem.TryGetProperty("warmupSetCount", out JsonElement wsc) && wsc.TryGetInt32(out var wscVal)
+            ? wscVal
+            : existing?.WarmupSetCount ?? 0;
+
+        var supersetGroupId = existing?.SupersetGroupId;
+        if (exElem.TryGetProperty("supersetGroupId", out JsonElement sg))
+        {
+            var group = sg.GetString();
+            supersetGroupId = string.IsNullOrWhiteSpace(group) ? null : group.Trim();
+        }
+
+        var logType = ParseLogType(exElem)
+            ?? existing?.LogType
+            ?? catalog?.LogType
+            ?? ExerciseLogType.WeightAndReps;
+
+        double? bodyweightPercent = null;
+        if (logType == ExerciseLogType.BodyweightReps)
+        {
+            bodyweightPercent = exElem.TryGetProperty("bodyweightPercent", out JsonElement bp) && bp.TryGetDouble(out var bpVal)
+                ? bpVal
+                : existing?.BodyweightPercent ?? catalog?.BodyweightPercent;
+        }
 
         return new ExercisePlan
         {
             Id = exId,
             Name = exName,
             SetCount = targetSets,
+            WarmupSetCount = warmupSets,
+            SupersetGroupId = supersetGroupId,
             DefaultReps = targetReps,
             DefaultWeightKg = targetWeight,
+            BodyweightPercent = bodyweightPercent,
             RestIntervalSeconds = restSeconds,
             Order = order,
-            LogType = ExerciseLogType.WeightAndReps
+            LogType = logType
+        };
+    }
+
+    private static ExercisePlan? FindExisting(
+        Guid exId,
+        string exName,
+        IReadOnlyList<ExercisePlan>? existingExercises)
+    {
+        if (existingExercises == null || existingExercises.Count == 0)
+            return null;
+
+        // An explicit id is authoritative. Otherwise fall back to the name so a
+        // regenerated exercise list keeps its superset and log settings.
+        if (exId != Guid.Empty && existingExercises.FirstOrDefault(e => e.Id == exId) is { } byId)
+            return byId;
+
+        return existingExercises.FirstOrDefault(e => string.Equals(e.Name, exName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static ExerciseLogType? ParseLogType(JsonElement exElem)
+    {
+        if (!exElem.TryGetProperty("logType", out JsonElement prop))
+            return null;
+
+        if (prop.ValueKind == JsonValueKind.Number && prop.TryGetInt32(out var numeric)
+            && Enum.IsDefined(typeof(ExerciseLogType), numeric))
+        {
+            return (ExerciseLogType)numeric;
+        }
+
+        if (prop.ValueKind != JsonValueKind.String)
+            return null;
+
+        var text = prop.GetString();
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
+
+        var normalized = text.Replace("_", "", StringComparison.Ordinal)
+            .Replace("-", "", StringComparison.Ordinal)
+            .Replace(" ", "", StringComparison.Ordinal);
+        return normalized.ToLowerInvariant() switch
+        {
+            "weightandreps" or "weighted" or "weight" => ExerciseLogType.WeightAndReps,
+            "bodyweightreps" or "bodyweight" => ExerciseLogType.BodyweightReps,
+            "duration" or "time" or "timed" => ExerciseLogType.Duration,
+            _ => null
         };
     }
 }

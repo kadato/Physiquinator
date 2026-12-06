@@ -141,27 +141,6 @@ public class OpenAiCompatibleClientTests
     }
 
     [Fact]
-    public async Task SendChatCompletionAsync_ParsesContentAndToolCalls()
-    {
-        const string responseJson = """
-            {"choices":[{"message":{"role":"assistant","content":"I will create the plan","tool_calls":[{"id":"call_1","type":"function","function":{"name":"create_workout_plan","arguments":"{\"name\":\"Push\"}"}}]}}]}
-            """;
-        OpenAiCompatibleClient client = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StringContent(responseJson)
-        });
-
-        OpenAiCompatibleResponse response = await client.SendChatCompletionAsync(Settings(), []);
-
-        Assert.False(response.IsError);
-        Assert.Equal("I will create the plan", response.AssistantContent);
-        AiToolCallInfo call = Assert.Single(response.ToolCalls);
-        Assert.Equal("call_1", call.Id);
-        Assert.Equal("create_workout_plan", call.Name);
-        Assert.Contains("Push", call.ArgumentsJson);
-    }
-
-    [Fact]
     public async Task GetAvailableModelsAsync_Unauthorized_ReturnsEmptyWithoutThrowing()
     {
         OpenAiCompatibleClient client = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized)

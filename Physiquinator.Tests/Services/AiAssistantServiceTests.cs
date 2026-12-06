@@ -98,6 +98,9 @@ public class AiAssistantServiceTests
         var secondProfileId = profileService.GetProfiles().First(p => p.Name == "Second").Id;
         await profileService.SwitchProfileAsync(secondProfileId);
 
+        assistant.ReloadForActiveProfile();
+        Assert.Empty(assistant.Messages);
+
         var secondAssistant = CreateAssistant(prefs, profileService, TimeProvider.System);
         Assert.Empty(secondAssistant.Messages);
     }

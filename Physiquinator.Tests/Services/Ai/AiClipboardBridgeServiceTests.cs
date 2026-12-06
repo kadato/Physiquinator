@@ -194,7 +194,7 @@ public class AiClipboardBridgeServiceTests
                 ArgumentsJson = JsonSerializer.Serialize(new
                 {
                     bodyweightKg = 83.0,
-                    date = "2026-08-21"
+                    date = DateTime.Today.ToString("yyyy-MM-dd")
                 }),
                 IsValid = true
             }

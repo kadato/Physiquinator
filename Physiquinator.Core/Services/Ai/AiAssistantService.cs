@@ -14,9 +14,11 @@ public sealed class AiAssistantService(
     TimeProvider? time = null)
 {
     private const int MaxPersistedMessages = 50;
+    private const int StreamingNotifyIntervalMs = 50;
 
     private readonly List<AiChatMessage> _messages = RestoreHistory(preferences, userProfileService);
     private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private long _lastStreamNotifyTimestamp;
 
     // Persistent API history maintains the full message exchange (including tool call/response pairs)
     // across user turns so the provider never sees an assistant tool_calls message without matching tool responses.
@@ -145,6 +147,20 @@ public sealed class AiAssistantService(
         _messages.Clear();
         _apiHistory = [];
         preferences.Set(GetChatHistoryKey(), string.Empty);
+        OnMessagesChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Drops the in-memory conversation and reloads the saved history for the
+    /// active profile. Called after a profile switch so the previous profile's
+    /// messages and tool context do not carry over.
+    /// </summary>
+    public void ReloadForActiveProfile()
+    {
+        _turnCts?.Cancel();
+        _messages.Clear();
+        _messages.AddRange(RestoreHistory(preferences, userProfileService));
+        _apiHistory = [];
         OnMessagesChanged?.Invoke();
     }
 
@@ -376,6 +392,11 @@ public sealed class AiAssistantService(
             AccumulateToolCalls(chunk, toolCallAccumulator);
         }
 
+        // Always write the final text to the message, even when the last
+        // throttled notification was skipped.
+        assistantMessage.Content = contentBuilder.ToString();
+        assistantMessage.ReasoningContent = reasoningBuilder.ToString();
+
         var executedToolCalls = toolCallAccumulator.Values.Select(v => new AiToolCallInfo
         {
             Id = string.IsNullOrEmpty(v.Id) ? Guid.NewGuid().ToString("N") : v.Id,
@@ -396,7 +417,6 @@ public sealed class AiAssistantService(
         if (!string.IsNullOrEmpty(chunk.ReasoningContent))
         {
             reasoningBuilder.Append(chunk.ReasoningContent);
-            assistantMessage.ReasoningContent = reasoningBuilder.ToString();
             updated = true;
         }
 
@@ -407,14 +427,30 @@ public sealed class AiAssistantService(
                 assistantMessage.IsThinking = false;
             }
             contentBuilder.Append(chunk.DeltaContent);
-            assistantMessage.Content = contentBuilder.ToString();
             updated = true;
         }
 
-        if (updated)
-        {
-            OnMessagesChanged?.Invoke();
-        }
+        if (!updated || !ShouldNotifyStreaming())
+            return;
+
+        assistantMessage.ReasoningContent = reasoningBuilder.ToString();
+        assistantMessage.Content = contentBuilder.ToString();
+        OnMessagesChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Caps UI updates to roughly 20 per second while tokens stream in. Each
+    /// notification re-renders the chat and re-runs markdown for the active
+    /// message, so per-token updates are wasteful on a long answer.
+    /// </summary>
+    private bool ShouldNotifyStreaming()
+    {
+        var now = Environment.TickCount64;
+        if (now - _lastStreamNotifyTimestamp < StreamingNotifyIntervalMs)
+            return false;
+
+        _lastStreamNotifyTimestamp = now;
+        return true;
     }
 
     private static void AccumulateToolCalls(

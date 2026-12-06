@@ -7,6 +7,7 @@
 
 .ai-chat-view--page {
 	min-height: 0;
+	padding-bottom: var(--app-ime-inset, 0px);
 }
 
 .ai-chat-view--dialog {
@@ -316,10 +317,10 @@
 	text-align: left !important;
 }
 
-/* Composer: 16px stops iOS zoom, footer stays above keyboard. Single plate lives
-   on .ai-chat-composer (see app-overrides.css); the Mud field stays borderless. */
+/* Composer: 16px stops iOS zoom. The page root reserves the keyboard strip so
+   the composer and the Clipboard actions stay scrollable above it. */
 .ai-chat-input {
-	padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px));
+	padding-bottom: env(safe-area-inset-bottom, 0px);
 	background: transparent !important;
 	border: none !important;
 	box-shadow: none !important;

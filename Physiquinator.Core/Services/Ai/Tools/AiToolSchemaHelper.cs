@@ -70,9 +70,13 @@ internal static class AiToolSchemaHelper
                 id = new { type = "string", description = "Existing exercise GUID ID (optional, new GUID generated if omitted)" },
                 name = new { type = "string", description = "Exercise name" },
                 targetSets = new { type = "integer", description = "Number of sets" },
-                targetReps = new { type = "integer", description = "Target reps" },
+                targetReps = new { type = "integer", description = "Target reps, or target seconds for duration exercises" },
                 targetWeightKg = new { type = "number", description = "Target weight in kg" },
-                restTimerSeconds = new { type = "integer", description = "Rest timer seconds" }
+                restTimerSeconds = new { type = "integer", description = "Rest timer seconds" },
+                logType = new { type = "string", description = "weightAndReps, bodyweightReps, or duration (optional, inferred from the name when omitted)" },
+                bodyweightPercent = new { type = "number", description = "Bodyweight share in percent for bodyweightReps exercises (optional)" },
+                warmupSetCount = new { type = "integer", description = "Number of warm-up sets (optional)" },
+                supersetGroupId = new { type = "string", description = "Superset group letter, or empty to clear (optional)" }
             };
         }
 
@@ -80,9 +84,13 @@ internal static class AiToolSchemaHelper
         {
             name = new { type = "string", description = "Exercise name (for example, 'Bench Press')" },
             targetSets = new { type = "integer", description = "Number of sets (for example, 3 or 4)" },
-            targetReps = new { type = "integer", description = "Target reps per set (for example, 8 or 10)" },
+            targetReps = new { type = "integer", description = "Target reps per set, or seconds for duration exercises (for example, 8 or 45)" },
             targetWeightKg = new { type = "number", description = "Target weight in kg (optional, for example, 80.0)" },
-            restTimerSeconds = new { type = "integer", description = "Rest timer seconds (optional, for example, 90)" }
+            restTimerSeconds = new { type = "integer", description = "Rest timer seconds (optional, for example, 90)" },
+            logType = new { type = "string", description = "weightAndReps (default), bodyweightReps, or duration (optional, inferred from the name when omitted)" },
+            bodyweightPercent = new { type = "number", description = "Bodyweight share in percent for bodyweightReps exercises (optional, for example, 65)" },
+            warmupSetCount = new { type = "integer", description = "Number of warm-up sets (optional)" },
+            supersetGroupId = new { type = "string", description = "Superset group letter (optional, for example, 'A')" }
         };
     }
 }

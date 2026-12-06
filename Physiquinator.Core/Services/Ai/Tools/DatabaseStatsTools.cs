@@ -1,4 +1,5 @@
 using Physiquinator.Core.Data;
+using Physiquinator.Core.Models;
 using System.Text.Json;
 
 namespace Physiquinator.Core.Services.Ai.Tools;
@@ -81,17 +82,21 @@ public sealed class GetExerciseProgressionTool(WorkoutHistoryRepository reposito
 
         var exerciseName = exProp.GetString()!;
         IReadOnlyList<ExerciseSessionProgressEntry> allProgress = await repository.GetExerciseSessionProgressAcrossPlansAsync(exerciseName);
+        ExerciseLogType logType = ExerciseCatalog.Find(exerciseName)?.LogType ?? ExerciseLogType.WeightAndReps;
+        var isDuration = logType == ExerciseLogType.Duration;
 
         var result = new
         {
             exerciseName,
+            logType,
             totalSessions = allProgress.Count,
             sessions = allProgress.Select(p => new
             {
                 p.SessionId,
                 p.StartedAtUtc,
                 p.BestWeightKg,
-                p.TotalReps,
+                TotalReps = isDuration ? (int?)null : p.TotalReps,
+                TotalSeconds = isDuration ? p.TotalReps : (int?)null,
                 p.SetCount,
                 p.TotalVolumeKg
             })

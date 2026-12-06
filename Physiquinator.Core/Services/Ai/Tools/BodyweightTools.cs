@@ -60,7 +60,7 @@ public sealed class LogBodyweightTool(WorkoutHistoryRepository repository, UserP
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     public string Name => "log_bodyweight_entry";
-    public string Description => "Record or update bodyweight for a given date (defaults to today if date omitted) and update the active user profile bodyweight.";
+    public string Description => "Record or update bodyweight for a given date. The date defaults to today when omitted. A current-day entry also updates the active profile bodyweight. A past entry only fills history.";
 
     public object ParametersSchema => new
     {
@@ -93,8 +93,13 @@ public sealed class LogBodyweightTool(WorkoutHistoryRepository repository, UserP
 
         await repository.UpsertBodyweightLogAsync(date, bwKg);
 
-        UserProfile activeProfile = profileService.GetActiveProfile();
-        profileService.UpdateBodyweight(activeProfile.Id, bwKg);
+        // Only a current-day log changes the live profile value. Backfilling a
+        // past date must not overwrite the current bodyweight.
+        if (date == DateOnly.FromDateTime(_time.GetLocalNow().LocalDateTime))
+        {
+            UserProfile activeProfile = profileService.GetActiveProfile();
+            profileService.UpdateBodyweight(activeProfile.Id, bwKg);
+        }
 
         return JsonSerializer.Serialize(new
         {

@@ -141,11 +141,24 @@ public sealed class UserProfileService(
             try
             {
                 if (serviceProvider.GetService<WorkoutScheduleService>() is { } scheduleService)
+                {
                     await scheduleService.ResetCacheAsync().ConfigureAwait(false);
+                    await scheduleService.EnsureLoadedAsync().ConfigureAwait(false);
+                }
             }
             catch (Exception ex)
             {
                 logger?.LogWarning(ex, "Cache reset schedule failed during profile switch.");
+            }
+
+            try
+            {
+                if (serviceProvider.GetService<Physiquinator.Core.Services.Ai.AiAssistantService>() is { } aiAssistant)
+                    aiAssistant.ReloadForActiveProfile();
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning(ex, "AI history reload failed during profile switch.");
             }
         }
     }

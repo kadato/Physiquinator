@@ -69,6 +69,82 @@ public class AiToolsTests
     }
 
     [Fact]
+    public async Task CreateWorkoutPlanTool_InfersBodyweightAndDurationLogTypes()
+    {
+        (AppDatabase _, WorkoutPlanRepository _, WorkoutHistoryRepository _, WorkoutPlanService? planService, UserProfileService _) = CreateTestContext();
+        var tool = new CreateWorkoutPlanTool(planService);
+
+        var args = JsonSerializer.Serialize(new
+        {
+            name = "Calisthenics",
+            exercises = new object[]
+            {
+                new { name = "Plank", targetSets = 3, targetReps = 60, restTimerSeconds = 45 },
+                new { name = "Pull-Ups", targetSets = 4, restTimerSeconds = 90 },
+                new { name = "Push-Up", targetSets = 3 }
+            }
+        });
+
+        await tool.ExecuteAsync(args);
+
+        List<WorkoutPlan> plans = await planService.GetAllPlansAsync();
+        WorkoutPlan plan = Assert.Single(plans);
+        Assert.Equal(3, plan.Exercises.Count);
+
+        ExercisePlan plank = Assert.Single(plan.Exercises, e => e.Name == "Plank");
+        Assert.Equal(ExerciseLogType.Duration, plank.LogType);
+        Assert.Equal(60, plank.DefaultReps);
+
+        ExercisePlan pullUps = Assert.Single(plan.Exercises, e => e.Name == "Pull-Ups");
+        Assert.Equal(ExerciseLogType.BodyweightReps, pullUps.LogType);
+        Assert.Equal(100, pullUps.BodyweightPercent);
+        Assert.Equal(8, pullUps.DefaultReps);
+
+        ExercisePlan pushUp = Assert.Single(plan.Exercises, e => e.Name == "Push-Up");
+        Assert.Equal(ExerciseLogType.BodyweightReps, pushUp.LogType);
+        Assert.Equal(65, pushUp.BodyweightPercent);
+    }
+
+    [Fact]
+    public async Task UpdateWorkoutPlanTool_PreservesLogSettingsWhenOmitted()
+    {
+        (AppDatabase _, WorkoutPlanRepository _, WorkoutHistoryRepository _, WorkoutPlanService? planService, UserProfileService _) = CreateTestContext();
+        var exercise = new ExercisePlan
+        {
+            Name = "Hollow Body Hold",
+            SetCount = 3,
+            WarmupSetCount = 1,
+            SupersetGroupId = "A",
+            RestIntervalSeconds = 45,
+            DefaultReps = 30,
+            LogType = ExerciseLogType.Duration,
+        };
+        var plan = new WorkoutPlan { Name = "Core", Exercises = [exercise] };
+        await planService.SavePlanAsync(plan);
+
+        var tool = new UpdateWorkoutPlanTool(planService);
+        var args = JsonSerializer.Serialize(new
+        {
+            planId = plan.Id,
+            exercises = new[]
+            {
+                new { id = exercise.Id, name = "Hollow Body Hold", targetSets = 4 }
+            }
+        });
+
+        await tool.ExecuteAsync(args);
+
+        WorkoutPlan updated = (await planService.GetPlanAsync(plan.Id))!;
+        ExercisePlan saved = Assert.Single(updated.Exercises);
+        Assert.Equal(4, saved.SetCount);
+        Assert.Equal(ExerciseLogType.Duration, saved.LogType);
+        Assert.Equal(1, saved.WarmupSetCount);
+        Assert.Equal("A", saved.SupersetGroupId);
+        Assert.Equal(30, saved.DefaultReps);
+        Assert.Equal(45, saved.RestIntervalSeconds);
+    }
+
+    [Fact]
     public async Task LogBodyweightTool_SavesBodyweightToHistoryAndProfile()
     {
         (AppDatabase _, WorkoutPlanRepository _, WorkoutHistoryRepository? historyRepo, WorkoutPlanService _, UserProfileService? profileService) = CreateTestContext();
@@ -89,6 +165,29 @@ public class AiToolsTests
         IReadOnlyList<BodyweightLogEntity> logs = await historyRepo.GetBodyweightLogsAsync(10);
         Assert.Single(logs);
         Assert.Equal(84.5, logs[0].BodyweightKg);
+    }
+
+    [Fact]
+    public async Task LogBodyweightTool_PastDate_DoesNotOverwriteCurrentProfileBodyweight()
+    {
+        (AppDatabase _, WorkoutPlanRepository _, WorkoutHistoryRepository? historyRepo, WorkoutPlanService _, UserProfileService? profileService) = CreateTestContext();
+        var clock = new ManualTimeProvider();
+        clock.SetUtcNow(new DateTimeOffset(2026, 1, 10, 12, 0, 0, TimeSpan.Zero));
+        var tool = new LogBodyweightTool(historyRepo, profileService, clock);
+
+        var args = JsonSerializer.Serialize(new
+        {
+            bodyweightKg = 70.0,
+            date = "2026-01-01"
+        });
+
+        var responseJson = await tool.ExecuteAsync(args);
+        Assert.Contains("success", responseJson);
+        Assert.Null(profileService.GetActiveProfile().BodyweightKg);
+
+        IReadOnlyList<BodyweightLogEntity> logs = await historyRepo.GetBodyweightLogsAsync(10);
+        Assert.Single(logs);
+        Assert.Equal(70.0, logs[0].BodyweightKg);
     }
 
     [Fact]
@@ -120,6 +219,58 @@ public class AiToolsTests
         Assert.NotNull(deloadPlan);
         Assert.Equal(2, deloadPlan.Exercises[0].SetCount); // 50% volume of 4 sets
         Assert.Equal(108.0, deloadPlan.Exercises[0].DefaultWeightKg); // 90% of 120kg
+    }
+
+    [Fact]
+    public async Task GenerateDeloadPlanWorkflowTool_KeepsBodyweightAndDurationSettings()
+    {
+        (AppDatabase _, WorkoutPlanRepository _, WorkoutHistoryRepository _, WorkoutPlanService? planService, UserProfileService _) = CreateTestContext();
+        var basePlan = new WorkoutPlan
+        {
+            Id = Guid.NewGuid(),
+            Name = "Calisthenics",
+            Exercises =
+            [
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    Name = "Pull-Ups",
+                    SetCount = 4,
+                    WarmupSetCount = 1,
+                    SupersetGroupId = "A",
+                    DefaultReps = 8,
+                    DefaultWeightKg = -10,
+                    LogType = ExerciseLogType.BodyweightReps,
+                    BodyweightPercent = 100,
+                },
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    Name = "Plank",
+                    SetCount = 3,
+                    DefaultReps = 45,
+                    DefaultWeightKg = 5,
+                    LogType = ExerciseLogType.Duration,
+                }
+            ]
+        };
+        await planService.SavePlanAsync(basePlan);
+
+        var tool = new GenerateDeloadPlanWorkflowTool(planService);
+        await tool.ExecuteAsync(JsonSerializer.Serialize(new { planId = basePlan.Id.ToString() }));
+
+        WorkoutPlan deload = (await planService.GetAllPlansAsync()).Single(p => p.Name.Contains("Deload"));
+        ExercisePlan pullUps = Assert.Single(deload.Exercises, e => e.Name == "Pull-Ups");
+        Assert.Equal(ExerciseLogType.BodyweightReps, pullUps.LogType);
+        Assert.Equal(-10, pullUps.DefaultWeightKg);
+        Assert.Equal(100, pullUps.BodyweightPercent);
+        Assert.Equal(1, pullUps.WarmupSetCount);
+        Assert.Equal("A", pullUps.SupersetGroupId);
+
+        ExercisePlan plank = Assert.Single(deload.Exercises, e => e.Name == "Plank");
+        Assert.Equal(ExerciseLogType.Duration, plank.LogType);
+        Assert.Equal(5, plank.DefaultWeightKg);
+        Assert.Equal(45, plank.DefaultReps);
     }
 
     [Fact]

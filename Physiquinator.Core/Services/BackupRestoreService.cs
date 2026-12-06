@@ -118,10 +118,10 @@ public sealed class BackupRestoreService(
     private async Task<WorkoutHistoryBackup> BuildHistoryBackupAsync()
     {
         // Reuse the existing repository-level snapshot which includes sessions,
-        // set logs, and all bodyweight entries.
-        var json = await historyService.ExportToJsonAsync();
-        return JsonSerializer.Deserialize(json, PhysiquinatorJsonContext.Default.WorkoutHistoryBackup)
-               ?? new WorkoutHistoryBackup();
+        // set logs, and all bodyweight entries. It is returned as an object, so a
+        // large history does not pass through JSON and hold a second full copy
+        // in memory.
+        return await historyService.CreateSnapshotAsync();
     }
 
     private async Task<List<WorkoutScheduleHistoryEntity>> GetScheduleHistoryAsync()

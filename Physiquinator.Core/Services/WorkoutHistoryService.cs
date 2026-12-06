@@ -17,6 +17,13 @@ public sealed class WorkoutHistoryService(WorkoutHistoryRepository repository)
         return JsonSerializer.Serialize(backup, s_jsonWrite);
     }
 
+    /// <summary>
+    /// Builds the history snapshot without serializing it. The full-data backup
+    /// needs the object, not a file, and skipping JSON saves a full extra copy of
+    /// every session and set.
+    /// </summary>
+    public Task<WorkoutHistoryBackup> CreateSnapshotAsync() => _repository.CreateBackupSnapshotAsync();
+
     public Task<int> GetSessionCountAsync() => _repository.GetSessionCountAsync();
 
     /// <returns>Number of sessions and set rows merged into the database.</returns>

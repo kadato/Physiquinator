@@ -43,9 +43,9 @@
         }
     </style>
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="_content/Physiquinator.UI/css/tokens.css?v=94" />
-    <link rel="stylesheet" href="_content/Physiquinator.UI/css/app-overrides.css?v=97" />
-    <link rel="stylesheet" href="Physiquinator.styles.css" />
+    <link rel="stylesheet" href="_content/Physiquinator.UI/css/tokens.css?v=105" />
+    <link rel="stylesheet" href="_content/Physiquinator.UI/css/app-overrides.css?v=105" />
+    <link rel="stylesheet" href="Physiquinator.styles.css?v=105" />
     <style>
         /* MAUI WebView2 fallback. Shell only if stylesheets fail to load */
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; box-sizing: border-box; }
@@ -54,6 +54,11 @@
         .app-shell { display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%; overflow: hidden; }
         .app-main-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
         .app-tab-bar { flex-shrink: 0; }
+        /* Blazor's error bar has no rule hiding it anywhere in the app. It only
+           stays off screen because #app takes the full flex column and body
+           clips overflow. It reappears when the stylesheets fail to load. Hide
+           it explicitly here, in the inline block that always applies. */
+        #blazor-error-ui { display: none; }
         /* Startup splash - void #0E0F17 with volt plate centered: matches native MauiSplashScreen */
         .app-splash {
             position: fixed;
@@ -200,7 +205,7 @@
     <!-- sortable.min.js and html2canvas.min.js are lazy-loaded on demand -->
     <script defer src="_content/Physiquinator.UI/js/theme.js"></script>
     <script defer src="_content/Physiquinator.UI/js/stepperDrag.js"></script>
-    <script defer src="_content/Physiquinator.UI/js/appHelpers.js"></script>
+    <script defer src="_content/Physiquinator.UI/js/appHelpers.js?v=105"></script>
     <script defer src="_content/Physiquinator.UI/js/aiChat.js"></script>
     <script defer src="_content/MudBlazor/MudBlazor.min.js"></script>
     <script src="_framework/blazor.webview.js" autostart="false"></script>

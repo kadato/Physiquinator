@@ -16,7 +16,8 @@
 @{
     var appShellClasses = "app-shell" +
         (_showBottomNav ? string.Empty : " app-shell--immersive") +
-        (_useFixedDockPadding ? " app-shell--fixed-dock" : string.Empty);
+        (_useFixedDockPadding ? " app-shell--fixed-dock" : string.Empty) +
+        (ShouldShowBackFab() ? " app-shell--back-fab" : string.Empty);
 }
 
 <MudThemeProvider Theme="_mudTheme" @bind-IsDarkMode="_isDark" />
@@ -102,6 +103,7 @@ else
     private bool _updatePromptShown;
     private DotNetObjectReference<MainLayout>? _appBackRef;
     private bool _appBackRegistered;
+    private bool _fabScrollAttached;
 
     protected override async Task OnInitializedAsync()
     {
@@ -182,6 +184,20 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         UpdateNavigationState();
+        if (AppInit.IsReady && !_fabScrollAttached)
+        {
+            try
+            {
+                _fabScrollAttached = await JSRuntime.InvokeAsync<bool>("physiquinatorFab.attach");
+            }
+            catch
+            {
+                // JS is not ready during prerender or WebView teardown. The back
+                // FAB stays visible, which is the safe fallback. The next render
+                // retries.
+            }
+        }
+
         if (firstRender && !_appBackRegistered)
         {
             _appBackRegistered = true;
@@ -216,6 +232,7 @@ else
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         UpdateNavigationState();
+        _ = Physiquinator.UI.Services.JsSafeInvoker.InvokeVoidSafeAsync(JSRuntime, "physiquinatorFab.reset");
         _ = InvokeAsync(StateHasChanged);
     }
 

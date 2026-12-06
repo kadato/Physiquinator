@@ -75,6 +75,9 @@ p, li, .mud-typography-body1, .mud-typography-body2 { text-wrap: pretty; line-he
 }
 .app-page-container { padding-left: var(--page-x) !important; padding-right: var(--page-x) !important; padding-top: 16px !important; padding-bottom: 24px !important; max-width: var(--page-max) !important; margin-inline:auto !important; }
 .app-shell:not(.app-shell--immersive) .app-page-container { padding-bottom: calc(var(--app-nav-pill-bottom, 12px) + var(--app-nav-pill-height, 56px) + 28px) !important; }
+/* The floating back FAB sits above the nav pill. Give the last content row
+   enough clearance that the FAB never covers it at the end of the page. */
+.app-shell--back-fab:not(.app-shell--immersive) .app-page-container { padding-bottom: calc(var(--app-nav-pill-bottom, 12px) + var(--app-nav-pill-height, 56px) + 60px) !important; }
 .app-shell--fixed-dock .app-page-container { padding-bottom: calc(var(--app-fab-bottom, 80px) + 24px) !important; }
 .mud-icon-root { user-select:none; width:1em; height:1em; display:inline-block; fill:currentColor; flex-shrink:0; }
 .mud-icon-root.mud-svg-icon { width:1em; height:1em; }
@@ -123,7 +126,10 @@ p, li, .mud-typography-body1, .mud-typography-body2 { text-wrap: pretty; line-he
 .app-nav-tab__label { font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; line-height:1; pointer-events:none; }
 .app-nav-tab:active { opacity:0.85; transform: translate(1px, 1px); }
 .app-shell .app-main-scroll { padding-bottom:calc(56px + 28px + env(safe-area-inset-bottom,0px) + var(--app-ime-inset,0px)); }
-.app-shell--immersive .app-main-scroll { padding-bottom:0; }
+.app-shell--immersive .app-main-scroll { padding-bottom:var(--app-ime-inset, 0px); }
+/* The AI page reserves the keyboard strip on its own root so its composer and
+   Clipboard actions can scroll above the keyboard without double padding. */
+.app-shell--immersive .app-main-scroll:has(.ai-chat-view--page) { padding-bottom:0; }
 .app-shell--immersive .app-nav-pill { display:none; }
 .app-shell--immersive .app-rail { display:none !important; }
 @media (min-width:960px) { .app-nav-pill__inner { height:52px; } .app-nav-tab { flex-direction:row; gap:6px; padding:0 10px; justify-content:center; } .app-nav-tab__label { font-size:0.6875rem; } }
@@ -214,6 +220,13 @@ html[data-theme-mode="light"] .app-fab--secondary .mud-icon-root {
 }
 
 .app-fab:active { transform: translate(5px, 5px) !important; box-shadow: none !important; }
+/* The floating back button hides while the user scrolls down.
+   appHelpers.js toggles this class and restores it on scroll up. */
+html.app-fab-scroll-hidden .app-fab--back {
+  opacity: 0 !important;
+  transform: translateY(10px) !important;
+  pointer-events: none !important;
+}
 .app-fab .mud-icon-root { font-size:22px !important; width:22px !important; height:22px !important; color:inherit; }
 .app-fab--mini { width:48px !important; min-width:48px !important; max-width:48px !important; height:48px !important; min-height:48px !important; }
 .app-fab--extended { width:auto !important; min-width:48px !important; max-width:none !important; padding:0 16px !important; }
@@ -343,6 +356,15 @@ html[data-theme-mode="light"] .app-fab--secondary .mud-icon-root {
   bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
 }
 
+/* The software keyboard covers the bottom of the screen. Hide navigation chrome
+   that would otherwise float over the focused field. Dialog FABs stay visible
+   and lift above the keyboard instead. */
+html.app-ime-open .app-nav-pill,
+html.app-ime-open .app-fab--back,
+html.app-ime-open .workout-undo-fab {
+  display: none !important;
+}
+
 .mud-dialog-container,
 .mud-dialog-overlay,
 .mud-overlay-dialog {
@@ -356,8 +378,8 @@ html[data-theme-mode="light"] .app-fab--secondary .mud-icon-root {
 }
 .workout-undo-fab {
   position: fixed !important;
-  bottom: 16px !important;
-  left: 16px !important;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+  left: calc(16px + env(safe-area-inset-left, 0px)) !important;
   z-index: 1400 !important;
   width: 48px !important;
   height: 48px !important;
@@ -1523,9 +1545,11 @@ html[data-theme-mode="light"] .mud-chip.mud-chip-color-error {
   }
   .exercise-progress-chart__plot .mud-chart,
   .bodyweight-chart .mud-chart {
-    min-width: 560px !important;
+    min-width: 100% !important;
     height: 300px !important;
   }
+  /* Leave room for the last x-axis label. It is centered on the final point. */
+  .bodyweight-chart { padding-right: 6px !important; box-sizing: border-box; }
   .exercise-progress-chart__plot .mud-chart svg,
   .bodyweight-chart .mud-chart svg {
     height: 300px !important;
@@ -1543,7 +1567,7 @@ html[data-theme-mode="light"] .mud-chip.mud-chip-color-error {
 @media (max-width: 380px) {
   .exercise-progress-chart__plot .mud-chart,
   .bodyweight-chart .mud-chart {
-    min-width: 520px !important;
+    min-width: 100% !important;
   }
   .activity-heatmap { --heatmap-cell-size: 22px; }
 }
@@ -1794,6 +1818,14 @@ textarea { font-size:max(16px, 1em); }
   margin-top: auto !important;
   margin-bottom: auto !important;
 }
+/* Keyboard open: reserve the covered strip so the dialog and its actions stay
+   above the IME instead of being centered behind it. */
+html.app-ime-open .mud-dialog-container {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+}
+html.app-ime-open .mud-dialog {
+  max-height: calc(100dvh - 32px - var(--app-ime-inset, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+}
 .mud-dialog:has(.dialog-title-icon-box--error) {
   border-top: 3px solid var(--pl-error) !important;
 }
@@ -1925,12 +1957,12 @@ textarea { font-size:max(16px, 1em); }
 .dialog-fab.app-fab--bl-1 {
   left: calc(16px + env(safe-area-inset-left, 0px)) !important;
   right: auto !important;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
 }
 .dialog-fab.app-fab--br-1 {
   right: calc(16px + env(safe-area-inset-right, 0px)) !important;
   left: auto !important;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
 }
 
 /* Hide underlying page FABs when any dialog/sheet is open so only the dialog FABs show */
@@ -2621,6 +2653,10 @@ html[data-theme-mode="dark"] .share-card__footer { border-top-color: var(--pl-ha
 .history-infinite-scroll-loading { display:flex; justify-content:center; padding:12px; }
 .history-infinite-scroll-sentinel { height:1px; width:100%; }
 .history-detail-table__input { width:100%; max-width:64px; height:36px; min-height:36px; padding:2px 6px; font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; border:var(--hairline-strong); border-radius:var(--radius); background:var(--pl-chip); color:var(--pl-ink); box-sizing:border-box; text-align:right; }
+@media (pointer: coarse), (max-width: 768px) {
+  /* 16px stops iOS zoom. 44px keeps the inline edit target thumb-sized. */
+  .history-detail-table__input { font-size:16px !important; height:44px !important; min-height:44px !important; }
+}
 .history-detail-table__btn.mud-icon-button { width:38px !important; height:38px !important; min-width:38px !important; min-height:38px !important; border:var(--hairline); border-radius:var(--radius); background:var(--pl-chip-2); position:relative; }
 .history-detail-table__btn.mud-icon-button::before { content:""; position:absolute; inset:-4px; }
 .history-detail-exercise-cell { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; min-width:0; }
@@ -3069,7 +3105,7 @@ html[data-theme-mode="light"] .mud-text-secondary { color: var(--pl-ink-2) !impo
 .settings-btn-group { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .settings-btn-group .mud-button-root { flex:0 1 auto; min-height:40px !important; }
 .settings-local-banner { border:var(--hairline) !important; background:color-mix(in srgb, var(--pl-success) 8%, var(--pl-chip)) !important; }
-.settings-schedule-days { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:6px; margin-top:4px; }
+.settings-schedule-days { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:3px; margin-top:4px; }
 .settings-schedule-day { display:grid; place-items:center; height:44px; border:var(--hairline); border-radius:var(--radius); background:var(--pl-chip-2); color:var(--pl-stone); font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; cursor:pointer; transition:transform 90ms cubic-bezier(0.2, 0, 0, 1), box-shadow 90ms cubic-bezier(0.2, 0, 0, 1), border-color 120ms ease, color 120ms ease, background 120ms ease !important; user-select:none; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .settings-schedule-day:hover { border-color:var(--pl-hairline-strong); color:var(--pl-ink); background:var(--pl-chip-2); }
 .settings-schedule-day:active { transform: translate(1px, 1px); }
@@ -3234,6 +3270,12 @@ html[data-theme-mode="dark"] .mud-popover .mud-list-item { color:var(--pl-ink) !
 
 .app-splash { background: var(--pl-paper) !important; color: var(--pl-ink) !important; font-family:var(--font-body) !important; }
 .mud-dialog.ai-chat-dialog { border:var(--hairline-strong) !important; border-radius:var(--radius) !important; }
+html.app-ime-open .ai-chat-dialog,
+html.app-ime-open .ai-chat-container,
+html.app-ime-open .ai-chat-view--dialog {
+  height: calc(100dvh - 32px - var(--app-ime-inset, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  max-height: calc(100dvh - 32px - var(--app-ime-inset, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+}
 .share-card { border:var(--hairline) !important; border-radius:var(--radius) !important; background:var(--pl-chip) !important; overflow:hidden; position:relative; }
 .mud-paper:has(.empty-state) { border:var(--hairline) !important; background:var(--pl-chip) !important; }
 /* Reduced motion: no transforms anywhere; state changes keep a plain opacity
@@ -4024,9 +4066,9 @@ html body span.rest-timer-complete-title {
   min-width: 0;
 }
 .ai-chat-send-button {
-  height: 40px !important;
-  min-width: 40px !important;
-  width: 40px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  width: 44px !important;
   border-radius: var(--radius) !important;
   flex-shrink: 0;
   background: var(--pl-volt-fill) !important;
@@ -4919,7 +4961,7 @@ html[data-theme-mode="light"] .app-main-scroll {
   .mud-snackbar-location-bottom-start {
     left: calc(16px + env(safe-area-inset-left, 0px)) !important;
     right: calc(16px + env(safe-area-inset-right, 0px)) !important;
-    bottom: calc(56px + 12px + 16px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(56px + 12px + 16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
     max-width: calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
     display: flex !important;
     flex-direction: column !important;
@@ -4929,7 +4971,7 @@ html[data-theme-mode="light"] .app-main-scroll {
   .mud-snackbar-location-bottom-center {
     left: calc(16px + env(safe-area-inset-left, 0px)) !important;
     right: calc(16px + env(safe-area-inset-right, 0px)) !important;
-    bottom: calc(56px + 12px + 16px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(56px + 12px + 16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
     max-width: calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
     display: flex !important;
     flex-direction: column !important;
@@ -4942,7 +4984,7 @@ html[data-theme-mode="light"] .app-main-scroll {
   .mud-snackbar-location-bottom-end {
     left: calc(16px + env(safe-area-inset-left, 0px)) !important;
     right: calc(16px + env(safe-area-inset-right, 0px)) !important;
-    bottom: calc(56px + 12px + 16px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(56px + 12px + 16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
     max-width: calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
     display: flex !important;
     flex-direction: column !important;
@@ -6086,7 +6128,8 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
 .workout-brutal__alert-text { flex: 1 1 auto; min-width: 0; }
 .workout-brutal__alert-btn {
   flex-shrink: 0;
-  height: 28px;
+  height: 44px;
+  min-height: 44px;
   padding: 0 10px;
   font-family: var(--font-mono);
   font-size: 11px;
@@ -8407,6 +8450,15 @@ html[data-theme-mode="light"] .ai-bridge-field .mud-input.mud-input-outlined {
   word-break: break-word !important;
   overflow-wrap: anywhere !important;
 }
+@media (pointer: coarse), (max-width: 768px) {
+  /* 16px stops iOS zoom on the AI clipboard bridge fields. */
+  .ai-bridge-field textarea,
+  .ai-bridge-field input,
+  .ai-bridge-field textarea.mud-input,
+  .ai-bridge-field input.mud-input {
+    font-size: 16px !important;
+  }
+}
 .ai-bridge-field textarea,
 .ai-bridge-field textarea.mud-input {
   min-height: 96px !important;
@@ -9045,4 +9097,80 @@ html[data-theme-mode="light"] .workout-focus__history-steppers .set-metric-stepp
   white-space: pre-wrap;
   word-break: break-word;
   margin: 8px 0;
+}
+
+/* Touch targets: keep secondary actions thumb-sized on phones and touch screens. */
+@media (pointer: coarse), (max-width: 768px) {
+  .history-action-btn {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .history-card-continue-btn {
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+  .history-crumbs__link {
+    min-block-size: 44px !important;
+    padding-block: 10px !important;
+  }
+  .workout-focus__menu-btn,
+  .exercise-more-btn {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .plan-exercise-row__actions .mud-icon-button {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  html body .mud-autocomplete .mud-input-adornment .mud-icon-button.mud-input-adornment-icon-button {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .plan-add-exercise__input .mud-input-root {
+    min-height: 44px !important;
+  }
+  .mud-popover .mud-list-item {
+    min-height: 44px !important;
+  }
+}
+
+/* Keyboard open on a short phone: keep the primary LOG action at the top of
+   the focus controls so it remains fully above the IME. The stepper rows below
+   can still be scrolled into view. */
+html.app-ime-open .workout-focus__controls {
+  align-items: flex-start;
+}
+html.app-ime-open .workout-focus__log {
+  align-self: flex-start;
+  height: 64px;
+  min-height: 64px;
+  max-height: 64px;
+}
+
+/* Narrow phones: keep the last-plan name and the four settings tabs inside
+   their plates instead of truncating or spilling past the left edge. */
+@media (max-width: 360px) {
+  .stat-card__value--name {
+    font-size: 0.875rem !important;
+    letter-spacing: 0 !important;
+  }
+  .settings-tab {
+    padding: 0 2px !important;
+    gap: 2px !important;
+    font-size: 0.625rem !important;
+    letter-spacing: 0.04em !important;
+  }
+  .settings-tab .mud-icon-root {
+    width: 12px !important;
+    height: 12px !important;
+    font-size: 12px !important;
+  }
 }

@@ -83,6 +83,11 @@
         <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
         <AndroidPackageFormat>aab</AndroidPackageFormat>
 
+        <!-- Ship one ABI in release. The in-app updater downloads a single APK,
+             and x86_64 added ~41 MB even though phones do not use it. Debug
+             keeps the SDK default so emulator deploys still work. -->
+        <RuntimeIdentifiers Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">android-arm64</RuntimeIdentifiers>
+
         <!-- Additional Android optimizations -->
         <AndroidEnableSGenConcurrent>true</AndroidEnableSGenConcurrent>
         <!-- D8 handles multidex output natively. Do NOT set AndroidEnableMultiDex=true:
@@ -92,10 +97,14 @@
              process start ("Instruction is unrepresentable in DEX V37"). -->
         <AndroidDexTool>d8</AndroidDexTool>
 
-        <!-- ReadyToRun stays on for Android (the default): with trimming active,
-             partial R2R + MIBC precompiles the hot paths while the JIT covers
-             the rest. History: XALNS7015 (dotnet/android#11025, closed by #12445)
-             blocked R2R on untrimmed builds; trimming is back on so this applies. -->
+        <!-- ReadyToRun stays on. Measured on a Galaxy A71 running Android 13:
+             with R2R off, time to first content moved from ~2.3 s to ~4.3 s.
+             R2R saves about two seconds of cold start on this hardware. Composite
+             R2R is the SDK default and the configuration used in that
+             measurement. Setting PublishReadyToRunComposite=false produced an
+             APK that aborted at startup with SIGABRT in libc, so leave composite
+             on. History: XALNS7015 blocked R2R on untrimmed builds in
+             dotnet/android#11025. -->
         <PublishReadyToRun Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">true</PublishReadyToRun>
 
         <!-- iOS release optimizations -->

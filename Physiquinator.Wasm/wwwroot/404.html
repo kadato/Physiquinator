@@ -88,9 +88,9 @@
         }
     </style>
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="_content/Physiquinator.UI/css/tokens.css?v=94" />
-    <link rel="stylesheet" href="_content/Physiquinator.UI/css/app-overrides.css?v=97" />
-    <link rel="stylesheet" href="Physiquinator.Wasm.styles.css" />
+    <link rel="stylesheet" href="_content/Physiquinator.UI/css/tokens.css?v=105" />
+    <link rel="stylesheet" href="_content/Physiquinator.UI/css/app-overrides.css?v=105" />
+    <link rel="stylesheet" href="Physiquinator.Wasm.styles.css?v=105" />
     <link rel="icon" href="favicon.ico?v=2" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="_content/Physiquinator.UI/favicon.svg?v=2" />
     <link rel="icon" type="image/png" sizes="32x32" href="_content/Physiquinator.UI/favicon.png?v=2" />
@@ -102,6 +102,7 @@
 </head>
 
 <body>
+    <div class="status-bar-safe-area"></div>
     <div id="app">
         <output class="app-splash" aria-live="polite" aria-busy="true" aria-label="Loading application">
             <div class="app-splash__logo" aria-hidden="true">
@@ -134,7 +135,7 @@
     <!-- sortable.min.js and html2canvas.min.js are lazy-loaded on demand -->
     <script defer src="_content/Physiquinator.UI/js/theme.js"></script>
     <script defer src="_content/Physiquinator.UI/js/stepperDrag.js"></script>
-    <script defer src="_content/Physiquinator.UI/js/appHelpers.js"></script>
+    <script defer src="_content/Physiquinator.UI/js/appHelpers.js?v=105"></script>
     <script defer src="_content/Physiquinator.UI/js/aiChat.js"></script>
     <script defer src="_content/MudBlazor/MudBlazor.min.js"></script>
     <script src="js/wasm-files.js"></script>

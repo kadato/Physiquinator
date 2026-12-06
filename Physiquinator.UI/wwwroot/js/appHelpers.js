@@ -87,6 +87,76 @@
         }
     };
 
+    // Hide the floating back button while the page scrolls down so it cannot
+    // sit on top of section headers or rows. It returns on scroll up, and is
+    // always visible at the top of the page.
+    window.physiquinatorFab = window.physiquinatorFab || (function () {
+        var root = document.documentElement;
+        var main = null;
+        var lastY = 0;
+        var ticking = false;
+        var threshold = 10;
+        var top = 24;
+
+        function setHidden(hidden) {
+            root.classList.toggle('app-fab-scroll-hidden', hidden);
+            document.querySelectorAll('.app-fab--back').forEach(function (btn) {
+                btn.setAttribute('aria-hidden', hidden ? 'true' : 'false');
+                btn.tabIndex = hidden ? -1 : 0;
+            });
+        }
+
+        function update() {
+            ticking = false;
+            if (!main) return;
+            var y = main.scrollTop;
+            if (y <= top) {
+                setHidden(false);
+                lastY = y;
+                return;
+            }
+
+            // Compare against the last direction change, not the last frame, so
+            // slow scrolling accumulates past the threshold instead of resetting
+            // it on every small movement.
+            var delta = y - lastY;
+            if (delta > threshold) {
+                setHidden(true);
+                lastY = y;
+            } else if (delta < -threshold) {
+                setHidden(false);
+                lastY = y;
+            }
+        }
+
+        function onScroll() {
+            if (!ticking) {
+                ticking = true;
+                window.requestAnimationFrame(update);
+            }
+        }
+
+        return {
+            attach: function (element) {
+                var target = element || document.querySelector('.app-main-scroll');
+                if (!target || typeof target.addEventListener !== 'function') return false;
+                if (target === main) return true;
+                if (main && typeof main.removeEventListener === 'function') {
+                    main.removeEventListener('scroll', onScroll);
+                }
+                main = target;
+                lastY = main.scrollTop;
+                setHidden(false);
+                main.addEventListener('scroll', onScroll, { passive: true });
+                return true;
+            },
+            reset: function () {
+                setHidden(false);
+                if (main) lastY = main.scrollTop;
+            }
+        };
+    })();
+
     function fallbackCopy(text) {
         try {
             var textarea = document.createElement('textarea');
@@ -113,10 +183,31 @@
     // innerHeight, the inset is 0 and nothing moves.
     var imeRaf = 0;
     var lastInset = -1;
+    function isTextEntryFocused() {
+        var el = document.activeElement;
+        if (!el) return false;
+        if (el.tagName === 'TEXTAREA') return true;
+        if (el.tagName === 'INPUT') {
+            var type = (el.getAttribute('type') || 'text').toLowerCase();
+            return type !== 'checkbox'
+                && type !== 'radio'
+                && type !== 'range'
+                && type !== 'button'
+                && type !== 'submit'
+                && type !== 'reset'
+                && type !== 'file'
+                && type !== 'color';
+        }
+        return !!el.isContentEditable;
+    }
+
     function updateImeInset() {
         var vv = window.visualViewport;
         if (!vv) return;
-        var inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+        var covered = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+        // Browser URL bars also shrink the visual viewport. Only treat a large
+        // covered area under a focused text field as the software keyboard.
+        var inset = isTextEntryFocused() && covered > 80 ? covered : 0;
         // Only update when the inset actually changed by more than 1px, to avoid
         // visualViewport scroll jitter from thrashing --app-ime-inset on every scroll tick.
         if (Math.abs(inset - lastInset) <= 1) return;
@@ -125,14 +216,20 @@
         imeRaf = requestAnimationFrame(function () {
             imeRaf = 0;
             document.documentElement.style.setProperty('--app-ime-inset', inset + 'px');
-            document.documentElement.classList.toggle('app-ime-open', inset > 24);
+            document.documentElement.classList.toggle('app-ime-open', inset > 0);
         });
     }
 
     var vv = window.visualViewport;
     if (vv) {
         vv.addEventListener('resize', updateImeInset);
+        vv.addEventListener('scroll', updateImeInset);
     }
+    document.addEventListener('focusin', updateImeInset);
+    document.addEventListener('focusout', function () {
+        // Let the focus settle before reading activeElement.
+        setTimeout(updateImeInset, 50);
+    });
     updateImeInset();
 
     // App-wide back handling for the phone gesture and hardware back.

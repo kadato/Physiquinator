@@ -13,5 +13,9 @@
     <!-- Main theme also extends into the cutout so the BlazorWebView is edge-to-edge behind the camera hole -->
     <style name="Maui.MainTheme" parent="Maui.MainTheme.Base">
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <!-- The window must already be the app paper when the splash is replaced.
+             The platform default is a flat gray, which showed for ~600 ms between
+             the splash and the first WebView paint. -->
+        <item name="android:windowBackground">@color/maui_window_background</item>
     </style>
 </resources>

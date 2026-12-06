@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Components.WebView;
+using Microsoft.Extensions.DependencyInjection;
+using Physiquinator.Core.Services;
 using Physiquinator.Services;
+using Physiquinator.UI.Styles;
 
 namespace Physiquinator;
 
@@ -35,11 +38,50 @@ public partial class MainPage : ContentPage
         System.Diagnostics.Debug.WriteLine("BlazorWebView Initialized");
         try
         {
+            ApplyWebViewBackground(args.WebView);
             WebViewLogger.AttachConsoleLogging(args.WebView);
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"BlazorWebView init error: {ex}");
         }
+    }
+
+    /// <summary>
+    /// Paints the WebView surface with the active theme's paper color before
+    /// index.html loads. The WebView defaults to white in light mode and black in
+    /// dark mode. That flashed a full-screen frame between the native splash and
+    /// the first page paint. Reads the stored preference directly. Resolving
+    /// ThemeService here would construct a JS runtime outside the Blazor circuit.
+    /// </summary>
+    private static void ApplyWebViewBackground(object? webView)
+    {
+#if ANDROID
+        if (webView is not Android.Webkit.WebView androidWebView)
+        {
+            return;
+        }
+
+        IAppPreferences? preferences = IPlatformApplication.Current?.Services
+            .GetService<IAppPreferences>();
+        if (preferences is null)
+        {
+            return;
+        }
+
+        Guid profileId = PhysiquinatorServiceCollectionExtensions.GetActiveProfileId(preferences);
+        string preference = preferences.Get(
+            PreferenceKeys.ThemePreference + "_" + profileId,
+            ThemePreference.System);
+
+        string theme = preference == ThemePreference.System
+            ? (Application.Current?.RequestedTheme == AppTheme.Dark
+                ? ThemePreference.Dark
+                : ThemePreference.Light)
+            : preference;
+
+        androidWebView.SetBackgroundColor(
+            Android.Graphics.Color.ParseColor(DesignTokens.Resolve(theme).Paper));
+#endif
     }
 }

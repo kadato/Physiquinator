@@ -24,7 +24,7 @@
     min-width: 0;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 4px 16px 8px 4px;
+    padding: 4px 4px 8px 4px;
     overscroll-behavior-x: contain;
 }
 
@@ -33,7 +33,7 @@
     gap: var(--heatmap-gap, 3px);
     align-items: center;
     width: max-content;
-    padding: 4px 12px 4px 4px;
+    padding: 4px;
 }
 
 /* Semantic row wrappers must not break the grid layout. */

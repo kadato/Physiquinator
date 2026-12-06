@@ -1,4 +1,4 @@
-const CACHE = "physiquinator-v3";
+const CACHE = "physiquinator-v4";
 const OFFLINE_FALLBACK = "./index.html";
 
 self.addEventListener("install", e => {

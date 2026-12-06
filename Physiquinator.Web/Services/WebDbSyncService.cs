@@ -14,6 +14,9 @@ public sealed class WebDbSyncService(
     ILogger<WebDbSyncService> logger)
 {
     private readonly string? _dbDirectory = WebDatabasePathProvider.ResolveDatabaseDirectory();
+    private readonly Dictionary<string, FileStamp> _exported = [];
+
+    private readonly record struct FileStamp(DateTime WrittenUtc, long Length);
 
     public async Task SaveAllAsync(CancellationToken cancellationToken)
     {
@@ -25,6 +28,12 @@ public sealed class WebDbSyncService(
         {
             try
             {
+                // A WAL-only change leaves the main file's stamp untouched, so
+                // include the sidecar in the comparison.
+                FileStamp stamp = GetStamp(file);
+                if (_exported.TryGetValue(file, out FileStamp exported) && exported == stamp)
+                    continue;
+
                 await CheckpointAsync(file);
                 var bytes = await File.ReadAllBytesAsync(file, cancellationToken);
                 if (bytes.Length == 0)
@@ -35,6 +44,8 @@ public sealed class WebDbSyncService(
                     cancellationToken,
                     Path.GetFileName(file),
                     Convert.ToBase64String(bytes));
+
+                _exported[file] = GetStamp(file);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -45,6 +56,22 @@ public sealed class WebDbSyncService(
                 logger.LogWarning(ex, "Failed to sync database file {File} to the browser", Path.GetFileName(file));
             }
         }
+    }
+
+    private static FileStamp GetStamp(string dbPath)
+    {
+        var info = new FileInfo(dbPath);
+        DateTime writtenUtc = info.Exists ? info.LastWriteTimeUtc : DateTime.MinValue;
+        var length = info.Exists ? info.Length : 0;
+
+        var walPath = dbPath + "-wal";
+        var wal = new FileInfo(walPath);
+        if (wal.Exists && wal.LastWriteTimeUtc > writtenUtc)
+            writtenUtc = wal.LastWriteTimeUtc;
+        if (wal.Exists)
+            length += wal.Length;
+
+        return new FileStamp(writtenUtc, length);
     }
 
     /// <summary>Flushes WAL frames into the main file so the exported copy is complete.</summary>

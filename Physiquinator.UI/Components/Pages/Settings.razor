@@ -1075,6 +1075,7 @@
         _latestRelease = null;
         _updateAvailable = false;
         _downloadUrl = null;
+        AppUpdateSettings.RecordCheck();
         try
         {
             var result = await AppUpdateService.CheckForUpdatesAsync();

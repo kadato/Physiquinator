@@ -19,6 +19,7 @@ public static class PreferenceKeys
     public const string WeightUnitPreference = "physiquinator-weight-unit";
     public const string WorkoutScheduleDays = "physiquinator-workout-schedule-days";
     public const string AutoUpdateCheckEnabled = "auto_update_check_enabled";
+    public const string AutoUpdateCheckUtc = "auto_update_check_utc";
 
     public const string AiEnabled = "physiquinator_ai_enabled";
     public const string AiProvider = "physiquinator_ai_provider";

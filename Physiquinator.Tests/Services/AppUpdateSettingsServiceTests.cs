@@ -27,6 +27,37 @@ public class AppUpdateSettingsServiceTests
         Assert.True(sut.AutoCheckEnabled);
     }
 
+    [Fact]
+    public void IsAutoCheckDue_TrueWhenNoCheckWasRecorded()
+    {
+        var sut = new AppUpdateSettingsService(new FakeAppPreferences());
+
+        Assert.Null(sut.LastCheckUtc);
+        Assert.True(sut.IsAutoCheckDue);
+    }
+
+    [Fact]
+    public void IsAutoCheckDue_FalseInsideInterval_TrueAfterIt()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var sut = new AppUpdateSettingsService(new FakeAppPreferences(), clock);
+
+        sut.RecordCheck();
+
+        clock.Now = clock.Now.AddHours(23);
+        Assert.False(sut.IsAutoCheckDue);
+
+        clock.Now = clock.Now.AddHours(1);
+        Assert.True(sut.IsAutoCheckDue);
+    }
+
+    private sealed class FakeTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     private sealed class FakeAppPreferences : IAppPreferences
     {
         private readonly Dictionary<string, object> _store = [];

@@ -121,18 +121,21 @@ else
     }
 
     /// <summary>
-    /// Checks for a newer release once per session and shows the update dialog.
-    /// Skipped when automatic checking is disabled or a workout is in progress.
+    /// Checks for a newer release once per session, and not more than once per
+    /// <see cref="AppUpdateSettingsService.AutoCheckInterval"/>, then shows the
+    /// update dialog. Skipped when automatic checking is disabled or a workout
+    /// is in progress.
     /// </summary>
     private async Task CheckForUpdatesAndPromptAsync()
     {
         if (_updatePromptShown)
             return;
 
-        _updatePromptShown = true;
-
-        if (!AppUpdateSettings.AutoCheckEnabled)
+        if (!AppUpdateSettings.AutoCheckEnabled || !AppUpdateSettings.IsAutoCheckDue)
             return;
+
+        _updatePromptShown = true;
+        AppUpdateSettings.RecordCheck();
 
         try
         {

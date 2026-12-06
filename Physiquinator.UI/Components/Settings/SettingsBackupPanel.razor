@@ -153,12 +153,15 @@
                 return;
 
             var importedCount = 0;
-            try
+            // The file shape decides which importer runs. Falling back after a
+            // failed multi-plan import used to stack a single-plan import on top
+            // of a partially written batch and still report success.
+            if (IsPlanArray(json))
             {
                 var plans = await PlanService.ImportPlansFromJsonAsync(json);
                 importedCount = plans.Count;
             }
-            catch
+            else
             {
                 await PlanService.ImportPlanFromJsonAsync(json);
                 importedCount = 1;
@@ -171,6 +174,18 @@
         {
             UiFeedback.Error("Import failed", ex);
         }
+    }
+
+    private static bool IsPlanArray(string json)
+    {
+        foreach (char c in json)
+        {
+            if (char.IsWhiteSpace(c))
+                continue;
+            return c == '[';
+        }
+
+        return false;
     }
 
     private async Task ExportHistory() =>

@@ -127,6 +127,24 @@ public class UserProfileServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DeleteProfileAsync_RemovesWalAndShmSidecars()
+    {
+        Guid aliceId = CreateProfile("Alice");
+        await _service.SwitchProfileAsync(aliceId);
+        await _service.SwitchProfileAsync(UserProfileService.DemoProfileId);
+
+        var alicePath = _pathProvider.GetDatabasePath(aliceId);
+        await File.WriteAllTextAsync(alicePath + "-wal", "stale");
+        await File.WriteAllTextAsync(alicePath + "-shm", "stale");
+
+        await _service.DeleteProfileAsync(aliceId);
+
+        Assert.False(File.Exists(alicePath));
+        Assert.False(File.Exists(alicePath + "-wal"));
+        Assert.False(File.Exists(alicePath + "-shm"));
+    }
+
+    [Fact]
     public async Task DeleteProfileAsync_DemoProfile_Throws()
     {
         await Assert.ThrowsAsync<InvalidOperationException>(

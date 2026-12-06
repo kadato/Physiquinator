@@ -201,18 +201,24 @@ public sealed class UserProfileService(
         profiles.Remove(profileToDelete);
         SaveProfiles(profiles);
 
-        // Delete the profile's SQLite database file
+        // Delete the profile's SQLite database file and its sidecars. WAL mode
+        // leaves -wal and -shm next to the main file, and a stale WAL beside a
+        // recreated database would replay old pages.
         var dbPath = _dbPathProvider.GetDatabasePath(profileId);
-        if (File.Exists(dbPath))
+        DeleteDatabaseFile(dbPath);
+        DeleteDatabaseFile(dbPath + "-wal");
+        DeleteDatabaseFile(dbPath + "-shm");
+    }
+
+    private static void DeleteDatabaseFile(string path)
+    {
+        try
         {
-            try
-            {
-                File.Delete(dbPath);
-            }
-            catch
-            {
-                // Ignore file system errors if the file is locked or already deleted
-            }
+            File.Delete(path);
+        }
+        catch
+        {
+            // Ignore file system errors if the file is locked or already deleted
         }
     }
 

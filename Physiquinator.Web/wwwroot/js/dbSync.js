@@ -72,37 +72,57 @@
         // Pulls the stored databases up to the server. Called before Blazor starts,
         // so the first circuit of a fresh dyno opens the visitor's data.
         // Reads all database blobs in parallel for faster restore.
-        restoreToServer() {
-            return this.list().then(async (names) => {
-                const dbNames = names.filter(name =>
-                    typeof name === 'string' && name.startsWith('physiquinator') && name.endsWith('.db3')
-                );
-                if (!dbNames.length) {
+        async restoreToServer() {
+            // A running process declined the last restore and the server's copy is
+            // the newer one. Ask first so a page reload does not upload a base64
+            // copy of every database for nothing.
+            try {
+                const status = await fetch('/api/db/restore/status', { cache: 'no-store' })
+                    .then((response) => response.json());
+                if (status && status.accept === false) {
                     return;
                 }
+            } catch {
+                // Status check failed. Fall through and let the POST decide.
+            }
 
-                const blobs = await Promise.all(dbNames.map(name => this.get(name)));
-                const files = [];
-                for (let i = 0; i < dbNames.length; i++) {
-                    const blob = blobs[i];
-                    if (blob?.size) {
-                        files.push({ name: dbNames[i], data: await blobToBase64(blob) });
-                    }
+            const names = await this.list();
+            const dbNames = names.filter(name =>
+                typeof name === 'string' && name.startsWith('physiquinator') && name.endsWith('.db3')
+            );
+            if (!dbNames.length) {
+                return;
+            }
+
+            const blobs = await Promise.all(dbNames.map(name => this.get(name)));
+            const files = [];
+            for (let i = 0; i < dbNames.length; i++) {
+                const blob = blobs[i];
+                if (blob?.size) {
+                    files.push({ name: dbNames[i], data: await blobToBase64(blob) });
                 }
-                if (!files.length) {
-                    return;
-                }
-                await fetch('/api/db/restore', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ files })
-                });
+            }
+            if (!files.length) {
+                return;
+            }
+            await fetch('/api/db/restore', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ files })
             });
         },
 
-        // Stores a database pushed from the server (base64 string from Blazor interop).
-        saveFromServer(name, base64) {
-            return this.put(name, new Blob([base64ToBytes(base64)]));
+        // Stores a database pushed from the server. The bytes are gzip-compressed
+        // before base64 to keep the circuit payload small. Decompress them back to
+        // the raw file so the restore path stays format-agnostic.
+        async saveFromServer(name, base64, compressed) {
+            const bytes = base64ToBytes(base64);
+            if (!compressed) {
+                return this.put(name, new Blob([bytes]));
+            }
+
+            const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+            return this.put(name, await new Response(stream).blob());
         }
     };
 })();

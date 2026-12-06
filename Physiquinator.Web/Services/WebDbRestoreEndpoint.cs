@@ -27,6 +27,12 @@ public static class WebDbRestoreEndpoint
         this IEndpointRouteBuilder endpoints,
         string pattern = "/api/db/restore")
     {
+        // Cheap check the page runs before building and uploading a base64 copy
+        // of every database. On a warm process the POST is declined anyway, so
+        // the browser should not send the bytes at all.
+        endpoints.MapGet(pattern + "/status", () =>
+            Results.Ok(new { accept = !CircuitsHaveStarted }));
+
         return endpoints.MapPost(pattern, async (HttpContext context) =>
         {
             if (CircuitsHaveStarted)

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Microsoft.JSInterop;
 using SQLite;
 
@@ -39,11 +40,16 @@ public sealed class WebDbSyncService(
                 if (bytes.Length == 0)
                     continue;
 
+                // Gzip before base64. Base64 adds a third on top of the raw
+                // bytes, and this payload crosses the circuit on every write.
+                // The browser decompresses back into the IndexedDB blob, so the
+                // stored format and the restore path do not change.
                 await jsRuntime.InvokeVoidAsync(
                     "physiquinatorDb.saveFromServer",
                     cancellationToken,
                     Path.GetFileName(file),
-                    Convert.ToBase64String(bytes));
+                    CompressToBase64(bytes),
+                    true);
 
                 _exported[file] = GetStamp(file);
             }
@@ -56,6 +62,15 @@ public sealed class WebDbSyncService(
                 logger.LogWarning(ex, "Failed to sync database file {File} to the browser", Path.GetFileName(file));
             }
         }
+    }
+
+    private static string CompressToBase64(byte[] bytes)
+    {
+        using var output = new MemoryStream();
+        using (var gzip = new GZipStream(output, CompressionLevel.Fastest, leaveOpen: true))
+            gzip.Write(bytes);
+
+        return Convert.ToBase64String(output.GetBuffer(), 0, (int)output.Length);
     }
 
     private static FileStamp GetStamp(string dbPath)

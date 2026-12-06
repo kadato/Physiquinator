@@ -9,7 +9,8 @@ public sealed class AppDataResetService(
     ThemeService themeService,
     RestAlertSettingsService restAlertSettings,
     WorkoutScheduleService scheduleService,
-    WorkoutPlanService planService)
+    WorkoutPlanService planService,
+    WorkoutStatsService statsService)
 {
     public async Task ClearAllLocalDataAsync()
     {
@@ -17,6 +18,7 @@ public sealed class AppDataResetService(
         await database.ClearAllUserDataAsync().ConfigureAwait(false);
         await scheduleService.ResetCacheAsync().ConfigureAwait(false);
         planService.InvalidatePlanCache();
+        statsService.InvalidateCache();
         await themeService.ResetStoredPreferenceToSystemAsync().ConfigureAwait(true);
         restAlertSettings.SetEnabled(true);
     }

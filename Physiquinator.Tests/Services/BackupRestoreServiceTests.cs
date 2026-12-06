@@ -174,23 +174,51 @@ public sealed class BackupRestoreServiceTests : IAsyncLifetime
     [Fact]
     public async Task ExportAllData_ThenImportAllData_RestoresPreferences()
     {
-        _prefs.Set(PreferenceKeys.ThemePreference, "dark");
+        var demoId = UserProfileService.DemoProfileId;
+        var themeKey = PreferenceKeys.ThemePreference + $"_{demoId}";
+        _prefs.Set(themeKey, "dark");
         _prefs.Set(PreferenceKeys.RestAlertsEnabled, false);
         _prefs.Set(PreferenceKeys.AiModelName, "gpt-4o");
 
         var json = await _sut.ExportAllDataAsync();
 
         // Clear prefs
-        _prefs.Set(PreferenceKeys.ThemePreference, "system");
+        _prefs.Set(themeKey, "system");
         _prefs.Set(PreferenceKeys.RestAlertsEnabled, true);
         _prefs.Set(PreferenceKeys.AiModelName, "gpt-3.5-turbo");
 
         var result = await _sut.ImportAllDataAsync(json);
 
         Assert.True(result.PreferencesImported >= 3);
-        Assert.Equal("dark", _prefs.Get(PreferenceKeys.ThemePreference, "system"));
+        Assert.Equal("dark", _prefs.Get(themeKey, "system"));
         Assert.Equal("False", _prefs.Get(PreferenceKeys.RestAlertsEnabled, "True"));
         Assert.Equal("gpt-4o", _prefs.Get(PreferenceKeys.AiModelName, string.Empty));
+    }
+
+    [Fact]
+    public async Task ExportAllData_ThenImportAllData_RestoresAlwaysSuffixedAndAdditionalSettings()
+    {
+        var demoId = UserProfileService.DemoProfileId;
+        var themeKey = PreferenceKeys.ThemePreference + $"_{demoId}";
+        var unitKey = PreferenceKeys.WeightUnitPreference + $"_{demoId}";
+        _prefs.Set(themeKey, "dracula");
+        _prefs.Set(unitKey, "Pounds");
+        _prefs.Set(PreferenceKeys.RestNotifSoundVibration, false);
+        _prefs.Set(PreferenceKeys.WorkoutWakeLockMode, "Always");
+
+        var json = await _sut.ExportAllDataAsync();
+
+        _prefs.Set(themeKey, "light");
+        _prefs.Set(unitKey, "Kilograms");
+        _prefs.Set(PreferenceKeys.RestNotifSoundVibration, true);
+        _prefs.Set(PreferenceKeys.WorkoutWakeLockMode, "Never");
+
+        await _sut.ImportAllDataAsync(json);
+
+        Assert.Equal("dracula", _prefs.Get(themeKey, "missing"));
+        Assert.Equal("Pounds", _prefs.Get(unitKey, "missing"));
+        Assert.False(_prefs.Get(PreferenceKeys.RestNotifSoundVibration, true));
+        Assert.Equal("Always", _prefs.Get(PreferenceKeys.WorkoutWakeLockMode, "missing"));
     }
 
     // -------------------------------------------------------------------------

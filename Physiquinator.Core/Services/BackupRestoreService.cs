@@ -19,6 +19,9 @@ namespace Physiquinator.Core.Services;
 /// so a backup is always portable across devices and profiles.
 ///
 /// Adding a new preference in the future: add its base key to <see cref="KnownPreferenceBaseKeys"/>.
+/// If the owning service scopes the preference per profile, also add the key to
+/// the always-suffixed or profile-specific set below. Import then writes the key
+/// the service reads.
 /// Adding a new database table: add its export and import logic below (see "Plans" and "History" as examples).
 /// </summary>
 public sealed class BackupRestoreService(
@@ -28,7 +31,8 @@ public sealed class BackupRestoreService(
     WorkoutHistoryService historyService,
     WorkoutScheduleService scheduleService,
     AppDatabase database,
-    WorkoutPlanRepository planRepository)
+    WorkoutPlanRepository planRepository,
+    WorkoutStatsService? statsService = null)
 {
     // ---------------------------------------------------------------------------
     //  Preference key registry
@@ -56,6 +60,35 @@ public sealed class BackupRestoreService(
         PreferenceKeys.AiSystemPrompt,
         // WorkoutScheduleDays is the legacy single-value preference. The full
         // history lives in the DB and is captured in AllDataBackup.Schedules.
+        PreferenceKeys.WorkoutScheduleDays,
+        PreferenceKeys.WeightUnitPreference,
+        PreferenceKeys.RestNotifSoundVibration,
+        PreferenceKeys.WorkoutWakeLockMode,
+    ];
+
+    /// <summary>
+    /// Keys whose owning service always appends <c>_&lt;profileId&gt;</c>, even
+    /// for the demo profile. Other profile-scoped keys use
+    /// <see cref="ProfilePreferenceKeys.For"/>, which returns the bare key for
+    /// the demo profile.
+    /// </summary>
+    private static readonly HashSet<string> s_alwaysSuffixedKeys =
+    [
+        PreferenceKeys.ThemePreference,
+        PreferenceKeys.WeightUnitPreference,
+    ];
+
+    /// <summary>
+    /// Keys stored per profile. The rest are app-scoped and use the bare key.
+    /// </summary>
+    private static readonly HashSet<string> s_profileSpecificKeys =
+    [
+        PreferenceKeys.ThemePreference,
+        PreferenceKeys.WeightUnitPreference,
+        PreferenceKeys.RestAlertsEnabled,
+        PreferenceKeys.RestAddTimeSeconds,
+        PreferenceKeys.RestNotifSoundVibration,
+        PreferenceKeys.WorkoutWakeLockMode,
         PreferenceKeys.WorkoutScheduleDays,
     ];
 
@@ -108,37 +141,21 @@ public sealed class BackupRestoreService(
     /// </summary>
     private Dictionary<string, string> ReadAllPreferences()
     {
-        var suffix = GetPreferenceSuffix();
+        Guid activeId = userProfileService.GetActiveProfile().Id;
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
 
         foreach (var baseKey in KnownPreferenceBaseKeys)
         {
-            // Try the profile-specific key first, then fall back to the bare key.
-            var profileKey = baseKey + suffix;
-            var valueWithSuffix = preferences.Get(profileKey, "\0");
-            if (valueWithSuffix != "\0")
+            var key = KeyFor(baseKey, activeId);
+            var value = preferences.Get(key, "\0");
+            if (value == "\0" && key != baseKey && activeId == UserProfileService.DemoProfileId)
             {
-                result[baseKey] = valueWithSuffix;
-                continue;
+                // Older builds stored a few profile keys without the demo suffix.
+                value = preferences.Get(baseKey, "\0");
             }
 
-            // Some services (ThemeService, WeightUnitService) always write the suffixed
-            // key, even for the demo profile. Check that variant too so nothing is missed.
-            if (suffix.Length == 0)
-            {
-                var alwaysSuffixed = preferences.Get(baseKey + $"_{UserProfileService.DemoProfileId}", "\0");
-                if (alwaysSuffixed != "\0")
-                {
-                    result[baseKey] = alwaysSuffixed;
-                    continue;
-                }
-            }
-
-            var valueBare = preferences.Get(baseKey, "\0");
-            if (valueBare != "\0")
-            {
-                result[baseKey] = valueBare;
-            }
+            if (value != "\0")
+                result[baseKey] = value;
         }
 
         return result;
@@ -160,6 +177,7 @@ public sealed class BackupRestoreService(
         var (sessions, sets) = await ImportHistoryAsync(backup);
         var schedulesImported = await ImportSchedulesAsync(backup);
         var prefsImported = ImportPreferences(backup);
+        statsService?.InvalidateCache();
 
         return new AllDataImportResult(plansImported, sessions, sets, schedulesImported, prefsImported);
     }
@@ -283,7 +301,7 @@ public sealed class BackupRestoreService(
         if (backup.Preferences is not { Count: > 0 })
             return 0;
 
-        var suffix = GetPreferenceSuffix();
+        Guid activeId = userProfileService.GetActiveProfile().Id;
         var knownSet = new HashSet<string>(KnownPreferenceBaseKeys, StringComparer.Ordinal);
         var count = 0;
 
@@ -291,8 +309,7 @@ public sealed class BackupRestoreService(
         {
             if (!knownSet.Contains(baseKey)) continue; // forward-compat: ignore unknown keys
 
-            var targetKey = IsProfileSpecificKey(baseKey) ? baseKey + suffix : baseKey;
-            preferences.Set(targetKey, value);
+            preferences.Set(KeyFor(baseKey, activeId), value);
             count++;
         }
 
@@ -303,21 +320,20 @@ public sealed class BackupRestoreService(
     //  Helpers
     // ---------------------------------------------------------------------------
 
-    private string GetPreferenceSuffix()
-    {
-        var activeId = userProfileService.GetActiveProfile().Id;
-        return ProfilePreferenceKeys.GetSuffix(activeId);
-    }
-
     /// <summary>
-    /// Returns true for preference keys that are stored with a profile-ID suffix by their
-    /// owning service.  Add a key here if a new service does the same.
+    /// Resolves the storage key for a known preference. Always-suffixed keys
+    /// such as theme and weight unit include the demo id. The remaining
+    /// profile-scoped keys use <see cref="ProfilePreferenceKeys.For"/>.
     /// </summary>
-    private static bool IsProfileSpecificKey(string baseKey) => baseKey is
-        PreferenceKeys.ThemePreference or
-        PreferenceKeys.RestAlertsEnabled or
-        PreferenceKeys.RestAddTimeSeconds or
-        PreferenceKeys.WorkoutScheduleDays;
+    private static string KeyFor(string baseKey, Guid profileId)
+    {
+        if (s_alwaysSuffixedKeys.Contains(baseKey))
+            return $"{baseKey}_{profileId}";
+
+        return s_profileSpecificKeys.Contains(baseKey)
+            ? ProfilePreferenceKeys.For(baseKey, profileId)
+            : baseKey;
+    }
 }
 
 /// <summary>Summary of what was restored by <see cref="BackupRestoreService.ImportAllDataAsync"/>.</summary>

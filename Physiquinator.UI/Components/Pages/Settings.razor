@@ -13,6 +13,7 @@
 @inject IDialogService DialogService
 @inject UiFeedbackService UiFeedback
 @inject WorkoutScheduleService WorkoutSchedule
+@inject WorkoutStatsService StatsService
 @inject IAppUpdateService AppUpdateService
 @inject AppUpdateSettingsService AppUpdateSettings
 @inject AiAssistantService AiAssistant
@@ -1001,6 +1002,7 @@
             _scheduleDays.Remove(day);
 
         await WorkoutSchedule.SetDaysAsync(_scheduleDays);
+        StatsService.InvalidateCache();
     }
 
     private void HandleSettingsChanged()

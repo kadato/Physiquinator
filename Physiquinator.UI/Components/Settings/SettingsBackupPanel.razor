@@ -4,6 +4,7 @@
 @inject WorkoutPlanService PlanService
 @inject WorkoutHistoryService HistoryService
 @inject BackupRestoreService BackupRestore
+@inject WorkoutStatsService StatsService
 @inject IFileTransferService FileTransfer
 @inject IDialogService DialogService
 @inject UiFeedbackService UiFeedback
@@ -208,6 +209,7 @@
                 return;
 
             var (sessions, sets) = await HistoryService.ImportFromJsonAsync(json);
+            StatsService.InvalidateCache();
             await RefreshHistoryCountAsync();
             UiFeedback.Success(string.Format("Imported {0} workouts and {1} set logs.", sessions, sets));
         }

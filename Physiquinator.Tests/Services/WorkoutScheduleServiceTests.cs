@@ -45,6 +45,19 @@ public class WorkoutScheduleServiceTests
     }
 
     [Fact]
+    public async Task SetDays_SecondChange_KeepsPastSchedule()
+    {
+        Fixture fix = CreateFixture();
+        await fix.Schedule.SetDaysAsync([DayOfWeek.Monday]);
+        await fix.Schedule.SetDaysAsync([DayOfWeek.Tuesday]);
+
+        DateOnly yesterday = DateOnly.FromDateTime(DateTime.Today).AddDays(-1);
+        IReadOnlySet<DayOfWeek> past = await fix.Schedule.GetScheduleForDateAsync(yesterday);
+        Assert.Equal(DayOfWeek.Monday, Assert.Single(past));
+        Assert.Equal(DayOfWeek.Tuesday, Assert.Single(fix.Schedule.Days));
+    }
+
+    [Fact]
     public async Task IsScheduled_MatchesConfiguredWeekdays()
     {
         Fixture fix = CreateFixture();

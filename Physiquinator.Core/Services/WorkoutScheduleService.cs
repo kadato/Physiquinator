@@ -122,24 +122,15 @@ public sealed class WorkoutScheduleService(
         await _lock.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (_cache.Count <= 1)
+            if (_cache.Count == 0)
             {
-                var existing = _cache.FirstOrDefault(x => x.EffectiveFrom == "0001-01-01");
-                if (existing != null)
+                var entity = new WorkoutScheduleHistoryEntity
                 {
-                    existing.DaysBitmask = mask;
-                    await database.Database.UpdateAsync(existing).ConfigureAwait(false);
-                }
-                else
-                {
-                    var entity = new WorkoutScheduleHistoryEntity
-                    {
-                        DaysBitmask = mask,
-                        EffectiveFrom = "0001-01-01"
-                    };
-                    await database.Database.InsertAsync(entity).ConfigureAwait(false);
-                    _cache = [.. _cache, entity];
-                }
+                    DaysBitmask = mask,
+                    EffectiveFrom = "0001-01-01"
+                };
+                await database.Database.InsertAsync(entity).ConfigureAwait(false);
+                _cache = [.. _cache, entity];
 
                 // Sync with preferences for legacy fallback compatibility
                 preferences.Set(PreferenceKey, mask.ToString(CultureInfo.InvariantCulture));
@@ -152,6 +143,8 @@ public sealed class WorkoutScheduleService(
             _lock.Release();
         }
 
+        // A schedule already exists, so record the change from today and leave
+        // earlier dates on the old schedule.
         await SetDaysAsync(days, DateOnly.FromDateTime(DateTime.Today)).ConfigureAwait(false);
     }
 

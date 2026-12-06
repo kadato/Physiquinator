@@ -75,6 +75,7 @@
 					<MudIcon Icon="@Icons.Material.Filled.VpnKey" Color="Color.Warning" Size="Size.Small" />
 					<div>
 						<MudText Typo="Typo.subtitle2" Class="font-weight-bold ai-banner-title">@("API key required")</MudText>
+						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("The Clipboard tab works with Gemini or ChatGPT without a key.")</MudText>
 					</div>
 				</div>
 				<div class="d-flex gap-2">
@@ -197,76 +198,29 @@
 			}
 		</div>
 
-		@if (AiAssistant.Messages.Count == 0)
+		@if (AiAssistant.Messages.Count == 0 && !IsApiKeyMissing)
 		{
-			@if (!IsApiKeyMissing)
-			{
-				<div class="ai-chat-quick-actions mb-3">
-					<button type="button" class="ai-quick-btn" @onclick="OnProgressiveOverloadClick">
-						<span>@("Progressive Overload")</span>
-					</button>
-					<button type="button" class="ai-quick-btn" @onclick="OnPerformanceStatsClick">
-						<span>@("Performance Stats")</span>
-					</button>
-					<button type="button" class="ai-quick-btn" @onclick="OnDeloadPlanClick">
-						<span>@("Deload Plan")</span>
-					</button>
-					<button type="button" class="ai-quick-btn" @onclick="OnWorkoutAdviceClick">
-						<span>@("Workout Advice")</span>
-					</button>
-				</div>
-			}
-			else
-			{
-				<div class="ai-chat-offline-hint mb-3 d-flex align-center gap-2">
-					<MudText Typo="Typo.body2" Class="mud-text-secondary">@("Chat needs an API key. Use Clipboard tab with Gemini or ChatGPT without a key.")</MudText>
-					<MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => SetTab(1))">@("Clipboard")</MudButton>
-				</div>
-			}
+			<div class="ai-chat-quick-actions mb-3">
+				<button type="button" class="ai-quick-btn" @onclick="OnProgressiveOverloadClick">
+					<span>@("Progressive Overload")</span>
+				</button>
+				<button type="button" class="ai-quick-btn" @onclick="OnPerformanceStatsClick">
+					<span>@("Performance Stats")</span>
+				</button>
+				<button type="button" class="ai-quick-btn" @onclick="OnDeloadPlanClick">
+					<span>@("Deload Plan")</span>
+				</button>
+				<button type="button" class="ai-quick-btn" @onclick="OnWorkoutAdviceClick">
+					<span>@("Workout Advice")</span>
+				</button>
+			</div>
 		}
 
-		<div class="ai-chat-input">
-			<div class="ai-chat-composer">
-				<div class="ai-chat-input__field">
-					<MudTextField @ref="_inputField" T="string" Variant="Variant.Outlined" Label="@("Message")" Placeholder="@("Ask anything…")"
-								  Immediate="true"
-								  @bind-Value="_inputText"
-								  OnKeyDown="HandleKeyDown"
-								  Disabled="@(_isSending || IsApiKeyMissing)"
-								  Margin="Margin.Dense"
-								  Lines="1"
-								  Sizing="InputSizing.Auto"
-								  MaxLines="4"
-								  enterkeyhint="send"
-								  InputMode="InputMode.text"
-								  autocomplete="off"
-								  autocapitalize="sentences"
-								  Class="ai-chat-textfield" />
-				</div>
-
-				@if (_isSending)
-				{
-					<MudIconButton Icon="@Icons.Material.Filled.Stop"
-								   Color="Color.Error"
-								   Variant="Variant.Filled"
-								   aria-label="@("Stop generating")"
-								   title="@("Stop generating")"
-								   OnClick="StopGeneration"
-								   Class="ai-chat-send-button" />
-				}
-				else
-				{
-					<MudIconButton Icon="@Icons.Material.Filled.Send"
-								   Color="Color.Primary"
-								   Variant="Variant.Filled"
-								   aria-label="@("Send message")"
-								   title="@("Send message")"
-								   Disabled="@(string.IsNullOrWhiteSpace(_inputText) || IsApiKeyMissing)"
-								   OnClick="SendMessageAsync"
-								   Class="ai-chat-send-button" />
-				}
-			</div>
-		</div>
+		<AiChatComposer @ref="_composer"
+						IsSending="_isSending"
+						Disabled="IsApiKeyMissing"
+						OnSend="SendTextAsync"
+						OnStop="StopGeneration" />
 	}
 	else
 	{
@@ -673,9 +627,9 @@
 	[Parameter] public EventCallback OnNavigateToSettings { get; set; }
 
 	private int _activeTab = 0;
-	private MudTextField<string>? _inputField;
-	private string _inputText = string.Empty;
+	private AiChatComposer? _composer;
 	private bool _isSending = false;
+	private bool _pendingScrollToBottom;
 	private string _promptGoal = string.Empty;
 	private readonly Dictionary<AiChatMessage, (string Content, string Html)> _markdownCache = new();
 	private long _lastScrollTimestamp;
@@ -703,12 +657,25 @@
 
 	private enum BridgeStep { Generate = 1, Paste = 2, Review = 3 }
 
+	private bool? _apiKeyMissing;
+
+	/// <summary>
+	/// Cached for the life of the view. Settings only change on the Settings
+	/// page, which replaces this component, and reading preferences builds a
+	/// fresh settings object that streaming renders should not repeat.
+	/// </summary>
 	private bool IsApiKeyMissing
 	{
 		get
 		{
+			if (_apiKeyMissing is { } cached)
+				return cached;
+
 			var settings = AiAssistant.GetSettings();
-			return !settings.Enabled || (settings.Provider != AiProviderType.OllamaLocal && string.IsNullOrWhiteSpace(settings.ApiKey));
+			var missing = !settings.Enabled
+				|| (settings.Provider != AiProviderType.OllamaLocal && string.IsNullOrWhiteSpace(settings.ApiKey));
+			_apiKeyMissing = missing;
+			return missing;
 		}
 	}
 
@@ -745,6 +712,8 @@
 
 	private void SetTab(int tabIndex)
 	{
+		if (tabIndex == 0 && _activeTab != 0)
+			_pendingScrollToBottom = true;
 		_activeTab = tabIndex;
 		StateHasChanged();
 	}
@@ -1251,21 +1220,18 @@
 	protected override async Task OnAfterRenderAsync(bool firstRender)
 	{
 		if (firstRender)
-		{
 			await Physiquinator.UI.Services.JsSafeInvoker.InitAiScrollAreaAsync(JS);
-			try
-			{
-				if (_inputField != null)
-					await _inputField.FocusAsync();
-			}
-			catch (Exception ex)
-			{
-				// Focus failed, ignore but keep analyzer happy.
-				ChatLogger.LogDebug(ex, "AI bridge diff build failed.");
-			}
-		}
-		if (_activeTab == 0)
+
+		// Only jump to the bottom when the chat is shown again. Forcing it after
+		// every render fights the reader. Streamed tokens re-render the view about
+		// 20 times a second, so an unconditional scroll makes it impossible to
+		// scroll up during a reply. Streaming scrolls via HandleMessagesChanged
+		// and only while the reader stays near the bottom.
+		if (_pendingScrollToBottom || firstRender)
+		{
+			_pendingScrollToBottom = false;
 			await ScrollToBottomAsync();
+		}
 	}
 
 	private void StopGeneration() => AiAssistant.CancelCurrentTurn();
@@ -1296,35 +1262,24 @@
 			Snackbar.Add("Could not copy to clipboard.", Severity.Error);
 	}
 
-	private async Task HandleKeyDown(KeyboardEventArgs e)
+	private Task OnProgressiveOverloadClick() =>
+		SendPrompt("Suggest progressive overload recommendations for my active workout plans.");
+
+	private Task OnPerformanceStatsClick() =>
+		SendPrompt("Show my current workout stats and recent performance.");
+
+	private Task OnWorkoutAdviceClick() =>
+		SendPrompt("Analyze my training volume and recommend recovery adjustments.");
+
+	private Task OnDeloadPlanClick() =>
+		SendPrompt("Create a deload version of my primary workout plan.");
+
+	private Task SendPrompt(string prompt) =>
+		_composer?.SendPromptAsync(prompt) ?? Task.CompletedTask;
+
+	private async Task SendTextAsync(string text)
 	{
-		if (e.Key == "Enter" && !e.ShiftKey && !string.IsNullOrWhiteSpace(_inputText) && !_isSending)
-			await SendMessageAsync();
-	}
-
-	private async Task OnProgressiveOverloadClick() =>
-		await SendPrompt("Suggest progressive overload recommendations for my active workout plans.");
-
-	private async Task OnPerformanceStatsClick() =>
-		await SendPrompt("Show my current workout stats and recent performance.");
-
-	private async Task OnWorkoutAdviceClick() =>
-		await SendPrompt("Analyze my training volume and recommend recovery adjustments.");
-
-	private async Task OnDeloadPlanClick() =>
-		await SendPrompt("Create a deload version of my primary workout plan.");
-
-	private async Task SendPrompt(string prompt)
-	{
-		_inputText = prompt;
-		await SendMessageAsync();
-	}
-
-	private async Task SendMessageAsync()
-	{
-		if (string.IsNullOrWhiteSpace(_inputText) || _isSending) return;
-		var text = _inputText;
-		_inputText = string.Empty;
+		if (string.IsNullOrWhiteSpace(text) || _isSending) return;
 		_isSending = true;
 		try
 		{
@@ -1355,6 +1310,11 @@
 			confirmText: "Clear",
 			confirmColor: Color.Error);
 		if (!confirmed) return;
+
+		// Stop the reply first. A turn still streaming would keep appending
+		// messages into the conversation that was just cleared, and could still
+		// run tools. It would then save the partial result as history.
+		AiAssistant.CancelCurrentTurn();
 		AiAssistant.ClearHistory();
 	}
 

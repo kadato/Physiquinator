@@ -1,5 +1,6 @@
 using Physiquinator.Core.Models;
 using Physiquinator.Core.Serialization;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -26,10 +27,15 @@ public sealed class AiAssistantService(
 
     private CancellationTokenSource? _turnCts;
     private Task? _inFlightTurn;
+    private ReadOnlyCollection<AiChatMessage>? _messagesView;
 
     public event Action? OnMessagesChanged;
 
-    public IReadOnlyList<AiChatMessage> Messages => _messages.AsReadOnly();
+    /// <summary>
+    /// Live read-only view of <see cref="_messages"/>. Cached so screen reads
+    /// during a stream do not allocate a new wrapper on every render.
+    /// </summary>
+    public IReadOnlyList<AiChatMessage> Messages => _messagesView ??= _messages.AsReadOnly();
 
     public void CancelCurrentTurn() => _turnCts?.Cancel();
 
@@ -144,6 +150,9 @@ public sealed class AiAssistantService(
 
     public void ClearHistory()
     {
+        // A turn still streaming would keep appending to the list that was just
+        // cleared and then persist its own partial output as chat history.
+        _turnCts?.Cancel();
         _messages.Clear();
         _apiHistory = [];
         preferences.Set(GetChatHistoryKey(), string.Empty);

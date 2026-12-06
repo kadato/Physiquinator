@@ -1,0 +1,105 @@
+@using Microsoft.Extensions.Logging
+
+<div class="ai-chat-input">
+	<div class="ai-chat-composer">
+		<div class="ai-chat-input__field">
+			<MudTextField @ref="_inputField" T="string" Variant="Variant.Outlined" Label="@("Message")" Placeholder="@("Ask anything…")"
+						  Immediate="true"
+						  @bind-Value="_inputText"
+						  OnKeyDown="HandleKeyDown"
+						  Disabled="@(IsSending || Disabled)"
+						  Margin="Margin.Dense"
+						  Lines="1"
+						  Sizing="InputSizing.Auto"
+						  MaxLines="4"
+						  enterkeyhint="send"
+						  InputMode="InputMode.text"
+						  autocomplete="off"
+						  autocapitalize="sentences"
+						  Class="ai-chat-textfield" />
+		</div>
+
+		@if (IsSending)
+		{
+			<MudIconButton Icon="@Icons.Material.Filled.Stop"
+						   Color="Color.Error"
+						   Variant="Variant.Filled"
+						   aria-label="@("Stop generating")"
+						   title="@("Stop generating")"
+						   OnClick="OnStop"
+						   Class="ai-chat-send-button" />
+		}
+		else
+		{
+			<MudIconButton Icon="@Icons.Material.Filled.Send"
+						   Color="Color.Primary"
+						   Variant="Variant.Filled"
+						   aria-label="@("Send message")"
+						   title="@("Send message")"
+						   Disabled="@(string.IsNullOrWhiteSpace(_inputText) || Disabled)"
+						   OnClick="SendAsync"
+						   Class="ai-chat-send-button" />
+		}
+	</div>
+</div>
+
+@code {
+	[Inject]
+	private ILogger<AiChatComposer> Logger { get; set; } = default!;
+
+	[Parameter]
+	public bool IsSending { get; set; }
+
+	[Parameter]
+	public bool Disabled { get; set; }
+
+	[Parameter]
+	public EventCallback<string> OnSend { get; set; }
+
+	[Parameter]
+	public EventCallback OnStop { get; set; }
+
+	private MudTextField<string>? _inputField;
+	private string _inputText = string.Empty;
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (!firstRender)
+			return;
+
+		try
+		{
+			if (_inputField != null)
+				await _inputField.FocusAsync();
+		}
+		catch (Exception ex)
+		{
+			Logger.LogDebug(ex, "AI composer focus failed.");
+		}
+	}
+
+	/// <summary>Fills the draft from a quick prompt and sends it.</summary>
+	public Task SendPromptAsync(string prompt)
+	{
+		_inputText = prompt;
+		return SendAsync();
+	}
+
+	private async Task SendAsync()
+	{
+		if (string.IsNullOrWhiteSpace(_inputText) || IsSending || Disabled)
+			return;
+
+		var text = _inputText;
+		_inputText = string.Empty;
+		await OnSend.InvokeAsync(text);
+	}
+
+	private Task HandleKeyDown(KeyboardEventArgs e)
+	{
+		if (e.Key == "Enter" && !e.ShiftKey && !string.IsNullOrWhiteSpace(_inputText) && !IsSending && !Disabled)
+			return SendAsync();
+
+		return Task.CompletedTask;
+	}
+}

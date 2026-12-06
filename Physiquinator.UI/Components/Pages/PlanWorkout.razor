@@ -437,13 +437,21 @@ else
         }
 
         var idx = Exercises.FindIndex(e => e.Id == updated.Id);
+
+        // The sheet autosaves on every keystroke and drag tick. Only a new row or
+        // a superset change alters the grouped drag layout. Other edits must not
+        // make PlanExerciseList tear down and recreate Sortable each time.
+        var structuralChange = idx < 0
+            || !string.Equals(Exercises[idx].SupersetGroupId, updated.SupersetGroupId, StringComparison.Ordinal);
+
         if (idx >= 0)
             Exercises[idx] = updated;
         else
             Exercises.Add(updated);
 
         RenumberExercises();
-        BumpSortable();
+        if (structuralChange)
+            BumpSortable();
         ScheduleAutoSave();
     }
 
@@ -467,8 +475,29 @@ else
             return;
         }
 
-        await SavePlanInternalAsync(showConfirmation: false);
-        _dirty = false;
+        // A new plan is created by the Save button, not by typing. Autosaving it
+        // here would persist a plan the user can still cancel, leaving a
+        // half-filled "Workout" entry in the list. Keep it dirty so leaving
+        // still asks before discarding.
+        if (IsNew && _planId is null)
+            return;
+
+        // An empty name is invalid. Keep the pending edits and the dirty flag so
+        // the field can be fixed and leaving prompts instead of saving a blank row.
+        if (string.IsNullOrWhiteSpace(PlanName))
+            return;
+
+        try
+        {
+            await SavePlanInternalAsync(showConfirmation: false);
+            _dirty = false;
+        }
+        catch (Exception ex)
+        {
+            // Keep the dirty flag, so leaving still prompts instead of losing
+            // the edit silently. The explicit Save button reports the failure.
+            Logger.LogWarning(ex, "Plan autosave failed");
+        }
     }
 
     private async Task SavePlanInternalAsync(bool showConfirmation)
@@ -512,7 +541,25 @@ else
 
     private async Task Save()
     {
-        await SavePlanInternalAsync(showConfirmation: true);
+        // The form marks the name field required but the Save FAB bypasses the
+        // form's validation state, so a blank name would create an unnamed plan.
+        if (string.IsNullOrWhiteSpace(PlanName))
+        {
+            Snackbar.Add("Give the plan a name before saving.", Severity.Warning);
+            return;
+        }
+
+        try
+        {
+            await SavePlanInternalAsync(showConfirmation: true);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Plan save failed");
+            Snackbar.Add(string.Format("Could not save the plan: {0}", ex.Message), Severity.Error);
+            return;
+        }
+
         _dirty = false;
         await JsSafeInvoker.RunSafeAsync(() => TimerInterop.UnregisterBackHandlerAsync());
         _backRegistered = false;

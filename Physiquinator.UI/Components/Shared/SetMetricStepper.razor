@@ -82,6 +82,14 @@ else
     [Parameter]
     public EventCallback<double?> ValueChanged { get; set; }
 
+    /// <summary>
+    /// Raised once when an interaction finishes: after a tap, a typed value, or
+    /// the pointer release of a drag. Use it for persistence, so dragging a
+    /// stepper does not write on every step.
+    /// </summary>
+    [Parameter]
+    public EventCallback<double?> ValueCommitted { get; set; }
+
     [Parameter]
     public double Step { get; set; } = 1;
 
@@ -278,6 +286,12 @@ else
 
     private async Task SetValueAsync(double? value)
     {
+        await SetValueFromDragAsync(value);
+        await ValueCommitted.InvokeAsync(Value);
+    }
+
+    private async Task SetValueFromDragAsync(double? value)
+    {
         if (value.HasValue)
             value = NormalizeValue(value.Value);
 
@@ -288,8 +302,15 @@ else
     [JSInvokable]
     public async Task UpdateValueFromDrag(double newValue)
     {
-        await SetValueAsync(newValue);
+        await SetValueFromDragAsync(newValue);
         StateHasChanged();
+    }
+
+    /// <summary>Called by the drag handler on pointer release, after the last drag update.</summary>
+    [JSInvokable]
+    public async Task CommitDragValue()
+    {
+        await ValueCommitted.InvokeAsync(Value);
     }
 
     public void Dispose()

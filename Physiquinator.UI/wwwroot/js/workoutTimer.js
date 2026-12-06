@@ -2,6 +2,8 @@ let sharedCtx = null;
 let restTimerActive = false;
 let restTimerId = null;
 let chainGeneration = 0;
+let restDeadlineMs = 0;
+let lastInvokedSecond = -1;
 
 // ---- Keep-screen-on (wake lock) ------------------------------------------
 let wakeLockSentinel = null;
@@ -54,6 +56,9 @@ export function startRestTimer(dotNetRef, intervalMs, totalMs, activeDurationMs,
         stopRestTimer();
         return;
     }
+
+    restDeadlineMs = performance.now() + totalMs;
+    lastInvokedSecond = -1;
 
     if (restTimerActive && restTimerId !== null) {
         chainGeneration++;
@@ -285,6 +290,18 @@ function scheduleTick(dotNetRef, intervalMs) {
     const generation = chainGeneration;
     restTimerId = setTimeout(async () => {
         if (!restTimerActive || generation !== chainGeneration) return;
+
+        // The clock runs locally every 250 ms, but only a change of the
+        // displayed second needs the server. This keeps the countdown smooth
+        // without four Blazor Server round trips per second.
+        const remainingMs = Math.max(0, restDeadlineMs - performance.now());
+        const second = Math.ceil(remainingMs / 1000);
+        if (second === lastInvokedSecond) {
+            scheduleTick(dotNetRef, intervalMs);
+            return;
+        }
+
+        lastInvokedSecond = second;
         try {
             const done = await dotNetRef.invokeMethodAsync('OnTimerTick');
             if (!restTimerActive || generation !== chainGeneration) return;
@@ -296,6 +313,7 @@ function scheduleTick(dotNetRef, intervalMs) {
             // A transient interop failure (for example, the WebView was suspended
             // while the app was backgrounded under the overlay) must not kill
             // the countdown permanently. Retry the next tick instead.
+            lastInvokedSecond = -1;
             if (restTimerActive && generation === chainGeneration)
                 scheduleTick(dotNetRef, intervalMs);
         }

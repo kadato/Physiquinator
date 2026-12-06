@@ -235,7 +235,7 @@ else
                                            autocomplete="off"
                                            enterkeyhint="done"
                                            value="@_editRepsText"
-                                           aria-label="@("Reps")"
+                                           aria-label="@(GetLogType(context.ExerciseName) == ExerciseLogType.Duration ? "Duration in seconds" : "Reps")"
                                            @onchange="OnEditRepsChanged" />
                                 </span>
                                 <span>
@@ -407,25 +407,12 @@ else
         var id = Uri.UnescapeDataString(SessionId ?? "");
         _session = string.IsNullOrWhiteSpace(id) ? null : await HistoryRepo.GetSessionAsync(id);
         _snapshot = WorkoutHistoryRepository.TryParsePlanSnapshot(_session?.PlanSnapshotJson);
-        _bodyweightKg = UserProfileService.GetActiveProfile().BodyweightKg;
+        _bodyweightKg = _session != null
+            ? await HistoryRepo.GetBodyweightKgForLocalDateAsync(
+                DateOnly.FromDateTime(_session.StartedAtUtc.ToLocalTime()))
+            : null;
         if (!_bodyweightKg.HasValue || _bodyweightKg.Value <= 0)
-        {
-            var logs = await HistoryRepo.GetBodyweightLogsAsync(500);
-            if (_session != null)
-            {
-                var sessionDate = DateOnly.FromDateTime(_session.StartedAtUtc.ToLocalTime());
-                var match = logs.FirstOrDefault(l => l.GetDateOnlyOrNull() is { } d && d <= sessionDate)
-                            ?? logs.FirstOrDefault();
-                if (match != null && match.BodyweightKg > 0)
-                    _bodyweightKg = match.BodyweightKg;
-            }
-            else
-            {
-                var latest = logs.FirstOrDefault();
-                if (latest != null && latest.BodyweightKg > 0)
-                    _bodyweightKg = latest.BodyweightKg;
-            }
-        }
+            _bodyweightKg = UserProfileService.GetActiveProfile().BodyweightKg;
 
         var sets = _session != null
             ? (await HistoryRepo.GetSetsForSessionAsync(_session.Id)).ToList()
@@ -444,14 +431,19 @@ else
                 _percentByExercise.TryAdd(exercise.Name, exercise.BodyweightPercent);
             }
         }
-        _distinctExerciseNames = sets
+        RebuildExerciseNames();
+        await LoadAdjacentSessionsAsync();
+        ResetListPaging();
+    }
+
+    private void RebuildExerciseNames()
+    {
+        _distinctExerciseNames = _sets
             .Select(s => s.ExerciseName)
             .Where(n => !string.IsNullOrWhiteSpace(n))
             .Distinct(StringComparer.Ordinal)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        await LoadAdjacentSessionsAsync();
-        ResetListPaging();
     }
 
     private async Task LoadAdjacentSessionsAsync()
@@ -463,21 +455,19 @@ else
         if (_session is null) return;
         try
         {
-            var recent = await HistoryRepo.GetRecentSessionsAsync(200);
-            var ordered = recent.OrderByDescending(s => s.StartedAtUtc).ThenByDescending(s => s.Id, StringComparer.Ordinal).ToList();
-            var idx = ordered.FindIndex(s => string.Equals(s.Id, _session.Id, StringComparison.Ordinal));
-            if (idx < 0) return;
-            if (idx > 0)
+            (WorkoutSessionLogEntity? older, WorkoutSessionLogEntity? newer) =
+                await HistoryRepo.GetAdjacentSessionsAsync(_session);
+
+            if (newer is not null)
             {
-                var next = ordered[idx - 1];
-                _nextSessionId = next.Id;
-                _nextSessionLabel = $"{next.PlanName} {UiDateFormats.DateOnlyCompact(DateOnly.FromDateTime(next.StartedAtUtc.ToLocalTime()))}";
+                _nextSessionId = newer.Id;
+                _nextSessionLabel = $"{newer.PlanName} {UiDateFormats.DateOnlyCompact(DateOnly.FromDateTime(newer.StartedAtUtc.ToLocalTime()))}";
             }
-            if (idx + 1 < ordered.Count)
+
+            if (older is not null)
             {
-                var prev = ordered[idx + 1];
-                _prevSessionId = prev.Id;
-                _prevSessionLabel = $"{prev.PlanName} {UiDateFormats.DateOnlyCompact(DateOnly.FromDateTime(prev.StartedAtUtc.ToLocalTime()))}";
+                _prevSessionId = older.Id;
+                _prevSessionLabel = $"{older.PlanName} {UiDateFormats.DateOnlyCompact(DateOnly.FromDateTime(older.StartedAtUtc.ToLocalTime()))}";
             }
         }
         catch
@@ -549,8 +539,15 @@ else
 
         double? weightKg = null;
         if (double.TryParse(_editWeightText, System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out var parsedWeight) && parsedWeight > 0)
-            weightKg = ExerciseWeightFormatter.ToKg(parsedWeight, WeightUnitService.Current);
+                System.Globalization.CultureInfo.InvariantCulture, out var parsedWeight))
+        {
+            var kg = ExerciseWeightFormatter.ToKg(parsedWeight, WeightUnitService.Current);
+            var logType = GetLogType(set.ExerciseName);
+            // Bodyweight offsets can be negative for assisted reps and zero for
+            // bodyweight-only sets. Weighted exercises store only a positive load.
+            if (logType == ExerciseLogType.BodyweightReps || kg > 0)
+                weightKg = kg;
+        }
 
         try
         {
@@ -562,8 +559,9 @@ else
             return;
         }
 
+        set.Reps = reps;
+        set.WeightKg = weightKg;
         _editingSetId = null;
-        await ReloadAsync();
         Snackbar.Add("Set updated.", Severity.Success);
     }
 
@@ -590,7 +588,10 @@ else
         }
 
         _editingSetId = null;
-        await ReloadAsync();
+        _sets.Remove(set);
+        RebuildExerciseNames();
+        _loadedListCount = Math.Min(_loadedListCount, _sets.Count);
+        _hasMoreListItems = _loadedListCount < _sets.Count;
         Snackbar.Add("Set deleted.", Severity.Success);
     }
 
@@ -675,7 +676,10 @@ else
                 return;
             }
 
-            await ReloadAsync();
+            _sets = [.. await HistoryRepo.GetSetsForSessionAsync(_session.Id)];
+            RebuildExerciseNames();
+            _loadedListCount = Math.Min(_sets.Count, _loadedListCount + 1);
+            _hasMoreListItems = _loadedListCount < _sets.Count;
             Snackbar.Add("Set added.", Severity.Success);
         }
     }
@@ -741,6 +745,7 @@ else
             var any = false;
             foreach (var set in _sets)
             {
+                if (set.IsWarmup) continue;
                 var type = GetLogType(set.ExerciseName);
                 if (type == ExerciseLogType.Duration || set.Reps is not { } reps)
                     continue;

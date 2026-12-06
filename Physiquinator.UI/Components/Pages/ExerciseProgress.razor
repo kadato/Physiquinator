@@ -91,8 +91,16 @@ else
         {
             <div class="history-stats">
                 <StatCard Value="@FormatSummaryBestValue()" Label="@(_logType == ExerciseLogType.Duration ? "Best time" : "Best weight")" />
-                <StatCard Value="@FormatSummaryVolumeValue()" Label="@("Best volume")" />
-                <StatCard Value="@FormatSummaryTotalReps()" Label="@("Total reps")" />
+                @if (_logType == ExerciseLogType.Duration)
+                {
+                    <StatCard Value="@FormatSummaryTotalTime()" Label="@("Total time")" />
+                    <StatCard Value="@_rows.Count.ToString(CultureInfo.InvariantCulture)" Label="@("Sessions")" />
+                }
+                else
+                {
+                    <StatCard Value="@FormatSummaryVolumeValue()" Label="@("Best volume")" />
+                    <StatCard Value="@FormatSummaryTotalReps()" Label="@("Total reps")" />
+                }
             </div>
 
             @if (MetricOptions.Count > 1)
@@ -326,6 +334,13 @@ else
         return _rows.Sum(r => (long)r.TotalReps).ToString("N0", CultureInfo.InvariantCulture);
     }
 
+    private string FormatSummaryTotalTime()
+    {
+        if (_rows.Count == 0) return "0s";
+        var seconds = _rows.Sum(r => (long)r.TotalReps);
+        return $"{seconds.ToString("N0", CultureInfo.InvariantCulture)}s";
+    }
+
     private IReadOnlyList<ChartMetric> MetricOptions => _logType switch
     {
         ExerciseLogType.Duration => [ChartMetric.TotalTime],
@@ -435,6 +450,12 @@ else
         _ready = false;
         _decodedExerciseName = Uri.UnescapeDataString(ExerciseName ?? "");
         _bodyweightKg = UserProfileService.GetActiveProfile().BodyweightKg;
+        if (!_bodyweightKg.HasValue || _bodyweightKg.Value <= 0)
+        {
+            IReadOnlyList<BodyweightLogEntity> logs = await HistoryRepo.GetBodyweightLogsAsync(1);
+            if (logs.FirstOrDefault() is { BodyweightKg: > 0 } latest)
+                _bodyweightKg = latest.BodyweightKg;
+        }
         if (string.IsNullOrWhiteSpace(_decodedExerciseName))
         {
             _rows = Array.Empty<ExerciseSessionProgressEntry>();
@@ -465,6 +486,7 @@ else
             _metric = ChartMetric.Volume;
         await LoadRowsAsync();
         BuildChartData();
+        await LoadRecordSessionsAsync();
         ResetListPaging();
         _ready = true;
     }
@@ -479,6 +501,34 @@ else
     {
         _rows = await HistoryRepo.GetExerciseSessionProgressAsync(
             PlanId, _decodedExerciseName, ActiveMaxSessions, EffectiveBodyweightKg, _logType, _bodyweightPercent);
+    }
+
+    /// <summary>
+    /// Marks sessions that set a record for any record kind, so the badge stays
+    /// stable when the chart metric tab changes.
+    /// </summary>
+    private async Task LoadRecordSessionsAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_decodedExerciseName))
+        {
+            _prSessionIds = [];
+            return;
+        }
+
+        try
+        {
+            IReadOnlyList<ExerciseSetLogRow> rows =
+                await HistoryRepo.GetExerciseSetLogRowsAsync(PlanId, _decodedExerciseName);
+            _prSessionIds =
+            [
+                .. PersonalRecordCalculator.FindRecordSessionIds(
+                    rows, _logType, EffectiveBodyweightKg, _bodyweightPercent)
+            ];
+        }
+        catch
+        {
+            _prSessionIds = [];
+        }
     }
 
     /// <summary>Reveals the next chunk of session rows for the lazy list (no pagination UI).</summary>
@@ -543,22 +593,6 @@ else
             dates,
             UiDateFormats.LocalDateChartAxis,
             MaxChartAxisLabels);
-
-        // PR sessions for the table badges, not a second chart series.
-        var maxSoFar = double.MinValue;
-        var prSet = new HashSet<string>();
-        for (var i = 0; i < count; i++)
-        {
-            var v = values[i];
-            if (v > 0 && v > maxSoFar)
-            {
-                maxSoFar = v;
-                var sessionId = _rows[count - 1 - i].SessionId;
-                prSet.Add(sessionId);
-            }
-        }
-
-        _prSessionIds = prSet;
 
         _chartSeries = new ChartSeriesList
         {
@@ -673,7 +707,7 @@ else
         value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
     private string FormatBestWeight(double? weight) =>
-        ExerciseWeightFormatter.FormatEffectiveWeight(weight, _bodyweightKg, _bodyweightPercent, WeightUnitService.Current, _logType);
+        ExerciseWeightFormatter.FormatEffectiveWeight(weight, EffectiveBodyweightKg, _bodyweightPercent, WeightUnitService.Current, _logType);
 
     private bool _hasChartData;
 }

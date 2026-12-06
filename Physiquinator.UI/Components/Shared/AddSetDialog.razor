@@ -36,7 +36,7 @@
                                   enterkeyhint="next"
                                   Error="@WeightInvalid"
                                   ErrorText="@("Enter a valid weight.")"
-                                  HelperText="@(string.Format("Weight in {0} (optional)", UnitSuffix))" />
+                                  HelperText="@WeightHelperText" />
                 }
 
                 <MudTextField T="string"
@@ -80,7 +80,14 @@
     private IMudDialogInstance MudDialog { get; set; } = null!;
 
     private ExerciseLogType GetLogType(string name) =>
-        LogTypes.TryGetValue(name, out var type) ? type : ExerciseLogType.WeightAndReps;
+        LogTypes.TryGetValue(name, out var type)
+            ? type
+            : ExerciseCatalog.Find(name)?.LogType ?? ExerciseLogType.WeightAndReps;
+
+    private string WeightHelperText =>
+        GetLogType(_exerciseName) == ExerciseLogType.BodyweightReps
+            ? string.Format("Added load in {0} (optional, negative for assistance)", UnitSuffix)
+            : string.Format("Weight in {0} (optional)", UnitSuffix);
 
     private bool WeightInvalid =>
         GetLogType(_exerciseName) != ExerciseLogType.Duration
@@ -122,7 +129,12 @@
                 reps = parsedReps;
             if (double.TryParse(_weightText, System.Globalization.NumberStyles.Any,
                     System.Globalization.CultureInfo.CurrentCulture, out var weight))
-                weightKg = weight > 0 ? weight : null;
+            {
+                if (logType == ExerciseLogType.BodyweightReps)
+                    weightKg = weight;
+                else if (weight > 0)
+                    weightKg = weight;
+            }
         }
 
         MudDialog.Close(DialogResult.Ok(new AddSetResult(_exerciseName, reps, weightKg)));

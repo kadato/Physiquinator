@@ -76,29 +76,45 @@ public static class ExerciseWeightFormatter
     public static string FormatBodyweightOffset(double? offsetKg, double? bodyweightKg, WeightUnit unit) =>
         FormatBodyweightOffset(offsetKg, bodyweightKg, null, unit);
 
-    public static string FormatBodyweightOffset(double? offsetKg, double? bodyweightKg, int? reps, WeightUnit unit)
+    public static string FormatBodyweightOffset(double? offsetKg, double? bodyweightKg, int? reps, WeightUnit unit) =>
+        FormatBodyweightOffset(offsetKg, bodyweightKg, reps, unit, bodyweightPercent: null);
+
+    /// <summary>
+    /// Formats a bodyweight-relative offset using the share of bodyweight the
+    /// exercise counts. For example, "BW + 5 kg (57 kg) × 8 reps" for a 65%
+    /// push-up at 80 kg bodyweight. A null share means full bodyweight.
+    /// </summary>
+    public static string FormatBodyweightOffset(
+        double? offsetKg,
+        double? bodyweightKg,
+        int? reps,
+        WeightUnit unit,
+        double? bodyweightPercent)
     {
         var suffix = reps is { } r ? $" × {r} reps" : "";
         var unitSuffix = UnitSuffix(unit);
+        double? countedBodyweight = bodyweightKg is { } bw && bw > 0
+            ? bw * (bodyweightPercent ?? 100) / 100.0
+            : null;
 
         if (IsBodyweightOnly(offsetKg))
         {
-            return bodyweightKg.HasValue
-                ? $"BW ({FormatWeight(bodyweightKg.Value, unit)} {unitSuffix}){suffix}"
+            return countedBodyweight is { } share
+                ? $"BW ({FormatWeight(share, unit)} {unitSuffix}){suffix}"
                 : $"BW{suffix}";
         }
 
         var offset = offsetKg!.Value;
         if (offset > 0)
         {
-            return bodyweightKg.HasValue
-                ? $"BW + {FormatWeight(offset, unit)} {unitSuffix} ({FormatWeight(offset + bodyweightKg.Value, unit)} {unitSuffix}){suffix}"
+            return countedBodyweight is { } share
+                ? $"BW + {FormatWeight(offset, unit)} {unitSuffix} ({FormatWeight(offset + share, unit)} {unitSuffix}){suffix}"
                 : $"BW + {FormatWeight(offset, unit)} {unitSuffix}{suffix}";
         }
 
         var abs = Math.Abs(offset);
-        return bodyweightKg.HasValue
-            ? $"BW - {FormatWeight(abs, unit)} {unitSuffix} ({FormatWeight(bodyweightKg.Value - abs, unit)} {unitSuffix}){suffix}"
+        return countedBodyweight is { } negativeShare
+            ? $"BW - {FormatWeight(abs, unit)} {unitSuffix} ({FormatWeight(negativeShare - abs, unit)} {unitSuffix}){suffix}"
             : $"BW - {FormatWeight(abs, unit)} {unitSuffix}{suffix}";
     }
 
@@ -121,9 +137,11 @@ public static class ExerciseWeightFormatter
     {
         if (logType == ExerciseLogType.Duration)
         {
-            if (IsBodyweightOnly(offsetKg))
-                return "-";
-            return FormatBodyweightOffset(offsetKg, null, unit);
+            // Duration exercises do not count any bodyweight share in volume,
+            // so the column shows the added load on its own.
+            return offsetKg is { } durationLoad && !IsBodyweightOnly(durationLoad)
+                ? FormatWeight(durationLoad, unit)
+                : "-";
         }
 
         if (logType == ExerciseLogType.BodyweightReps)

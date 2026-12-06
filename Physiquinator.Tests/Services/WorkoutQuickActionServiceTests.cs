@@ -70,6 +70,29 @@ public class WorkoutQuickActionServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LogNextSetAsync_uses_the_current_plans_open_session()
+    {
+        (WorkoutSessionService? session, WorkoutQuickActionService? actions, var sessionId) = await BuildAsync(SamplePlan());
+
+        // A newer open session for another plan must not receive this set.
+        var otherSessionId = Guid.NewGuid().ToString();
+        await _db.Database.InsertAsync(new WorkoutSessionLogEntity
+        {
+            Id = otherSessionId,
+            WorkoutPlanId = Guid.NewGuid().ToString(),
+            PlanName = "Other plan",
+            StartedAtUtc = DateTime.UtcNow.AddMinutes(1)
+        });
+
+        QuickActionResult result = await actions.LogNextSetAsync();
+
+        Assert.Equal(QuickActionStatus.Logged, result.Status);
+        Assert.Empty(await _history.GetSetsForSessionAsync(otherSessionId));
+        Assert.Single(await _history.GetSetsForSessionAsync(sessionId));
+        Assert.True(session.IsSetCompleted(0, 0));
+    }
+
+    [Fact]
     public async Task LogNextSetAsync_uses_explicit_metrics_when_provided()
     {
         (WorkoutSessionService _, WorkoutQuickActionService? actions, var sessionId) = await BuildAsync(SamplePlan());

@@ -105,11 +105,22 @@ public class ExerciseWeightFormatterTests
     }
 
     [Fact]
+    public void FormatBodyweightOffset_uses_the_exercise_share()
+    {
+        // Push-up at 65% of 80 kg counts 52 kg.
+        Assert.Equal("BW (52 kg)", ExerciseWeightFormatter.FormatBodyweightOffset(null, 80, null, WeightUnit.Kilograms, 65));
+        Assert.Equal("BW + 5 kg (57 kg) × 8 reps", ExerciseWeightFormatter.FormatBodyweightOffset(5, 80, 8, WeightUnit.Kilograms, 65));
+        Assert.Equal("BW - 10 kg (42 kg)", ExerciseWeightFormatter.FormatBodyweightOffset(-10, 80, null, WeightUnit.Kilograms, 65));
+        // A null share is full bodyweight.
+        Assert.Equal("BW (80 kg)", ExerciseWeightFormatter.FormatBodyweightOffset(null, 80, null, WeightUnit.Kilograms, null));
+    }
+
+    [Fact]
     public void FormatEffectiveWeight_duration_shows_added_load_only()
     {
         Assert.Equal("-", ExerciseWeightFormatter.FormatEffectiveWeight(null, null, null, WeightUnit.Kilograms, ExerciseLogType.Duration));
         Assert.Equal("-", ExerciseWeightFormatter.FormatEffectiveWeight(0, null, null, WeightUnit.Kilograms, ExerciseLogType.Duration));
-        Assert.Equal("BW + 10 kg", ExerciseWeightFormatter.FormatEffectiveWeight(10, null, null, WeightUnit.Kilograms, ExerciseLogType.Duration));
+        Assert.Equal("10", ExerciseWeightFormatter.FormatEffectiveWeight(10, null, null, WeightUnit.Kilograms, ExerciseLogType.Duration));
     }
 
     [Fact]

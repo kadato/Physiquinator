@@ -3,11 +3,16 @@ using Physiquinator.Core.Models;
 namespace Physiquinator.Core.Data;
 
 /// <summary>One logged set for an exercise (raw metrics, for personal-record computation).</summary>
+/// <param name="BodyweightKg">
+/// Bodyweight in effect on the session's local day when known. Volume for
+/// bodyweight-relative exercises uses this instead of today's profile value.
+/// </param>
 public sealed record ExerciseSetLogRow(
     string SessionId,
     DateTime CompletedAtUtc,
     int? Reps,
-    double? WeightKg);
+    double? WeightKg,
+    double? BodyweightKg = null);
 
 public enum ExerciseRecordKind
 {
@@ -28,12 +33,160 @@ public sealed record PersonalRecordEntry(
 public sealed record PersonalRecords(IReadOnlyList<PersonalRecordEntry> Entries);
 
 /// <summary>
+/// A record the current session beat, together with the set that achieved it.
+/// <see cref="Value"/> is the record value in kilograms, reps, seconds, or
+/// kilogram-volume. <see cref="Reps"/> and <see cref="WeightKg"/> describe that
+/// same set so the UI can name what was lifted.
+/// </summary>
+public sealed record ExerciseRecordCandidate(
+    ExerciseRecordKind Kind,
+    double Value,
+    int Reps,
+    double? WeightKg);
+
+/// <summary>
 /// Computes personal records (PRs) for one exercise from raw set rows.
 /// Weight-based records (BestWeight, BestVolume) only apply to weighted log
 /// types. Duration exercises track the longest set instead.
 /// </summary>
 public static class PersonalRecordCalculator
 {
+    /// <summary>
+    /// Finds the record the rows in <paramref name="sessionRows"/> beat,
+    /// comparing each record kind against the best set of that kind in
+    /// <paramref name="priorRows"/> rather than reusing one "best" set for all
+    /// kinds. Session rows must already exclude warm-up sets.
+    /// <para>
+    /// A weight record needs a positive load. Bodyweight-only sets with null or
+    /// zero added load never count as a weight record. A bodyweight exercise
+    /// reports rep or volume records instead of a fake "BW" PR.
+    /// </para>
+    /// <para>
+    /// Checks run in the same order as the record dialog: weight, then reps,
+    /// then volume. Duration exercises only compare the longest set.
+    /// </para>
+    /// </summary>
+    public static ExerciseRecordCandidate? FindNewSessionRecord(
+        IEnumerable<ExerciseSetLogRow> priorRows,
+        IEnumerable<ExerciseSetLogRow> sessionRows,
+        ExerciseLogType logType,
+        double? bodyweightKg = null,
+        double? bodyweightPercent = null)
+    {
+        ArgumentNullException.ThrowIfNull(priorRows);
+        ArgumentNullException.ThrowIfNull(sessionRows);
+
+        var bestReps = 0;
+        double? bestWeight = null;
+        var bestWeightReps = 0;
+        var bestVolume = 0.0;
+        var bestVolumeReps = 0;
+        double? bestVolumeWeight = null;
+
+        foreach (ExerciseSetLogRow row in sessionRows)
+        {
+            if (row.Reps is { } reps && reps > bestReps)
+                bestReps = reps;
+
+            if (row.WeightKg is { } weight && weight > 0 && (bestWeight is null || weight > bestWeight.Value))
+            {
+                bestWeight = weight;
+                bestWeightReps = row.Reps ?? 0;
+            }
+
+            var volume = ComputeVolume(row, logType, bodyweightKg, bodyweightPercent);
+            if (volume > bestVolume)
+            {
+                bestVolume = volume;
+                bestVolumeReps = row.Reps ?? 0;
+                bestVolumeWeight = row.WeightKg;
+            }
+        }
+
+        PersonalRecords prior = Compute(priorRows, logType, bodyweightKg, bodyweightPercent);
+
+        if (logType == ExerciseLogType.Duration)
+        {
+            return bestReps > 0 && Beats(prior, ExerciseRecordKind.LongestDuration, bestReps)
+                ? new ExerciseRecordCandidate(ExerciseRecordKind.LongestDuration, bestReps, bestReps, null)
+                : null;
+        }
+
+        if (bestWeight is { } weightValue && Beats(prior, ExerciseRecordKind.BestWeight, weightValue))
+        {
+            return new ExerciseRecordCandidate(
+                ExerciseRecordKind.BestWeight, weightValue, bestWeightReps, weightValue);
+        }
+
+        if (bestReps > 0 && Beats(prior, ExerciseRecordKind.MostReps, bestReps))
+            return new ExerciseRecordCandidate(ExerciseRecordKind.MostReps, bestReps, bestReps, null);
+
+        if (bestVolume > 0 && Beats(prior, ExerciseRecordKind.BestVolume, bestVolume))
+        {
+            return new ExerciseRecordCandidate(
+                ExerciseRecordKind.BestVolume, bestVolume, bestVolumeReps, bestVolumeWeight);
+        }
+
+        return null;
+    }
+
+    private static bool Beats(PersonalRecords prior, ExerciseRecordKind kind, double value)
+    {
+        if (value <= 0) return false;
+        PersonalRecordEntry? existing = prior.Entries.FirstOrDefault(e => e.Kind == kind);
+        return existing is null || value > existing.Value;
+    }
+
+    /// <summary>
+    /// Session ids where at least one set first beat every earlier set for one
+    /// of the exercise's record kinds. Rows are consumed in the given order,
+    /// so callers pass them chronologically. Used for history badges, which
+    /// must not follow whichever chart metric happens to be selected.
+    /// </summary>
+    public static IReadOnlySet<string> FindRecordSessionIds(
+        IEnumerable<ExerciseSetLogRow> rows,
+        ExerciseLogType logType,
+        double? bodyweightKg = null,
+        double? bodyweightPercent = null)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        var bestByKind = new Dictionary<ExerciseRecordKind, double>();
+        var sessions = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (ExerciseSetLogRow row in rows)
+        {
+            if (logType == ExerciseLogType.Duration)
+            {
+                if (row.Reps is { } seconds)
+                    Consider(ExerciseRecordKind.LongestDuration, seconds, row.SessionId);
+                continue;
+            }
+
+            if (row.WeightKg is { } weight)
+                Consider(ExerciseRecordKind.BestWeight, weight, row.SessionId);
+
+            if (row.Reps is { } reps)
+            {
+                Consider(ExerciseRecordKind.MostReps, reps, row.SessionId);
+                Consider(
+                    ExerciseRecordKind.BestVolume,
+                    ComputeVolume(row, logType, bodyweightKg, bodyweightPercent),
+                    row.SessionId);
+            }
+        }
+
+        return sessions;
+
+        void Consider(ExerciseRecordKind kind, double value, string sessionId)
+        {
+            if (value <= 0) return;
+            if (bestByKind.TryGetValue(kind, out var current) && value <= current) return;
+            bestByKind[kind] = value;
+            sessions.Add(sessionId);
+        }
+    }
+
     /// <summary>
     /// Rows are consumed in the given order and ties keep the first occurrence,
     /// so callers pass rows chronologically to date a record from its first set.
@@ -82,7 +235,7 @@ public static class PersonalRecordCalculator
     }
 
     private static double ComputeVolume(ExerciseSetLogRow row, ExerciseLogType logType, double? bodyweightKg, double? bodyweightPercent) =>
-        ComputeVolume(row.Reps, row.WeightKg, logType, bodyweightKg, bodyweightPercent);
+        ComputeVolume(row.Reps, row.WeightKg, logType, row.BodyweightKg ?? bodyweightKg, bodyweightPercent);
 
     private static void AppendBest(
         List<PersonalRecordEntry> entries,

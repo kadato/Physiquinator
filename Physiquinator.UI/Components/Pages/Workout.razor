@@ -196,8 +196,8 @@ else
                                                       IsInteger="false"
                                                       Format="0.##"
                                                       Compact="true"
-                                                      Unit='@(FocusedExercise.LogType != ExerciseLogType.WeightAndReps && ExerciseWeightFormatter.IsBodyweightOnly(FocusedInputs.Weight) ? "" : UnitSuffix)'
-                                                      CustomDisplayText="@(FocusedExercise.LogType != ExerciseLogType.WeightAndReps ? GetBodyweightStepperDisplayText(FocusedInputs.Weight) : null)"
+                                                      Unit='@(FocusedExercise.LogType == ExerciseLogType.BodyweightReps && ExerciseWeightFormatter.IsBodyweightOnly(FocusedInputs.Weight) ? "" : UnitSuffix)'
+                                                      CustomDisplayText="@(FocusedExercise.LogType == ExerciseLogType.BodyweightReps ? GetBodyweightStepperDisplayText(FocusedInputs.Weight) : null)"
                                                       Placeholder="@ToDisplayWeight(FocusedDefaultWeight)" />
                             </div>
                             <div class="workout-focus__stepper">
@@ -248,16 +248,18 @@ else
                                     <div class="workout-focus__history-steppers">
                                             <SetMetricStepper Value="@ToDisplayWeight(row.WeightKg)"
                                                               ValueChanged="@(val => HandleSetWeightChanged((ActiveExerciseIndex, row.SetIndex, ToKgWeight(val))))"
+                                                              ValueCommitted="@(_ => PersistSetEditAsync(ActiveExerciseIndex, row.SetIndex))"
                                                               Step="@WeightStep"
                                                               Min="@WeightMin"
                                                               IsInteger="false"
                                                               Format="0.##"
                                                               Compact="true"
-                                                              Unit='@(FocusedExercise.LogType != ExerciseLogType.WeightAndReps && ExerciseWeightFormatter.IsBodyweightOnly(row.WeightKg) ? "" : UnitSuffix)'
-                                                              CustomDisplayText="@(FocusedExercise.LogType != ExerciseLogType.WeightAndReps ? GetBodyweightStepperDisplayText(row.WeightKg) : null)"
+                                                              Unit='@(FocusedExercise.LogType == ExerciseLogType.BodyweightReps && ExerciseWeightFormatter.IsBodyweightOnly(row.WeightKg) ? "" : UnitSuffix)'
+                                                              CustomDisplayText="@(FocusedExercise.LogType == ExerciseLogType.BodyweightReps ? GetBodyweightStepperDisplayText(row.WeightKg) : null)"
                                                               Placeholder="@ToDisplayWeight(row.WeightKg)" />
                                         <SetMetricStepper Value="@((double?)row.Reps)"
                                                           ValueChanged="@(val => HandleSetRepsChanged((ActiveExerciseIndex, row.SetIndex, val.HasValue ? (int)Math.Round(val.Value) : (int?)null)))"
+                                                          ValueCommitted="@(_ => PersistSetEditAsync(ActiveExerciseIndex, row.SetIndex))"
                                                           Step="1"
                                                           Min="1"
                                                           IsInteger="true"
@@ -409,6 +411,7 @@ else
 
     private bool _isRestComplete;
     private bool _overlayPermissionMissing;
+    private bool _overlayPermissionCheckPending = true;
     private int _lastRestDurationSeconds;
     private Guid? _loadedPlanId;
     private bool _loadedForceNew;
@@ -475,7 +478,11 @@ else
         }
     }
 
-    private void OnRestAlertSettingsChanged() => _ = InvokeAsync(UpdateWakeLockAsync);
+    private void OnRestAlertSettingsChanged()
+    {
+        _ = InvokeAsync(UpdateWakeLockAsync);
+        _ = InvokeAsync(RefreshOverlayPermissionAsync);
+    }
 
     private string ElapsedLabel
     {
@@ -506,9 +513,10 @@ else
         var any = false;
         foreach (var (key, value) in _sessionSets)
         {
-            var (exerciseIndex, _) = key;
+            var (exerciseIndex, setIndex) = key;
             if (exerciseIndex < 0 || exerciseIndex >= plan.Exercises.Count) continue;
             var exercise = plan.Exercises[exerciseIndex];
+            if (setIndex < exercise.WarmupSetCount) continue;
             if (exercise.LogType == ExerciseLogType.Duration) continue;
             total += PersonalRecordCalculator.ComputeVolume(value.Reps, value.Weight, exercise.LogType, _bodyweightKg, exercise.BodyweightPercent);
             any = true;
@@ -653,7 +661,9 @@ else
             var time = $"{inputs.Reps ?? DefaultReps}s";
             if (ExerciseWeightFormatter.IsBodyweightOnly(inputs.Weight))
                 return time;
-            return $"{ExerciseWeightFormatter.FormatBodyweightOffset(inputs.Weight, null, WeightUnitService.Current)} × {time}";
+            var weight = inputs.Weight!.Value;
+            var sign = weight > 0 ? "+" : "-";
+            return $"{sign}{ExerciseWeightFormatter.FormatWeight(Math.Abs(weight), Unit)} {UnitSuffix} × {time}";
         }
         var w = ToDisplayWeight(inputs.Weight);
         var r = inputs.Reps ?? DefaultReps;
@@ -721,10 +731,21 @@ else
     {
         SessionService.RestCompletedWhileBackground += OnSessionRestCompletedWhileBackground;
         SessionService.RestStateChanged += OnSessionRestStateChanged;
+        SessionService.CompletedSetsChanged += OnCompletedSetsChanged;
+        SessionService.AppActivated += OnSessionAppActivated;
         RestAlertSettings.Changed += OnRestAlertSettingsChanged;
 
         _dotNetRef = DotNetObjectReference.Create(this);
         _bodyweightKg = UserProfileService.GetActiveProfile().BodyweightKg;
+        if (!_bodyweightKg.HasValue || _bodyweightKg.Value <= 0)
+        {
+            // Preferences can be missing or reset because the web host keeps
+            // them in memory. Fall back to the latest bodyweight log. Without
+            // this, bodyweight volume and records compute as zero.
+            IReadOnlyList<BodyweightLogEntity> logs = await HistoryRepository.GetBodyweightLogsAsync(1);
+            if (logs.FirstOrDefault() is { BodyweightKg: > 0 } latest)
+                _bodyweightKg = latest.BodyweightKg;
+        }
 
         await TimerInterop.InitializeAsync();
         await TimerInterop.RegisterUndoKeyHandlerAsync(_dotNetRef);
@@ -748,22 +769,42 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // Permission checks cross the platform boundary, so do not run one on
+        // every render. The first render and each app resume are enough.
+        if (!_overlayPermissionCheckPending)
+            return;
+
+        _overlayPermissionCheckPending = false;
+        await RefreshOverlayPermissionAsync();
+    }
+
+    private async Task RefreshOverlayPermissionAsync()
+    {
+        if (_disposed)
+            return;
+
         var missing = RestAlertSettings.Enabled
                       && RestNotifications.SupportsOverlay
                       && !RestNotifications.HasOverlayPermission();
-        if (missing != _overlayPermissionMissing)
-        {
-            _overlayPermissionMissing = missing;
-            await InvokeAsync(StateHasChanged);
-        }
+        if (missing == _overlayPermissionMissing)
+            return;
+
+        _overlayPermissionMissing = missing;
+        await SafeStateHasChangedAsync();
+    }
+
+    private void OnSessionAppActivated(object? sender, EventArgs e)
+    {
+        if (_disposed)
+            return;
+
+        _ = InvokeAsync(RefreshOverlayPermissionAsync);
     }
 
     private async Task OpenOverlaySettingsAsync()
     {
         await RestNotifications.RequestOverlayPermissionAsync();
-        _overlayPermissionMissing = RestAlertSettings.Enabled
-                                    && RestNotifications.SupportsOverlay
-                                    && !RestNotifications.HasOverlayPermission();
+        await RefreshOverlayPermissionAsync();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -842,7 +883,7 @@ else
                     SessionService.ResumeWorkout(workoutPlan, completions);
                     _historySessionId = open.Id;
                     _sessionStartedAtUtc = open.StartedAtUtc;
-                    await InitializeWorkoutStateAsync(workoutPlan);
+                    await InitializeWorkoutStateAsync(workoutPlan, sets);
                     RefreshExerciseProgress();
                     await RestorePendingRestAsync(pendingRest);
                     return;
@@ -867,6 +908,7 @@ else
             SessionService.StartWorkout(plan);
             var snapshot = WorkoutPlanService.SerializePlanToJson(plan);
             _historySessionId = await HistoryRepository.BeginSessionAsync(plan.Id, plan.Name, snapshot);
+            StatsService.InvalidateCache();
             _sessionStartedAtUtc = TimeProvider.GetUtcNow().UtcDateTime;
             await InitializeWorkoutStateAsync(plan);
             RefreshExerciseProgress();
@@ -890,7 +932,9 @@ else
         await SafeStateHasChangedAsync();
     }
 
-    private async Task InitializeWorkoutStateAsync(WorkoutPlan plan)
+    private async Task InitializeWorkoutStateAsync(
+        WorkoutPlan plan,
+        IReadOnlyList<WorkoutSetLogEntity>? loggedSets = null)
     {
         _setInputs.Clear();
         _sessionSets.Clear();
@@ -925,7 +969,7 @@ else
 
         if (_historySessionId != null)
         {
-            var currentSets = await HistoryRepository.GetSetsForSessionAsync(_historySessionId);
+            var currentSets = loggedSets ?? await HistoryRepository.GetSetsForSessionAsync(_historySessionId);
             foreach (var set in currentSets)
             {
                 _setInputs[(set.ExerciseIndex, set.SetIndex)] = (set.WeightKg ?? 0, set.Reps ?? 0);
@@ -940,6 +984,61 @@ else
         }
 
         ActiveExerciseIndex = firstUncompletedExIdx == -1 ? -1 : firstUncompletedExIdx;
+    }
+
+    /// <summary>
+    /// Replaces the page's logged-set cache with the persisted rows. Called
+    /// before ending a workout and when another surface, such as a notification
+    /// quick action or the overlay, logged a set. Duplicate taps and the
+    /// "nothing was logged" check then see the real history.
+    /// </summary>
+    private async Task<bool> ReloadSessionSetsFromHistoryAsync()
+    {
+        if (_historySessionId == null)
+            return true;
+
+        if (_disposed)
+            return false;
+
+        IReadOnlyList<WorkoutSetLogEntity> sets;
+        try
+        {
+            sets = await HistoryRepository.GetSetsForSessionAsync(_historySessionId);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Reloading session sets failed");
+            return false;
+        }
+
+        _sessionSets.Clear();
+        foreach (WorkoutSetLogEntity set in sets)
+        {
+            var key = (set.ExerciseIndex, set.SetIndex);
+            _sessionSets[key] = (set.WeightKg, set.Reps);
+            _setInputs[key] = (set.WeightKg ?? 0, set.Reps ?? 0);
+        }
+
+        return true;
+    }
+
+    /// <summary>Pulls the active set index for each exercise from the session so
+    /// sets completed on another surface no longer point LOG at a done set.</summary>
+    private void SyncActiveSetIndicesFromSession()
+    {
+        var plan = SessionService.CurrentPlan;
+        if (plan == null)
+            return;
+
+        for (var e = 0; e < plan.Exercises.Count; e++)
+        {
+            var firstUncompleted = SessionService.GetFirstUncompletedSetIndex(e);
+            if (firstUncompleted >= 0)
+                _activeSetIndices[e] = firstUncompleted;
+        }
+
+        if (ActiveExerciseIndex < 0 || SessionService.IsExerciseDone(ActiveExerciseIndex))
+            ActiveExerciseIndex = SessionService.GetUpNextExerciseIndex();
     }
 
     private void RefreshExerciseProgress()
@@ -1020,6 +1119,7 @@ else
             try
             {
                 await HistoryRepository.DeleteSessionAsync(_historySessionId);
+                StatsService.InvalidateCache();
             }
             catch (Exception ex)
             {
@@ -1147,7 +1247,7 @@ else
         foreach (var (oldIndex, setIndex) in actives)
             _activeSetIndices[mapping.GetValueOrDefault(oldIndex, oldIndex)] = setIndex;
 
-        SessionService.RemapExerciseIndexes(mapping);
+        SessionService.RemapExerciseIndexes(mapping, this);
 
         RefreshExerciseProgress();
         ActiveExerciseIndex = UpcomingExercises.FirstOrDefault()?.ExerciseIndex ?? -1;
@@ -1208,22 +1308,20 @@ else
         ActiveExerciseIndex = SessionService.GetUpNextExerciseIndex();
     }
 
-    private async Task HandleSetWeightChanged((int ExerciseIndex, int SetIndex, double? WeightKg) input)
+    private void HandleSetWeightChanged((int ExerciseIndex, int SetIndex, double? WeightKg) input)
     {
         var (exIdx, setIdx, weightKg) = input;
         var key = (exIdx, setIdx);
         var current = _sessionSets.GetValueOrDefault(key, (null, null));
         _sessionSets[key] = (weightKg, current.Reps);
-        await PersistSetEditAsync(exIdx, setIdx);
     }
 
-    private async Task HandleSetRepsChanged((int ExerciseIndex, int SetIndex, int? Reps) input)
+    private void HandleSetRepsChanged((int ExerciseIndex, int SetIndex, int? Reps) input)
     {
         var (exIdx, setIdx, reps) = input;
         var key = (exIdx, setIdx);
         var current = _sessionSets.GetValueOrDefault(key, (null, null));
         _sessionSets[key] = (current.Weight, reps);
-        await PersistSetEditAsync(exIdx, setIdx);
     }
 
     private async Task PersistSetEditAsync(int exerciseIndex, int setIndex)
@@ -1238,6 +1336,7 @@ else
         catch (Exception ex)
         {
             Logger.LogError(ex, "History update set log error");
+            Snackbar.Add("Could not save the set. Check device storage.", Severity.Error);
         }
 
         await SafeStateHasChangedAsync();
@@ -1264,7 +1363,7 @@ else
         {
             if (!SessionService.IsSetCompleted(exerciseIndex, s))
             {
-                SessionService.CompleteSet(exerciseIndex, s);
+                SessionService.CompleteSet(exerciseIndex, s, this);
                 _skippedSets.Add((exerciseIndex, s));
             }
         }
@@ -1284,6 +1383,12 @@ else
         if (plan == null || exerciseIndex < 0 || exerciseIndex >= plan.Exercises.Count) return;
         var exercise = plan.Exercises[exerciseIndex];
 
+        // A completed set must not be logged twice. Focusing an exercise from
+        // the completed rail keeps LOG visible, and a quick action from the
+        // notification may have completed the set while this page was hidden.
+        if (SessionService.IsSetCompleted(exerciseIndex, setIndex))
+            return;
+
         _isCompleting = true;
         await SafeStateHasChangedAsync();
         try
@@ -1294,7 +1399,7 @@ else
             var inputs = _setInputs.GetValueOrDefault(inputKey, (null, null));
 
             var finalWeight = inputs.Weight ?? exercise.DefaultWeightKg ?? 0.0;
-            var finalReps = inputs.Reps ?? exercise.DefaultReps ?? DefaultReps;
+            var finalReps = Math.Max(1, inputs.Reps ?? exercise.DefaultReps ?? DefaultReps);
 
             var willBeLastSetOfWorkout = SessionService.WouldCompleteWorkout(exerciseIndex, setIndex);
 
@@ -1304,7 +1409,7 @@ else
             }
 
             _isRestComplete = false;
-            SessionService.CompleteSet(exerciseIndex, setIndex);
+            SessionService.CompleteSet(exerciseIndex, setIndex, this);
 
             var firstUncompletedSetIdx = SessionService.GetFirstUncompletedSetIndex(exerciseIndex);
             _activeSetIndices[exerciseIndex] = firstUncompletedSetIdx == -1 ? 0 : firstUncompletedSetIdx;
@@ -1354,6 +1459,7 @@ else
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error logging set");
+            Snackbar.Add("Could not save the set. Check device storage.", Severity.Error);
         }
         finally
         {
@@ -1375,11 +1481,11 @@ else
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private async Task<IReadOnlyList<WorkoutSummaryPr>?> BuildWorkoutSummaryAsync()
+    private async Task<IReadOnlyList<WorkoutSummaryPr>> BuildWorkoutSummaryAsync()
     {
         var plan = SessionService.CurrentPlan;
         if (plan == null || _sessionSets.Count == 0)
-            return null;
+            return [];
 
         IReadOnlyDictionary<string, IReadOnlyList<ExerciseSetLogRow>> allRows;
         try
@@ -1390,101 +1496,67 @@ else
         catch (Exception ex)
         {
             Logger.LogDebug(ex, "Personal record check failed");
-            return null;
+            return [];
         }
 
         var prs = new List<WorkoutSummaryPr>();
-        foreach (var exercise in plan.Exercises)
+        for (var exIdx = 0; exIdx < plan.Exercises.Count; exIdx++)
         {
-            var exIdx = plan.Exercises.IndexOf(exercise);
-
+            var exercise = plan.Exercises[exIdx];
             if (!allRows.TryGetValue(exercise.Name, out var rows))
                 continue;
 
-            var prior = rows.Where(r => r.SessionId != _historySessionId);
-            PersonalRecords records = PersonalRecordCalculator.Compute(prior, exercise.LogType, _bodyweightKg, exercise.BodyweightPercent);
-
-            double bestWeight = 0;
-            int bestReps = 0;
-            bool hasWorkingSets = false;
-
-            foreach (var (key, value) in _sessionSets)
-            {
-                if (key.Item1 != exIdx || key.Item2 < exercise.WarmupSetCount)
-                    continue;
-
-                hasWorkingSets = true;
-                var w = value.Weight ?? 0;
-                var r = value.Reps ?? 0;
-
-                if (exercise.LogType == ExerciseLogType.Duration)
-                {
-                    if (r > bestReps)
-                        bestReps = r;
-                }
-                else
-                {
-                    if (w > bestWeight + 1e-9 || (Math.Abs(w - bestWeight) < 1e-9 && r > bestReps))
-                    {
-                        bestWeight = w;
-                        bestReps = r;
-                    }
-                }
-            }
-
-            if (!hasWorkingSets)
+            // Working sets only: warm-ups never count toward a record.
+            var sessionRows = _sessionSets
+                .Where(kv => kv.Key.Item1 == exIdx && kv.Key.Item2 >= exercise.WarmupSetCount)
+                .OrderBy(kv => kv.Key.Item2)
+                .Select(kv => new ExerciseSetLogRow(
+                    _historySessionId ?? "",
+                    DateTime.MinValue,
+                    kv.Value.Reps,
+                    kv.Value.Weight))
+                .ToList();
+            if (sessionRows.Count == 0)
                 continue;
 
-            var (kind, message) = exercise.LogType == ExerciseLogType.Duration
-                ? BuildPersonalRecordMessage(records, exercise, 0, bestReps)
-                : BuildPersonalRecordMessage(records, exercise, bestWeight, bestReps);
+            var priorRows = rows.Where(r => r.SessionId != _historySessionId);
+            ExerciseRecordCandidate? record = PersonalRecordCalculator.FindNewSessionRecord(
+                priorRows,
+                sessionRows,
+                exercise.LogType,
+                _bodyweightKg,
+                exercise.BodyweightPercent);
 
-            if (kind != null && message != null)
-                prs.Add(new WorkoutSummaryPr(exercise.Name, message));
+            if (record != null)
+                prs.Add(new WorkoutSummaryPr(exercise.Name, FormatRecordMessage(exercise, record)));
         }
 
         return prs;
     }
 
-    private (ExerciseRecordKind? Kind, string? Message) BuildPersonalRecordMessage(
-        PersonalRecords records,
-        ExercisePlan exercise,
-        double weightKg,
-        int reps)
+    private string FormatRecordMessage(ExercisePlan exercise, ExerciseRecordCandidate record)
     {
-        var setVolumeKg = PersonalRecordCalculator.ComputeVolume(reps, weightKg, exercise.LogType, _bodyweightKg, exercise.BodyweightPercent);
-
-        if (exercise.LogType == ExerciseLogType.Duration)
+        var unit = WeightUnitService.Current;
+        return record.Kind switch
         {
-            if (TryBeat(records, ExerciseRecordKind.LongestDuration, reps))
-                return (ExerciseRecordKind.LongestDuration, string.Format("{0}s set", reps));
-        }
-        else if (TryBeat(records, ExerciseRecordKind.BestWeight, weightKg))
-        {
-            return (ExerciseRecordKind.BestWeight, FormatPersonalWeight(exercise.LogType, weightKg));
-        }
-        else if (TryBeat(records, ExerciseRecordKind.MostReps, reps))
-        {
-            return (ExerciseRecordKind.MostReps, string.Format("{0} reps", reps));
-        }
-        else if (TryBeat(records, ExerciseRecordKind.BestVolume, setVolumeKg))
-        {
-            return (ExerciseRecordKind.BestVolume, string.Format("{0} set volume", ExerciseWeightFormatter.FormatWeightWithUnit(setVolumeKg, WeightUnitService.Current)));
-        }
-
-        return (null, null);
+            ExerciseRecordKind.LongestDuration => string.Format("{0}s set", record.Reps),
+            ExerciseRecordKind.BestWeight when exercise.LogType == ExerciseLogType.BodyweightReps =>
+                ExerciseWeightFormatter.FormatBodyweightOffset(
+                    record.WeightKg,
+                    _bodyweightKg,
+                    record.Reps > 0 ? record.Reps : null,
+                    unit,
+                    exercise.BodyweightPercent),
+            ExerciseRecordKind.BestWeight =>
+                record.Reps > 0
+                    ? string.Format("{0} × {1} reps", ExerciseWeightFormatter.FormatWeightWithUnit(record.Value, unit), record.Reps)
+                    : ExerciseWeightFormatter.FormatWeightWithUnit(record.Value, unit),
+            ExerciseRecordKind.MostReps => string.Format("{0} reps", record.Reps),
+            ExerciseRecordKind.BestVolume =>
+                string.Format("{0} set volume", ExerciseWeightFormatter.FormatVolumeWithUnit(record.Value, unit)),
+            _ => ""
+        };
     }
-
-    private static bool TryBeat(PersonalRecords records, ExerciseRecordKind kind, double value)
-    {
-        PersonalRecordEntry? current = records.Entries.FirstOrDefault(e => e.Kind == kind);
-        return current == null || value > current.Value;
-    }
-
-    private string FormatPersonalWeight(ExerciseLogType logType, double weightKg) =>
-        logType == ExerciseLogType.BodyweightReps
-            ? ExerciseWeightFormatter.FormatBodyweightOffset(weightKg, _bodyweightKg)
-            : ExerciseWeightFormatter.FormatWeightWithUnit(weightKg, WeightUnitService.Current);
 
     private void HideUndoToast()
     {
@@ -1544,7 +1616,7 @@ else
     private async Task UndoLastSetCoreAsync()
     {
         if (_disposed || _isCompleting) return;
-        if (!SessionService.TryUndoLastSet(out var removed)) return;
+        if (!SessionService.TryUndoLastSet(out var removed, this)) return;
         HideUndoToast();
         await TimerInterop.StopTimerAsync();
         _isRestComplete = false;
@@ -1564,6 +1636,7 @@ else
             catch (Exception ex)
             {
                 Logger.LogError(ex, "History undo set log error");
+                Snackbar.Add("Could not remove the saved set. Check device storage.", Severity.Error);
             }
         }
 
@@ -1729,6 +1802,19 @@ else
             await SafeStateHasChangedAsync();
         }, "Background rest completion error");
 
+    private void OnCompletedSetsChanged(object? sender, CompletedSetsChangedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, this))
+            return;
+
+        EnqueueRestUpdate(async () =>
+        {
+            await ReloadSessionSetsFromHistoryAsync();
+            SyncActiveSetIndicesFromSession();
+            await SafeStateHasChangedAsync();
+        }, "External set change sync error");
+    }
+
     private void EnqueueRestUpdate(Func<Task> action, string errorMessage)
     {
         _ = InvokeAsync(async () =>
@@ -1764,13 +1850,52 @@ else
         await TimerInterop.UnregisterBackHandlerAsync();
         await TimerInterop.StopTimerAsync();
 
-        IReadOnlyList<WorkoutSummaryPr>? summaryPrs = null;
+        // Pull the authoritative set rows first. A set logged from the
+        // notification or overlay is not in this page's cache yet. Using the
+        // stale count would delete a session that has real history.
+        bool historyLoaded = await ReloadSessionSetsFromHistoryAsync();
+        SyncActiveSetIndicesFromSession();
+
         var durationLabel = ElapsedLabel;
         var volumeLabel = SessionVolumeLabel ?? "";
         var setsLogged = _sessionSets.Count;
 
+        if (setsLogged == 0 && historyLoaded)
+        {
+            // Nothing was logged, so there is nothing to keep. Delete the empty
+            // session row instead of leaving it in history after telling the
+            // user it was not saved.
+            if (_historySessionId != null)
+            {
+                try
+                {
+                    await HistoryRepository.DeleteSessionAsync(_historySessionId);
+                    StatsService.InvalidateCache();
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "History DeleteSession error");
+                }
+            }
+
+            _historySessionId = null;
+            SessionService.EndWorkout();
+            Snackbar.Add("No sets were logged, so nothing was saved.", Severity.Info);
+            Navigation.NavigateTo(AppRoutes.Home, replace: true);
+            return;
+        }
+
+        if (!historyLoaded)
+        {
+            Logger.LogWarning("Could not read session sets before ending. Keeping the session row.");
+            Snackbar.Add("Could not verify the logged sets. The session was kept.", Severity.Warning);
+        }
+
+        IReadOnlyList<WorkoutSummaryPr> summaryPrs = [];
         try
         {
+            // Compute records before closing the session. The query excludes
+            // this session's rows from the prior bests either way.
             summaryPrs = await BuildWorkoutSummaryAsync();
             await HistoryRepository.EndSessionAsync(_historySessionId);
             StatsService.InvalidateCache();
@@ -1780,33 +1905,26 @@ else
             Logger.LogError(ex, "History EndSession error");
         }
 
-        if (summaryPrs != null)
+        var parameters = new DialogParameters<WorkoutSummaryDialog>
         {
-            var parameters = new DialogParameters<WorkoutSummaryDialog>
-            {
-                { x => x.PlanName, planName },
-                { x => x.DurationLabel, durationLabel },
-                { x => x.VolumeLabel, volumeLabel },
-                { x => x.SetsLogged, setsLogged },
-                { x => x.PersonalRecords, summaryPrs },
-            };
+            { x => x.PlanName, planName },
+            { x => x.DurationLabel, durationLabel },
+            { x => x.VolumeLabel, volumeLabel },
+            { x => x.SetsLogged, setsLogged },
+            { x => x.PersonalRecords, summaryPrs },
+        };
 
-            var options = new DialogOptions
-            {
-                CloseButton = false,
-                CloseOnEscapeKey = false,
-                BackdropClick = false,
-                MaxWidth = MaxWidth.Small,
-                FullWidth = true,
-            };
-
-            IDialogReference dialog = await DialogService.ShowAsync<WorkoutSummaryDialog>("Workout complete", parameters, options);
-            await dialog.Result;
-        }
-        else
+        var options = new DialogOptions
         {
-            Snackbar.Add("No sets were logged, so nothing was saved.", Severity.Info);
-        }
+            CloseButton = false,
+            CloseOnEscapeKey = false,
+            BackdropClick = false,
+            MaxWidth = MaxWidth.Small,
+            FullWidth = true,
+        };
+
+        IDialogReference dialog = await DialogService.ShowAsync<WorkoutSummaryDialog>("Workout complete", parameters, options);
+        await dialog.Result;
 
         _historySessionId = null;
         SessionService.EndWorkout();
@@ -1891,6 +2009,8 @@ else
         HideUndoToast();
         SessionService.RestCompletedWhileBackground -= OnSessionRestCompletedWhileBackground;
         SessionService.RestStateChanged -= OnSessionRestStateChanged;
+        SessionService.CompletedSetsChanged -= OnCompletedSetsChanged;
+        SessionService.AppActivated -= OnSessionAppActivated;
         RestAlertSettings.Changed -= OnRestAlertSettingsChanged;
         _dotNetRef?.Dispose();
     }

@@ -82,7 +82,8 @@
             <ActivityHeatmap CountsByDay="_activityByDay"
                              Weeks="@HomeStatsWeeks"
                              EndLocal="@_homeHeatmapEndLocal"
-                             GetScheduleForDate="ScheduleService.GetScheduleForDate" />
+                             GetScheduleForDate="ScheduleService.GetScheduleForDate"
+                             DaySelectionChanged="OpenHistoryForDay" />
         </MudPaper>
     }
 
@@ -218,6 +219,10 @@
         _sortedPlans ??= (_plans ?? []).OrderBy(p => p.SortOrder).ThenByDescending(p => p.CreatedAt).ToList();
     private List<WorkoutPlan>? _sortedPlans;
 
+    /// <summary>A tapped heatmap day opens History filtered to that day.</summary>
+    private void OpenHistoryForDay(DateOnly day) =>
+        Navigation.NavigateTo(AppRoutes.HistoryWithQuery(null, [day]));
+
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
     protected override async Task OnParametersSetAsync()
@@ -240,7 +245,7 @@
 
         var summaryTask = StatsService.GetSummaryAsync(endLocal, HomeStatsWeeks);
         var plansTask = PlanService.GetAllPlansAsync();
-        var recentTask = HistoryRepository.GetRecentSessionsAsync(1);
+        var recentTask = HistoryRepository.GetMostRecentlyCompletedSessionAsync();
         var inProgressTask = HistoryRepository.GetAnyInProgressSessionAsync();
         var lastDoneTask = HistoryRepository.GetLastSessionDateByPlanAsync();
 
@@ -249,8 +254,7 @@
         (_summary, _activityByDay) = await summaryTask;
         _plans = await plansTask;
         _sortedPlans = null;
-        var recent = await recentTask;
-        _lastSession = recent.FirstOrDefault();
+        _lastSession = await recentTask;
         _inProgressSession = await inProgressTask;
         _inProgressPlanId = _inProgressSession?.TryGetPlanId();
         _lastSessionByPlan = await lastDoneTask;
@@ -342,6 +346,7 @@
         try
         {
             await HistoryRepository.DeleteSessionAsync(_inProgressSession.Id);
+            StatsService.InvalidateCache();
         }
         catch (Exception ex)
         {

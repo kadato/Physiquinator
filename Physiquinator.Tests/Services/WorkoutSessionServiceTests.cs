@@ -217,6 +217,49 @@ public class WorkoutSessionServiceTests
     }
 
     [Fact]
+    public void CompleteSet_twice_keeps_a_single_completion()
+    {
+        var svc = new WorkoutSessionService(new ManualTimeProvider());
+        svc.StartWorkout(SamplePlan());
+
+        svc.CompleteSet(0, 0);
+        svc.CompleteSet(0, 0);
+
+        Assert.Single(svc.CompletedSets);
+        Assert.True(svc.IsSetCompleted(0, 0));
+        Assert.Equal(1, svc.GetFirstUncompletedSetIndex(0));
+    }
+
+    [Fact]
+    public void CompleteSet_raises_changed_event_with_source()
+    {
+        var svc = new WorkoutSessionService(new ManualTimeProvider());
+        svc.StartWorkout(SamplePlan());
+        var source = new object();
+        CompletedSetsChangedEventArgs? received = null;
+        svc.CompletedSetsChanged += (_, e) => received = e;
+
+        svc.CompleteSet(0, 0, source);
+
+        Assert.NotNull(received);
+        Assert.Same(source, received.Source);
+    }
+
+    [Fact]
+    public void TryUndoLastSet_raises_changed_event()
+    {
+        var svc = new WorkoutSessionService(new ManualTimeProvider());
+        svc.StartWorkout(SamplePlan());
+        svc.CompleteSet(0, 0);
+        var raised = 0;
+        svc.CompletedSetsChanged += (_, _) => raised++;
+
+        Assert.True(svc.TryUndoLastSet(out _));
+
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
     public void TryUndoLastSet_removes_last_completion()
     {
         var clock = new ManualTimeProvider();

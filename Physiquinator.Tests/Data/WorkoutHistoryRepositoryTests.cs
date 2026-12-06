@@ -1,5 +1,6 @@
 using Physiquinator.Core.Data;
 using Physiquinator.Core.Models;
+using System.Globalization;
 using Xunit;
 
 namespace Physiquinator.Tests.Data;
@@ -149,6 +150,25 @@ public class WorkoutHistoryRepositoryTests : IAsyncLifetime
 
     [Fact]
     public async Task GetExerciseSetLogRowsAsync_ReturnsEmpty_WhenNoMatches() => Assert.Empty(await _sut.GetExerciseSetLogRowsAsync(Guid.NewGuid(), "Anything"));
+
+    [Fact]
+    public async Task GetExerciseSetLogRowsAsync_AttachesSessionBodyweight()
+    {
+        var planId = Guid.NewGuid();
+        TimeZoneInfo tz = TimeZoneInfo.Local;
+        var day = new DateOnly(2024, 4, 1);
+        DateTime startedAtUtc = TimeZoneInfo.ConvertTimeToUtc(
+            DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue).AddHours(9), DateTimeKind.Unspecified),
+            tz);
+        var sessionId = await InsertSessionAtUtcAsync(planId, "Bodyweight", startedAtUtc);
+        await _sut.LogSetAsync(sessionId, 0, "Pull-Up", 0, reps: 8, weightKg: null);
+        await _sut.UpsertBodyweightLogAsync(day.AddDays(-1), 80);
+        await _sut.UpsertBodyweightLogAsync(day.AddDays(3), 95);
+
+        IReadOnlyList<ExerciseSetLogRow> rows = await _sut.GetExerciseSetLogRowsAsync(planId, "Pull-Up");
+
+        Assert.Equal(80, Assert.Single(rows).BodyweightKg);
+    }
 
     [Fact]
     public async Task GetLatestSetMetricsForExerciseAsync_UsesMostRecentAcrossSessionsForSamePlan()
@@ -439,6 +459,63 @@ public class WorkoutHistoryRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetAllBodyweightLogsAsync_ReturnsBeyondThePagedCap()
+    {
+        var rows = new List<BodyweightLogEntity>(1001);
+        for (var i = 0; i < 1001; i++)
+        {
+            rows.Add(new BodyweightLogEntity
+            {
+                Date = new DateOnly(2020, 1, 1).AddDays(i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                BodyweightKg = 80,
+                UpdatedAtUtc = DateTime.UtcNow
+            });
+        }
+
+        await _db.Database.InsertAllAsync(rows);
+
+        Assert.Equal(1001, (await _sut.GetAllBodyweightLogsAsync()).Count);
+        Assert.Equal(1000, (await _sut.GetBodyweightLogsAsync(5000)).Count);
+    }
+
+    [Fact]
+    public async Task GetAdjacentSessionsAsync_ReturnsNeighboursForOlderSessions()
+    {
+        var planId = Guid.NewGuid();
+        var baseTime = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        var olderId = await InsertSessionAtUtcAsync(planId, "Older", baseTime);
+        var currentId = await InsertSessionAtUtcAsync(planId, "Current", baseTime.AddDays(1));
+        var newerId = await InsertSessionAtUtcAsync(planId, "Newer", baseTime.AddDays(2));
+
+        WorkoutSessionLogEntity? current = await _sut.GetSessionAsync(currentId);
+        (WorkoutSessionLogEntity? older, WorkoutSessionLogEntity? newer) =
+            await _sut.GetAdjacentSessionsAsync(current!);
+
+        Assert.Equal(olderId, older?.Id);
+        Assert.Equal(newerId, newer?.Id);
+    }
+
+    [Fact]
+    public async Task SearchSessionsAsync_MatchesPlanAndExerciseName_NewestFirst()
+    {
+        var planId = Guid.NewGuid();
+        var baseTime = new DateTime(2026, 2, 1, 12, 0, 0, DateTimeKind.Utc);
+        var pushId = await InsertSessionAtUtcAsync(planId, "Push Day", baseTime);
+        var pullId = await InsertSessionAtUtcAsync(planId, "Pull Day", baseTime.AddHours(1));
+        var legId = await InsertSessionAtUtcAsync(planId, "Leg Day", baseTime.AddHours(2));
+        await InsertSetRowAsync(pullId, "Bench Press", baseTime.AddHours(1));
+
+        IReadOnlyList<WorkoutSessionLogEntity> planMatches = await _sut.SearchSessionsAsync("push");
+        Assert.Equal([pushId], planMatches.Select(s => s.Id));
+
+        IReadOnlyList<WorkoutSessionLogEntity> exerciseMatches = await _sut.SearchSessionsAsync("bench");
+        Assert.Equal([pullId], exerciseMatches.Select(s => s.Id));
+
+        IReadOnlyList<WorkoutSessionLogEntity> firstPage = await _sut.SearchSessionsAsync("day", limit: 1);
+        Assert.Equal([legId], firstPage.Select(s => s.Id));
+    }
+
+    [Fact]
     public async Task DeleteBodyweightLogAsync_RemovesOnlyThatDay()
     {
         await _sut.UpsertBodyweightLogAsync(new DateOnly(2026, 8, 5), 83.5);
@@ -706,6 +783,30 @@ public class WorkoutHistoryRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetExerciseSessionProgressAsync_UsesBodyweightLoggedOnEachSessionDay()
+    {
+        var planId = Guid.NewGuid();
+        TimeZoneInfo tz = TimeZoneInfo.Local;
+        DateTime t1 = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(new DateOnly(2024, 5, 1).ToDateTime(TimeOnly.MinValue).AddHours(9), DateTimeKind.Unspecified), tz);
+        DateTime t2 = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(new DateOnly(2024, 5, 10).ToDateTime(TimeOnly.MinValue).AddHours(9), DateTimeKind.Unspecified), tz);
+
+        var older = await InsertSessionAtUtcAsync(planId, "Older", t1);
+        await _sut.LogSetAsync(older, 0, "Pull-Up", 0, reps: 10, weightKg: null);
+        var newer = await InsertSessionAtUtcAsync(planId, "Newer", t2);
+        await _sut.LogSetAsync(newer, 0, "Pull-Up", 0, reps: 10, weightKg: null);
+
+        await _sut.UpsertBodyweightLogAsync(new DateOnly(2024, 5, 1), 80);
+        await _sut.UpsertBodyweightLogAsync(new DateOnly(2024, 5, 10), 90);
+
+        IReadOnlyList<ExerciseSessionProgressEntry> rows = await _sut.GetExerciseSessionProgressAsync(
+            planId, "Pull-Up", maxSessions: 10, bodyweightKg: 100, logType: ExerciseLogType.BodyweightReps);
+
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(900, rows[0].TotalVolumeKg);
+        Assert.Equal(800, rows[1].TotalVolumeKg);
+    }
+
+    [Fact]
     public async Task GetExercisesSessionProgressAsync_ReturnsNewestSessionPerExercise_ScopedByPlan()
     {
         var planId = Guid.NewGuid();
@@ -902,26 +1003,28 @@ public class WorkoutHistoryRepositoryTests : IAsyncLifetime
     public async Task GetExerciseNamesAsync_ReturnsEmpty_WhenNoLogs() => Assert.Empty(await _sut.GetExerciseNamesAsync());
 
     [Fact]
-    public async Task GetSessionIdsForExerciseNameAsync_MatchesCaseInsensitiveSubstring()
+    public async Task SearchSessionsForLocalDaysAsync_MatchesPlanAndExerciseOnSelectedDaysOnly()
     {
-        var s1 = await _sut.BeginSessionAsync(Guid.NewGuid(), "A", null);
-        await _sut.LogSetAsync(s1, 0, "Bench Press", 0, reps: 5);
-        var s2 = await _sut.BeginSessionAsync(Guid.NewGuid(), "B", null);
-        await _sut.LogSetAsync(s2, 0, "Squat", 0, reps: 5);
+        var planId = Guid.NewGuid();
+        var day = new DateOnly(2026, 4, 6);
+        DateTime inDay = ToUtc(day.ToDateTime(new TimeOnly(9, 0)));
+        DateTime otherDay = ToUtc(day.AddDays(2).ToDateTime(new TimeOnly(9, 0)));
 
-        IReadOnlySet<string> matches = await _sut.GetSessionIdsForExerciseNameAsync("bench");
+        var planMatch = await InsertSessionAtUtcAsync(planId, "Push Day", inDay, inDay.AddHours(1));
+        var exerciseMatch = await InsertSessionAtUtcAsync(planId, "Something", inDay.AddHours(2), inDay.AddHours(3));
+        await _sut.LogSetAsync(exerciseMatch, 0, "Bench Press", 0, reps: 5);
+        var outsideDay = await InsertSessionAtUtcAsync(planId, "Push Day", otherDay, otherDay.AddHours(1));
 
-        Assert.Single(matches);
-        Assert.Contains(s1, matches);
-    }
+        IReadOnlyList<WorkoutSessionLogEntity> byPlan =
+            await _sut.SearchSessionsForLocalDaysAsync("push", [day]);
+        IReadOnlyList<WorkoutSessionLogEntity> byExercise =
+            await _sut.SearchSessionsForLocalDaysAsync("bench", [day]);
 
-    [Fact]
-    public async Task GetSessionIdsForExerciseNameAsync_ReturnsEmpty_WhenNoMatch()
-    {
-        var s1 = await _sut.BeginSessionAsync(Guid.NewGuid(), "A", null);
-        await _sut.LogSetAsync(s1, 0, "Squat", 0, reps: 5);
-
-        Assert.Empty(await _sut.GetSessionIdsForExerciseNameAsync("Deadlift"));
+        Assert.Equal(planMatch, Assert.Single(byPlan).Id);
+        Assert.Equal(exerciseMatch, Assert.Single(byExercise).Id);
+        Assert.Empty(await _sut.SearchSessionsForLocalDaysAsync("push", [day.AddDays(1)]));
+        Assert.Empty(await _sut.SearchSessionsForLocalDaysAsync(" ", [day]));
+        Assert.DoesNotContain(outsideDay, byPlan.Select(s => s.Id));
     }
 
     [Fact]
@@ -930,9 +1033,9 @@ public class WorkoutHistoryRepositoryTests : IAsyncLifetime
         var planId = Guid.NewGuid();
         var otherPlanId = Guid.NewGuid();
         var baseTime = new DateTime(2026, 4, 1, 12, 0, 0, DateTimeKind.Utc);
-        await InsertSessionAtUtcAsync(planId, "Old", baseTime);
-        await InsertSessionAtUtcAsync(planId, "New", baseTime.AddDays(2));
-        await InsertSessionAtUtcAsync(otherPlanId, "Other", baseTime.AddDays(1));
+        await InsertSessionAtUtcAsync(planId, "Old", baseTime, baseTime.AddHours(1));
+        await InsertSessionAtUtcAsync(planId, "New", baseTime.AddDays(2), baseTime.AddDays(2).AddHours(1));
+        await InsertSessionAtUtcAsync(otherPlanId, "Other", baseTime.AddDays(1), baseTime.AddDays(1).AddHours(1));
 
         IReadOnlyDictionary<string, DateTime> map = await _sut.GetLastSessionDateByPlanAsync();
 
@@ -941,7 +1044,101 @@ public class WorkoutHistoryRepositoryTests : IAsyncLifetime
         Assert.Equal(baseTime.AddDays(1), map[otherPlanId.ToString()]);
     }
 
-    private async Task<string> InsertSessionAtUtcAsync(Guid planId, string planName, DateTime startedAtUtc)
+    [Fact]
+    public async Task GetLastSessionDateByPlanAsync_IgnoresInProgressSessions()
+    {
+        var planId = Guid.NewGuid();
+        var baseTime = new DateTime(2026, 4, 1, 12, 0, 0, DateTimeKind.Utc);
+        await InsertSessionAtUtcAsync(planId, "Done", baseTime, baseTime.AddHours(1));
+        await InsertSessionAtUtcAsync(planId, "Open", baseTime.AddDays(1));
+
+        IReadOnlyDictionary<string, DateTime> map = await _sut.GetLastSessionDateByPlanAsync();
+
+        Assert.Equal(baseTime, Assert.Single(map).Value);
+    }
+
+    [Fact]
+    public async Task GetMostRecentlyCompletedSessionAsync_SkipsInProgress()
+    {
+        var planId = Guid.NewGuid();
+        var baseTime = new DateTime(2026, 4, 1, 12, 0, 0, DateTimeKind.Utc);
+        await InsertSessionAtUtcAsync(planId, "Done", baseTime, baseTime.AddHours(1));
+        await InsertSessionAtUtcAsync(planId, "Open", baseTime.AddDays(1));
+
+        WorkoutSessionLogEntity? last = await _sut.GetMostRecentlyCompletedSessionAsync();
+
+        Assert.NotNull(last);
+        Assert.Equal("Done", last.PlanName);
+    }
+
+    [Fact]
+    public async Task GetSessionsForLocalDaysAsync_CoalescesConsecutiveDays()
+    {
+        var planId = Guid.NewGuid();
+        var day = new DateOnly(2026, 4, 6); // Monday
+        var startLocal = day.ToDateTime(new TimeOnly(9, 0));
+        DateTime dayOneUtc = ToUtc(startLocal);
+        DateTime dayTwoUtc = ToUtc(startLocal.AddDays(1));
+        DateTime skippedUtc = ToUtc(startLocal.AddDays(3));
+
+        var dayOne = await InsertSessionAtUtcAsync(planId, "Mon", dayOneUtc, dayOneUtc.AddHours(1));
+        var dayTwo = await InsertSessionAtUtcAsync(planId, "Tue", dayTwoUtc, dayTwoUtc.AddHours(1));
+        await InsertSessionAtUtcAsync(planId, "Thu", skippedUtc, skippedUtc.AddHours(1));
+
+        IReadOnlyList<WorkoutSessionLogEntity> rows =
+            await _sut.GetSessionsForLocalDaysAsync([day, day.AddDays(1)]);
+
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(dayTwo, rows[0].Id);
+        Assert.Equal(dayOne, rows[1].Id);
+        Assert.Empty(await _sut.GetSessionsForLocalDaysAsync([]));
+    }
+
+    [Fact]
+    public async Task GetSessionsWithSetsAsync_ReturnsSessionsAndTheirSets()
+    {
+        var planId = Guid.NewGuid();
+        var first = await _sut.BeginSessionAsync(planId, "A", null);
+        await _sut.LogSetAsync(first, 0, "Squat", 0, reps: 5, weightKg: 50);
+        await _sut.LogSetAsync(first, 0, "Squat", 1, reps: 5, weightKg: 55);
+        var second = await _sut.BeginSessionAsync(planId, "B", null);
+        await _sut.LogSetAsync(second, 0, "Bench", 0, reps: 8, weightKg: 40);
+
+        IReadOnlyList<(WorkoutSessionLogEntity Session, List<WorkoutSetLogEntity> Sets)> snapshot =
+            await _sut.GetSessionsWithSetsAsync([first, second, "missing"]);
+
+        Assert.Equal(2, snapshot.Count);
+        var firstEntry = Assert.Single(snapshot, s => s.Session.Id == first);
+        Assert.Equal(2, firstEntry.Sets.Count);
+        Assert.Equal(50, firstEntry.Sets[0].WeightKg);
+        var secondEntry = Assert.Single(snapshot, s => s.Session.Id == second);
+        Assert.Single(secondEntry.Sets);
+        Assert.Empty(await _sut.GetSessionsWithSetsAsync([]));
+    }
+
+    [Fact]
+    public async Task GetBodyweightKgForLocalDateAsync_UsesNewestEntryOnOrBeforeDay()
+    {
+        await _sut.UpsertBodyweightLogAsync(new DateOnly(2026, 4, 1), 80);
+        await _sut.UpsertBodyweightLogAsync(new DateOnly(2026, 4, 10), 82);
+        await _sut.UpsertBodyweightLogAsync(new DateOnly(2026, 4, 20), 84);
+
+        Assert.Null(await _sut.GetBodyweightKgForLocalDateAsync(new DateOnly(2026, 3, 20)));
+        Assert.Equal(80, await _sut.GetBodyweightKgForLocalDateAsync(new DateOnly(2026, 4, 5)));
+        Assert.Equal(82, await _sut.GetBodyweightKgForLocalDateAsync(new DateOnly(2026, 4, 15)));
+        Assert.Equal(84, await _sut.GetBodyweightKgForLocalDateAsync(new DateOnly(2026, 5, 1)));
+    }
+
+    private static DateTime ToUtc(DateTime localUnspecified) =>
+        TimeZoneInfo.ConvertTimeToUtc(
+            DateTime.SpecifyKind(localUnspecified, DateTimeKind.Unspecified),
+            TimeZoneInfo.Local);
+
+    private async Task<string> InsertSessionAtUtcAsync(
+        Guid planId,
+        string planName,
+        DateTime startedAtUtc,
+        DateTime? endedAtUtc = null)
     {
         var id = Guid.NewGuid().ToString();
         await _db.Database.InsertAsync(new WorkoutSessionLogEntity
@@ -949,7 +1146,8 @@ public class WorkoutHistoryRepositoryTests : IAsyncLifetime
             Id = id,
             WorkoutPlanId = planId.ToString(),
             PlanName = planName,
-            StartedAtUtc = startedAtUtc
+            StartedAtUtc = startedAtUtc,
+            EndedAtUtc = endedAtUtc
         });
         return id;
     }

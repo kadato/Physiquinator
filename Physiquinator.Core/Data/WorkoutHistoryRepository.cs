@@ -91,10 +91,13 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
     {
         public string ExerciseName { get; set; } = "";
         public string SessionId { get; set; } = "";
+        public DateTime SessionStartedAtUtc { get; set; }
         public DateTime CompletedAtUtc { get; set; }
         public int? Reps { get; set; }
         public double? WeightKg { get; set; }
     }
+
+    private sealed record BodyweightPoint(DateOnly Date, double BodyweightKg);
 
     private sealed class BackupJoinRow
     {
@@ -183,6 +186,33 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
             .FirstOrDefaultAsync();
     }
 
+    /// <summary>
+    /// Adjacent sessions by start time for the history pager. Works for any
+    /// session, not only the newest page.
+    /// </summary>
+    public async Task<(WorkoutSessionLogEntity? Older, WorkoutSessionLogEntity? Newer)> GetAdjacentSessionsAsync(
+        WorkoutSessionLogEntity session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        await _db.EnsureInitializedAsync();
+
+        List<WorkoutSessionLogEntity> older = await _db.Database.QueryAsync<WorkoutSessionLogEntity>(
+            @"SELECT * FROM WorkoutSessionLogs
+              WHERE StartedAtUtc < ? OR (StartedAtUtc = ? AND Id < ?)
+              ORDER BY StartedAtUtc DESC, Id DESC
+              LIMIT 1",
+            session.StartedAtUtc, session.StartedAtUtc, session.Id);
+
+        List<WorkoutSessionLogEntity> newer = await _db.Database.QueryAsync<WorkoutSessionLogEntity>(
+            @"SELECT * FROM WorkoutSessionLogs
+              WHERE StartedAtUtc > ? OR (StartedAtUtc = ? AND Id > ?)
+              ORDER BY StartedAtUtc ASC, Id ASC
+              LIMIT 1",
+            session.StartedAtUtc, session.StartedAtUtc, session.Id);
+
+        return (older.FirstOrDefault(), newer.FirstOrDefault());
+    }
+
     /// <summary>Any open session (newest first), for home banner and cross-plan prompts.</summary>
     public async Task<WorkoutSessionLogEntity?> GetAnyInProgressSessionAsync()
     {
@@ -221,23 +251,109 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
     /// <summary>
     /// Sessions whose start time falls on <paramref name="localDay"/> in the device local time zone (newest first).
     /// </summary>
-    public async Task<IReadOnlyList<WorkoutSessionLogEntity>> GetSessionsForLocalDayAsync(DateOnly localDay)
-    {
-        await _db.EnsureInitializedAsync();
-        TimeZoneInfo tz = TimeZoneInfo.Local;
-        var startLocalUnspecified = DateTime.SpecifyKind(
-            localDay.ToDateTime(TimeOnly.MinValue),
-            DateTimeKind.Unspecified);
-        var endExclusiveUnspecified = DateTime.SpecifyKind(
-            localDay.AddDays(1).ToDateTime(TimeOnly.MinValue),
-            DateTimeKind.Unspecified);
-        DateTime utcStart = TimeZoneInfo.ConvertTimeToUtc(startLocalUnspecified, tz);
-        DateTime utcEndExclusive = TimeZoneInfo.ConvertTimeToUtc(endExclusiveUnspecified, tz);
+    public Task<IReadOnlyList<WorkoutSessionLogEntity>> GetSessionsForLocalDayAsync(DateOnly localDay) =>
+        GetSessionsForLocalDaysAsync([localDay]);
 
-        return await _db.Database.Table<WorkoutSessionLogEntity>()
-            .Where(s => s.StartedAtUtc >= utcStart && s.StartedAtUtc < utcEndExclusive)
-            .OrderByDescending(s => s.StartedAtUtc)
-            .ToListAsync();
+    /// <summary>
+    /// Sessions whose start time falls on any of <paramref name="localDays"/> in
+    /// the device local time zone, newest first. Consecutive days merge into UTC
+    /// ranges, so a week selected as one block costs one query instead of seven.
+    /// </summary>
+    public async Task<IReadOnlyList<WorkoutSessionLogEntity>> GetSessionsForLocalDaysAsync(
+        IReadOnlyCollection<DateOnly> localDays)
+    {
+        if (localDays.Count == 0)
+            return [];
+
+        await _db.EnsureInitializedAsync();
+        var args = new List<object>();
+        var where = BuildLocalDayWhere(localDays, args);
+
+        return await _db.Database.QueryAsync<WorkoutSessionLogEntity>(
+            $"SELECT * FROM WorkoutSessionLogs WHERE {where} ORDER BY StartedAtUtc DESC",
+            args.ToArray());
+    }
+
+    /// <summary>
+    /// Sessions on any of <paramref name="localDays"/> whose plan name or a
+    /// logged exercise matches the search text. Runs in SQL so the day-filtered
+    /// search does not scan every set log in the database.
+    /// </summary>
+    public async Task<IReadOnlyList<WorkoutSessionLogEntity>> SearchSessionsForLocalDaysAsync(
+        string searchText,
+        IReadOnlyCollection<DateOnly> localDays)
+    {
+        if (localDays.Count == 0 || string.IsNullOrWhiteSpace(searchText))
+            return [];
+
+        await _db.EnsureInitializedAsync();
+        var args = new List<object>();
+        var dayWhere = BuildLocalDayWhere(localDays, args);
+        var pattern = $"%{EscapeLikePattern(searchText.Trim())}%";
+        args.Add(pattern);
+        args.Add(pattern);
+
+        return await _db.Database.QueryAsync<WorkoutSessionLogEntity>(
+            $@"SELECT sess.*
+               FROM WorkoutSessionLogs sess
+               WHERE ({dayWhere})
+                 AND (sess.PlanName LIKE ? ESCAPE '\'
+                      OR EXISTS (
+                          SELECT 1 FROM WorkoutSetLogs s
+                          WHERE s.SessionId = sess.Id AND s.ExerciseName LIKE ? ESCAPE '\'))
+               ORDER BY sess.StartedAtUtc DESC, sess.Id DESC",
+            args.ToArray());
+    }
+
+    private static string BuildLocalDayWhere(IReadOnlyCollection<DateOnly> localDays, List<object> args)
+    {
+        TimeZoneInfo tz = TimeZoneInfo.Local;
+        var ranges = new List<(DateTime StartUtc, DateTime EndUtcExclusive)>();
+        DateOnly? rangeStart = null;
+        DateOnly? rangeEnd = null;
+        foreach (DateOnly day in localDays.Distinct().Order())
+        {
+            if (rangeEnd is { } previous && day == previous.AddDays(1))
+            {
+                rangeEnd = day;
+                continue;
+            }
+
+            if (rangeStart is { } start && rangeEnd is { } end)
+                ranges.Add(ToUtcRange(tz, start, end));
+
+            rangeStart = day;
+            rangeEnd = day;
+        }
+
+        if (rangeStart is { } lastStart && rangeEnd is { } lastEnd)
+            ranges.Add(ToUtcRange(tz, lastStart, lastEnd));
+
+        foreach (var (startUtc, endUtcExclusive) in ranges)
+        {
+            args.Add(startUtc);
+            args.Add(endUtcExclusive);
+        }
+
+        return string.Join(
+            " OR ",
+            ranges.Select(_ => "(StartedAtUtc >= ? AND StartedAtUtc < ?)"));
+    }
+
+    private static (DateTime StartUtc, DateTime EndUtcExclusive) ToUtcRange(
+        TimeZoneInfo tz,
+        DateOnly firstDay,
+        DateOnly lastDay)
+    {
+        var startLocal = DateTime.SpecifyKind(
+            firstDay.ToDateTime(TimeOnly.MinValue),
+            DateTimeKind.Unspecified);
+        var endExclusiveLocal = DateTime.SpecifyKind(
+            lastDay.AddDays(1).ToDateTime(TimeOnly.MinValue),
+            DateTimeKind.Unspecified);
+        return (
+            TimeZoneInfo.ConvertTimeToUtc(startLocal, tz),
+            TimeZoneInfo.ConvertTimeToUtc(endExclusiveLocal, tz));
     }
 
     /// <summary>
@@ -257,16 +373,27 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
         maxSessions = Math.Clamp(maxSessions, 1, 200);
         await _db.EnsureInitializedAsync();
 
-        var useBodyweight = logType == ExerciseLogType.BodyweightReps
-            && bodyweightKg.HasValue
-            && bodyweightKg.Value > 0;
-        return await QueryProgressEntriesAsync(BuildSessionProgressQuery(
-            workoutPlanId.ToString(),
-            exerciseName,
-            maxSessions,
-            useBodyweight,
-            useBodyweight ? bodyweightKg!.Value : 0,
-            useBodyweight ? bodyweightPercent ?? 100 : 100));
+        var useBodyweight = logType == ExerciseLogType.BodyweightReps;
+        IReadOnlyList<ExerciseSessionProgressEntry> entries = await QueryProgressEntriesAsync(
+            BuildSessionProgressQuery(workoutPlanId.ToString(), exerciseName, maxSessions));
+        if (!useBodyweight)
+            return entries;
+
+        // The added-load volume is already in the query. Each session adds its
+        // own bodyweight share, so editing the profile today does not change the
+        // volume of older sessions.
+        IReadOnlyList<BodyweightPoint> points = await GetBodyweightLookupAsync();
+        var share = (bodyweightPercent ?? 100) / 100.0;
+        return [.. entries.Select(entry =>
+        {
+            var sessionBodyweight = ResolveBodyweight(points, entry.StartedAtUtc, bodyweightKg);
+            if (sessionBodyweight is not { } weight || weight <= 0)
+                return entry;
+            return entry with
+            {
+                TotalVolumeKg = entry.TotalVolumeKg + (entry.TotalReps * weight * share)
+            };
+        })];
     }
 
     /// <summary>
@@ -290,7 +417,7 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
                          MAX(s.WeightKg) AS BestWeightKg,
                          IFNULL(SUM(s.Reps), 0) AS TotalReps,
                          COUNT(*) AS SetCount,
-                         " + BuildVolumeSelect(useBodyweight: false) + @" AS TotalVolumeKg,
+                         " + VolumeSelect + @" AS TotalVolumeKg,
                          ROW_NUMBER() OVER (PARTITION BY s.ExerciseName ORDER BY sess.StartedAtUtc DESC) AS rn
                   FROM WorkoutSessionLogs sess
                   INNER JOIN WorkoutSetLogs s ON s.SessionId = sess.Id
@@ -323,30 +450,20 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
         maxSessions = Math.Clamp(maxSessions, 1, 500);
         await _db.EnsureInitializedAsync();
 
-        return await QueryProgressEntriesAsync(BuildSessionProgressQuery(null, exerciseName, maxSessions, useBodyweight: false, bodyweightForQuery: 0));
+        return await QueryProgressEntriesAsync(BuildSessionProgressQuery(null, exerciseName, maxSessions));
     }
 
-    private static string BuildVolumeSelect(bool useBodyweight) =>
-        useBodyweight
-            ? "SUM(CASE WHEN s.Reps IS NOT NULL AND s.IsWarmup = 0 THEN s.Reps * (? * (? / 100.0) + IFNULL(s.WeightKg, 0)) ELSE 0 END)"
-            : "SUM(CASE WHEN s.Reps IS NOT NULL AND s.WeightKg IS NOT NULL AND s.IsWarmup = 0 THEN s.Reps * s.WeightKg ELSE 0 END)";
+    /// <summary>Volume without bodyweight: reps × logged added load. Bodyweight work adds its share later.</summary>
+    private const string VolumeSelect =
+        "IFNULL(SUM(CASE WHEN s.Reps IS NOT NULL THEN s.Reps * IFNULL(s.WeightKg, 0) ELSE 0 END), 0)";
 
     private static (string Query, object[] Args) BuildSessionProgressQuery(
         string? workoutPlanIdFilter,
         string? exerciseNameFilter,
-        int maxSessions,
-        bool useBodyweight,
-        double bodyweightForQuery,
-        double bodyweightPercentForQuery = 100)
+        int maxSessions)
     {
-        var whereClauses = new List<string>();
+        var whereClauses = new List<string> { "s.IsWarmup = 0" };
         var args = new List<object>();
-        if (useBodyweight)
-        {
-            args.Add(bodyweightForQuery);
-            args.Add(bodyweightPercentForQuery);
-        }
-        whereClauses.Add("s.IsWarmup = 0");
         if (!string.IsNullOrEmpty(workoutPlanIdFilter))
         {
             whereClauses.Add("sess.WorkoutPlanId = ?");
@@ -364,7 +481,7 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
                    MAX(s.WeightKg) AS BestWeightKg,
                    IFNULL(SUM(s.Reps), 0) AS TotalReps,
                    COUNT(*) AS SetCount,
-                   {BuildVolumeSelect(useBodyweight)} AS TotalVolumeKg
+                   {VolumeSelect} AS TotalVolumeKg
             FROM WorkoutSessionLogs sess
             INNER JOIN WorkoutSetLogs s ON s.SessionId = sess.Id
             {whereSql}
@@ -391,13 +508,26 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
         return await _db.Database.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM WorkoutSessionLogs");
     }
 
-    /// <summary>Most recent start time per plan, for "last done" labels on plan cards.</summary>
+    /// <summary>Most recent start time per plan, counting finished sessions only. Used for the "last done" label on plan cards.</summary>
     public async Task<IReadOnlyDictionary<string, DateTime>> GetLastSessionDateByPlanAsync()
     {
         await _db.EnsureInitializedAsync();
         List<PlanLastSessionRow> rows = await _db.Database.QueryAsync<PlanLastSessionRow>(
-            "SELECT WorkoutPlanId, MAX(StartedAtUtc) AS StartedAtUtc FROM WorkoutSessionLogs GROUP BY WorkoutPlanId");
+            @"SELECT WorkoutPlanId, MAX(StartedAtUtc) AS StartedAtUtc
+              FROM WorkoutSessionLogs
+              WHERE EndedAtUtc IS NOT NULL
+              GROUP BY WorkoutPlanId");
         return rows.ToDictionary(r => r.WorkoutPlanId, r => r.StartedAtUtc, StringComparer.Ordinal);
+    }
+
+    /// <summary>Newest finished session, or null when every session is still in progress.</summary>
+    public async Task<WorkoutSessionLogEntity?> GetMostRecentlyCompletedSessionAsync()
+    {
+        await _db.EnsureInitializedAsync();
+        return await _db.Database.Table<WorkoutSessionLogEntity>()
+            .Where(s => s.EndedAtUtc != null)
+            .OrderByDescending(s => s.StartedAtUtc)
+            .FirstOrDefaultAsync();
     }
 
     /// <summary>
@@ -420,21 +550,33 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
     }
 
     /// <summary>
-    /// Session ids whose set logs contain an exercise name matching the text
-    /// (case-insensitive substring), for history search.
+    /// Sessions whose plan name or a logged exercise name matches the text as a
+    /// case-insensitive substring, newest first. Paged so history search does not
+    /// load and filter every session in memory.
     /// </summary>
-    public async Task<IReadOnlySet<string>> GetSessionIdsForExerciseNameAsync(string searchText)
+    public async Task<IReadOnlyList<WorkoutSessionLogEntity>> SearchSessionsAsync(
+        string searchText,
+        int limit = 50,
+        int offset = 0)
     {
         if (string.IsNullOrWhiteSpace(searchText))
-            return new HashSet<string>(StringComparer.Ordinal);
+            return [];
 
         await _db.EnsureInitializedAsync();
-        List<StringValueRow> rows = await _db.Database.QueryAsync<StringValueRow>(
-            @"SELECT DISTINCT SessionId AS Value
-              FROM WorkoutSetLogs
-              WHERE ExerciseName LIKE ? ESCAPE '\'",
-            $"%{EscapeLikePattern(searchText.Trim())}%");
-        return new HashSet<string>(rows.Select(r => r.Value), StringComparer.Ordinal);
+        var pattern = $"%{EscapeLikePattern(searchText.Trim())}%";
+        return await _db.Database.QueryAsync<WorkoutSessionLogEntity>(
+            @"SELECT sess.*
+              FROM WorkoutSessionLogs sess
+              WHERE sess.PlanName LIKE ? ESCAPE '\'
+                 OR EXISTS (
+                     SELECT 1 FROM WorkoutSetLogs s
+                     WHERE s.SessionId = sess.Id AND s.ExerciseName LIKE ? ESCAPE '\')
+              ORDER BY sess.StartedAtUtc DESC, sess.Id DESC
+              LIMIT ? OFFSET ?",
+            pattern,
+            pattern,
+            Math.Clamp(limit, 1, 500),
+            Math.Max(0, offset));
     }
 
     private static string EscapeLikePattern(string value) =>
@@ -478,6 +620,76 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
             .OrderByDescending(b => b.Date)
             .Take(Math.Clamp(limit, 1, 1000))
             .ToListAsync();
+    }
+
+    /// <summary>
+    /// Every bodyweight log entry, newest day first. Used by backups and
+    /// all-time views, where the 1000-row page cap would drop old entries.
+    /// </summary>
+    public async Task<IReadOnlyList<BodyweightLogEntity>> GetAllBodyweightLogsAsync()
+    {
+        await _db.EnsureInitializedAsync();
+        return await _db.Database.Table<BodyweightLogEntity>()
+            .OrderByDescending(b => b.Date)
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// Bodyweight logged on <paramref name="localDate"/> or the newest entry on
+    /// or before that day. Null when no bodyweight is recorded, so callers can
+    /// fall back to the profile value.
+    /// </summary>
+    public async Task<double?> GetBodyweightKgForLocalDateAsync(DateOnly localDate)
+    {
+        await _db.EnsureInitializedAsync();
+        List<BodyweightLogEntity> rows = await _db.Database.QueryAsync<BodyweightLogEntity>(
+            "SELECT * FROM BodyweightLogs WHERE Date <= ? ORDER BY Date DESC LIMIT 1",
+            ToDateKey(localDate));
+        return rows.FirstOrDefault() is { BodyweightKg: > 0 } row ? row.BodyweightKg : null;
+    }
+
+    /// <summary>
+    /// Every bodyweight entry ordered oldest first, so a session's bodyweight
+    /// can be resolved without one query per row.
+    /// </summary>
+    private async Task<IReadOnlyList<BodyweightPoint>> GetBodyweightLookupAsync()
+    {
+        IReadOnlyList<BodyweightLogEntity> logs = await GetAllBodyweightLogsAsync();
+        var points = new List<BodyweightPoint>(logs.Count);
+        for (var i = logs.Count - 1; i >= 0; i--)
+        {
+            if (logs[i].GetDateOnlyOrNull() is { } date && logs[i].BodyweightKg > 0)
+                points.Add(new BodyweightPoint(date, logs[i].BodyweightKg));
+        }
+
+        return points;
+    }
+
+    /// <summary>Bodyweight in effect on the local day the session started.</summary>
+    private static double? ResolveBodyweight(
+        IReadOnlyList<BodyweightPoint> points,
+        DateTime sessionStartedAtUtc,
+        double? fallback)
+    {
+        var sessionDay = DateOnly.FromDateTime(sessionStartedAtUtc.ToLocalTime());
+        var low = 0;
+        var high = points.Count - 1;
+        var match = -1;
+        while (low <= high)
+        {
+            var mid = low + ((high - low) / 2);
+            if (points[mid].Date <= sessionDay)
+            {
+                match = mid;
+                low = mid + 1;
+            }
+            else
+            {
+                high = mid - 1;
+            }
+        }
+
+        return match >= 0 ? points[match].BodyweightKg : fallback;
     }
 
     /// <summary>Removes the bodyweight log entry for a local calendar day.</summary>
@@ -559,7 +771,7 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
         {
             FormatVersion = 1,
             Sessions = entries,
-            BodyweightEntries = [.. await GetBodyweightLogsAsync(1000)]
+            BodyweightEntries = [.. await GetAllBodyweightLogsAsync()]
         };
     }
 
@@ -633,6 +845,51 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
             .ThenBy(s => s.ExerciseIndex)
             .ThenBy(s => s.SetIndex)
             .ToListAsync();
+    }
+
+    /// <summary>
+    /// Sessions and their set rows in two queries, for bulk delete with undo.
+    /// Avoids two round-trips per selected session.
+    /// </summary>
+    public async Task<IReadOnlyList<(WorkoutSessionLogEntity Session, List<WorkoutSetLogEntity> Sets)>> GetSessionsWithSetsAsync(
+        IReadOnlyCollection<string> sessionIds)
+    {
+        var ids = sessionIds?
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray() ?? [];
+        if (ids.Length == 0)
+            return [];
+
+        await _db.EnsureInitializedAsync();
+        var placeholders = string.Join(",", ids.Select(_ => "?"));
+
+        List<WorkoutSessionLogEntity> sessions = await _db.Database.QueryAsync<WorkoutSessionLogEntity>(
+            $"SELECT * FROM WorkoutSessionLogs WHERE Id IN ({placeholders})",
+            [.. ids.Cast<object>()]);
+        List<WorkoutSetLogEntity> sets = await _db.Database.QueryAsync<WorkoutSetLogEntity>(
+            $@"SELECT * FROM WorkoutSetLogs WHERE SessionId IN ({placeholders})
+               ORDER BY CompletedAtUtc, ExerciseIndex, SetIndex",
+            [.. ids.Cast<object>()]);
+
+        var setsBySession = new Dictionary<string, List<WorkoutSetLogEntity>>(ids.Length, StringComparer.Ordinal);
+        foreach (WorkoutSetLogEntity set in sets)
+        {
+            if (!setsBySession.TryGetValue(set.SessionId, out var list))
+            {
+                list = [];
+                setsBySession[set.SessionId] = list;
+            }
+
+            list.Add(set);
+        }
+
+        return
+        [
+            .. sessions.Select(session => (
+                session,
+                setsBySession.GetValueOrDefault(session.Id) ?? []))
+        ];
     }
 
     public async Task<IReadOnlyDictionary<string, LastSetMetrics>> GetLatestSetMetricsByExerciseAsync(Guid workoutPlanId)
@@ -724,75 +981,73 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
     /// <summary>
     /// All set rows logged for one exercise under a plan, oldest first, for
     /// personal-record computation. Same exercise name in different plans is
-    /// treated as a separate exercise (matching the progress table).
+    /// treated as a separate exercise, matching the progress table. No row cap:
+    /// a record is only a record against the full history.
     /// </summary>
     public async Task<IReadOnlyList<ExerciseSetLogRow>> GetExerciseSetLogRowsAsync(
         Guid workoutPlanId,
-        string exerciseName,
-        int maxSets = 5000)
+        string exerciseName)
     {
         if (string.IsNullOrWhiteSpace(exerciseName)) return [];
-        maxSets = Math.Clamp(maxSets, 1, 20000);
         await _db.EnsureInitializedAsync();
 
         var planIdStr = workoutPlanId.ToString();
         List<SetLogRow> rows = await _db.Database.QueryAsync<SetLogRow>(
             @"SELECT s.SessionId AS SessionId,
+                     sess.StartedAtUtc AS SessionStartedAtUtc,
                      s.CompletedAtUtc AS CompletedAtUtc,
                      s.Reps AS Reps,
                      s.WeightKg AS WeightKg
               FROM WorkoutSetLogs s
               INNER JOIN WorkoutSessionLogs sess ON sess.Id = s.SessionId
               WHERE sess.WorkoutPlanId = ? AND s.ExerciseName = ? AND s.IsWarmup = 0
-              ORDER BY s.CompletedAtUtc, s.ExerciseIndex, s.SetIndex
-              LIMIT ?",
-            planIdStr, exerciseName, maxSets);
+              ORDER BY s.CompletedAtUtc, s.ExerciseIndex, s.SetIndex",
+            planIdStr, exerciseName);
 
-        return [.. rows.Select(r => new ExerciseSetLogRow(r.SessionId, r.CompletedAtUtc, r.Reps, r.WeightKg))];
+        IReadOnlyList<BodyweightPoint> bodyweights = await GetBodyweightLookupAsync();
+        return [.. rows.Select(r => ToExerciseSetLogRow(r, bodyweights))];
     }
 
     /// <summary>
     /// Set rows for multiple exercises under a plan in a single query, oldest
     /// first per exercise. Used by workout summary to compute PRs for all
-    /// exercises in one round-trip instead of N.
+    /// exercises in one round-trip instead of N. There is no row cap, so a busy
+    /// exercise cannot push newer sets out of the result.
     /// </summary>
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<ExerciseSetLogRow>>> GetExerciseSetLogRowsBatchAsync(
         Guid workoutPlanId,
-        IReadOnlyList<string> exerciseNames,
-        int maxSetsPerExercise = 5000)
+        IReadOnlyList<string> exerciseNames)
     {
         if (exerciseNames.Count == 0) return new Dictionary<string, IReadOnlyList<ExerciseSetLogRow>>();
-        maxSetsPerExercise = Math.Clamp(maxSetsPerExercise, 1, 20000);
         await _db.EnsureInitializedAsync();
 
         var planIdStr = workoutPlanId.ToString();
         var placeholders = string.Join(",", exerciseNames.Select(_ => "?"));
-        var limit = maxSetsPerExercise * exerciseNames.Count;
-
         var args = new List<object> { planIdStr };
         args.AddRange(exerciseNames.Cast<object>());
 
         List<SetLogRow> rows = await _db.Database.QueryAsync<SetLogRow>(
             $@"SELECT s.ExerciseName AS ExerciseName,
                       s.SessionId AS SessionId,
+                      sess.StartedAtUtc AS SessionStartedAtUtc,
                       s.CompletedAtUtc AS CompletedAtUtc,
                       s.Reps AS Reps,
                       s.WeightKg AS WeightKg
                FROM WorkoutSetLogs s
                INNER JOIN WorkoutSessionLogs sess ON sess.Id = s.SessionId
                WHERE sess.WorkoutPlanId = ? AND s.ExerciseName IN ({placeholders}) AND s.IsWarmup = 0
-               ORDER BY s.ExerciseName, s.CompletedAtUtc, s.ExerciseIndex, s.SetIndex
-               LIMIT ?",
-            [.. args, limit]);
+               ORDER BY s.ExerciseName, s.CompletedAtUtc, s.ExerciseIndex, s.SetIndex",
+            [.. args]);
 
+        IReadOnlyList<BodyweightPoint> bodyweights = await GetBodyweightLookupAsync();
         var result = new Dictionary<string, List<ExerciseSetLogRow>>(exerciseNames.Count, StringComparer.Ordinal);
         foreach (var name in exerciseNames)
             result[name] = [];
 
         foreach (var row in rows)
         {
-            if (result.TryGetValue(row.ExerciseName, out var list) && list.Count < maxSetsPerExercise)
-                list.Add(new ExerciseSetLogRow(row.SessionId, row.CompletedAtUtc, row.Reps, row.WeightKg));
+            if (result.TryGetValue(row.ExerciseName, out var list))
+                list.Add(ToExerciseSetLogRow(row, bodyweights));
         }
 
         return result.ToDictionary(
@@ -800,6 +1055,16 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
             kvp => (IReadOnlyList<ExerciseSetLogRow>)kvp.Value,
             StringComparer.Ordinal);
     }
+
+    private static ExerciseSetLogRow ToExerciseSetLogRow(
+        SetLogRow row,
+        IReadOnlyList<BodyweightPoint> bodyweights) =>
+        new(
+            row.SessionId,
+            row.CompletedAtUtc,
+            row.Reps,
+            row.WeightKg,
+            ResolveBodyweight(bodyweights, row.SessionStartedAtUtc, fallback: null));
 
     /// <summary>Removes the most recently logged set row for the session (same order as append-only completion).</summary>
     public async Task<bool> TryDeleteLastSetLogAsync(string sessionId)

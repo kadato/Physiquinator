@@ -58,17 +58,19 @@ public sealed class WorkoutQuickActionService(
             return new QuickActionResult(QuickActionStatus.NothingToLog);
 
         double? loggedWeight = weightKg ?? exercise.DefaultWeightKg ?? 0.0;
-        int? loggedReps = reps ?? exercise.DefaultReps ?? DefaultReps;
+        int? loggedReps = Math.Max(1, reps ?? exercise.DefaultReps ?? DefaultReps);
 
         // Completing the last set ends the workout. Stop any running rest.
         if (session.WouldCompleteWorkout(exerciseIndex, setIndex))
             session.SkipRest();
 
-        session.CompleteSet(exerciseIndex, setIndex);
-
-        WorkoutSessionLogEntity? open = await history.GetAnyInProgressSessionAsync();
+        // Persist to the open session for this plan, not whichever session is
+        // newest across all plans after a crash or a backup import.
+        WorkoutSessionLogEntity? open = await history.GetInProgressSessionForPlanAsync(plan.Id);
         if (open != null)
             await history.LogSetAsync(open.Id, exerciseIndex, exercise.Name, setIndex, loggedReps, loggedWeight, isWarmup: setIndex < exercise.WarmupSetCount);
+
+        session.CompleteSet(exerciseIndex, setIndex);
 
         QuickActionStatus status = session.GetFirstUncompletedExerciseIndex() == -1
             ? QuickActionStatus.WorkoutCompleted
@@ -86,13 +88,21 @@ public sealed class WorkoutQuickActionService(
     /// </summary>
     public async Task UndoLastSetAsync()
     {
+        if (session.CompletedSets.Count == 0)
+            return;
+
+        // Delete the persisted row before raising the completion event so an
+        // open workout page that refreshes from history sees the final state.
+        WorkoutPlan? plan = session.CurrentPlan;
+        WorkoutSessionLogEntity? open = plan != null
+            ? await history.GetInProgressSessionForPlanAsync(plan.Id)
+            : await history.GetAnyInProgressSessionAsync();
+        if (open != null)
+            await history.TryDeleteLastSetLogAsync(open.Id);
+
         if (!session.TryUndoLastSet(out _))
             return;
 
         session.SkipRest();
-
-        WorkoutSessionLogEntity? open = await history.GetAnyInProgressSessionAsync();
-        if (open != null)
-            await history.TryDeleteLastSetLogAsync(open.Id);
     }
 }

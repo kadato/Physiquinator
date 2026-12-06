@@ -96,13 +96,32 @@
         parts.Add(string.Format("{0}s rest", exercise.RestIntervalSeconds));
 
         if (exercise.DefaultReps.HasValue)
-            parts.Add(string.Format("{0} reps", exercise.DefaultReps));
+        {
+            parts.Add(exercise.LogType == ExerciseLogType.Duration
+                ? string.Format("{0}s", exercise.DefaultReps)
+                : string.Format("{0} reps", exercise.DefaultReps));
+        }
 
         if (exercise.LogType == ExerciseLogType.BodyweightReps && exercise.BodyweightPercent.HasValue)
             parts.Add(string.Format("{0} bodyweight", ExerciseCatalog.FormatShare(exercise.BodyweightPercent)));
 
-        if (exercise.DefaultWeightKg.HasValue)
-            parts.Add(string.Format("{0}", ExerciseWeightFormatter.FormatWeightWithUnit(exercise.DefaultWeightKg.Value, unit)));
+        if (exercise.DefaultWeightKg is { } weight && !ExerciseWeightFormatter.IsBodyweightOnly(weight))
+        {
+            var unitSuffix = ExerciseWeightFormatter.UnitSuffix(unit);
+            switch (exercise.LogType)
+            {
+                case ExerciseLogType.BodyweightReps:
+                    var sign = weight > 0 ? "+" : "-";
+                    parts.Add(string.Format("{0}{1} {2}", sign, ExerciseWeightFormatter.FormatWeight(Math.Abs(weight), unit), unitSuffix));
+                    break;
+                case ExerciseLogType.Duration:
+                    parts.Add(string.Format("{0} added", ExerciseWeightFormatter.FormatWeightWithUnit(weight, unit)));
+                    break;
+                default:
+                    parts.Add(ExerciseWeightFormatter.FormatWeightWithUnit(weight, unit));
+                    break;
+            }
+        }
 
         return string.Join(" · ", parts);
     }

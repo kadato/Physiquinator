@@ -3,6 +3,16 @@ using Physiquinator.Core.Models;
 namespace Physiquinator.Core.Services;
 
 /// <summary>
+/// Describes a completed-set mutation. <see cref="Source"/> is the caller that
+/// made the change. A page can then ignore its own writes and refresh state that
+/// arrived from another surface, such as a notification quick action.
+/// </summary>
+public sealed class CompletedSetsChangedEventArgs(object? source) : EventArgs
+{
+    public object? Source { get; } = source;
+}
+
+/// <summary>
 /// Manages workout session state. Rest countdown uses wall-clock end time
 /// (<see cref="RestEndsAtUtc"/>) while ticking is still driven by the UI/JS bridge
 /// (<see cref="TickRest"/>) to avoid background threads in the WebView.
@@ -108,6 +118,13 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     /// </summary>
     public event EventHandler? WorkoutStateChanged;
 
+    /// <summary>
+    /// Fired when completed sets change outside the workout page, for example
+    /// from a notification quick action, overlay, or undo. An open page uses it
+    /// to refresh its cached set values and active set index.
+    /// </summary>
+    public event EventHandler<CompletedSetsChangedEventArgs>? CompletedSetsChanged;
+
     private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
 
     /// <summary>
@@ -144,8 +161,7 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         CurrentPlan = plan;
         ClearCompletedSets();
         _nextExerciseOverride = null;
-        _completedSets.AddRange(completedSets);
-        _completedSetLookup.UnionWith(_completedSets);
+        _completedSets.AddRange(completedSets.Where(_completedSetLookup.Add));
         ResetRestSilently();
         WorkoutStateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -218,7 +234,7 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         return true;
     }
 
-    public void CompleteSet(int exerciseIndex, int setIndex)
+    public void CompleteSet(int exerciseIndex, int setIndex, object? source = null)
     {
         if (CurrentPlan == null) return;
         if (exerciseIndex < 0 || exerciseIndex >= CurrentPlan.Exercises.Count) return;
@@ -226,8 +242,11 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         if (setIndex < 0 || setIndex >= ex.TotalSetCount) return;
 
         var completion = new SetCompletion(exerciseIndex, setIndex);
+        if (!_completedSetLookup.Add(completion))
+            return;
+
         _completedSets.Add(completion);
-        _completedSetLookup.Add(completion);
+        CompletedSetsChanged?.Invoke(this, new CompletedSetsChangedEventArgs(source));
     }
 
     /// <summary>
@@ -235,7 +254,7 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     /// mid-session (old exercise index to new index). Used by mid-workout
     /// reordering so completion state stays attached to the right exercise.
     /// </summary>
-    public void RemapExerciseIndexes(IReadOnlyDictionary<int, int> mapping)
+    public void RemapExerciseIndexes(IReadOnlyDictionary<int, int> mapping, object? source = null)
     {
         ArgumentNullException.ThrowIfNull(mapping);
         if (mapping.Count == 0) return;
@@ -254,10 +273,12 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
 
         if (_nextExerciseOverride.HasValue && mapping.TryGetValue(_nextExerciseOverride.Value, out var remappedOverride))
             _nextExerciseOverride = remappedOverride;
+
+        CompletedSetsChanged?.Invoke(this, new CompletedSetsChangedEventArgs(source));
     }
 
     /// <summary>Removes the last completed set (chronological append order). Returns false when none.</summary>
-    public bool TryUndoLastSet(out SetCompletion removed)
+    public bool TryUndoLastSet(out SetCompletion removed, object? source = null)
     {
         removed = default!;
         if (_completedSets.Count == 0) return false;
@@ -265,6 +286,7 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         removed = _completedSets[i];
         _completedSets.RemoveAt(i);
         _completedSetLookup.Remove(removed);
+        CompletedSetsChanged?.Invoke(this, new CompletedSetsChangedEventArgs(source));
         return true;
     }
 
@@ -304,8 +326,15 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         return false;
     }
 
+    /// <summary>Raised when the app window becomes active again.</summary>
+    public event EventHandler? AppActivated;
+
     /// <summary>Called when the app window becomes active. Completes rest if wall-clock end passed.</summary>
-    public void NotifyAppActivated() => TryCompleteRestIfExpired();
+    public void NotifyAppActivated()
+    {
+        TryCompleteRestIfExpired();
+        AppActivated?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Used by tests and <see cref="NotifyAppActivated"/>.</summary>
     public bool TryCompleteRestIfExpired()
@@ -417,10 +446,18 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
 
         // Schedule directly for the remaining duration instead of polling every second.
         // This avoids repeated thread-pool wakeups while resting in the background.
-        if (_internalTimer == null)
+        try
+        {
+            if (_internalTimer == null)
+                _internalTimer = new System.Threading.Timer(OnInternalTimerTick, null, delay, Timeout.InfiniteTimeSpan);
+            else
+                _internalTimer.Change(delay, Timeout.InfiniteTimeSpan);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The timer callback stopped it between our check and the change.
             _internalTimer = new System.Threading.Timer(OnInternalTimerTick, null, delay, Timeout.InfiniteTimeSpan);
-        else
-            _internalTimer.Change(delay, Timeout.InfiniteTimeSpan);
+        }
     }
 
     private void StopInternalTimer()
@@ -446,7 +483,14 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         else
         {
             // If the timer fires early because of operating system clock granularity, rearm for the remaining time.
-            _internalTimer?.Change(remaining, Timeout.InfiniteTimeSpan);
+            try
+            {
+                _internalTimer?.Change(remaining, Timeout.InfiniteTimeSpan);
+            }
+            catch (ObjectDisposedException)
+            {
+                // The UI thread stopped the timer between the null check and Change.
+            }
         }
     }
 

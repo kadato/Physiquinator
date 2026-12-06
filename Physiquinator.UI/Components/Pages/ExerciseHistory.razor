@@ -47,7 +47,7 @@ else
                 <div class="infinite-table-list">
                     <div class="infinite-table-head infinite-table-head--4">
                         <span>Date</span>
-                        <span>Best</span>
+                        <span>@(IsDuration ? "Total time" : "Best")</span>
                         <span>Sets</span>
                         <span class="infinite-table-head__action" />
                     </div>
@@ -56,7 +56,7 @@ else
                         var item = row;
                         <div @key="item.SessionId" class="infinite-table-row infinite-table-row--4">
                             <span>@UiDateFormats.LocalDateCompact(item.StartedAtUtc)</span>
-                            <span>@FormatBest(item.BestWeightKg)</span>
+                            <span>@(IsDuration ? $"{item.TotalReps}s" : FormatBest(item.BestWeightKg))</span>
                             <span>@item.SetCount</span>
                             <span class="infinite-table-row__action">
                                 <MudIconButton Icon="@Icons.Material.Filled.ChevronRight"
@@ -99,6 +99,9 @@ else
     private List<string> _allNames = [];
     private int _loaded = 50;
     private WorkoutSessionLogEntity? _fromSession;
+
+    private bool IsDuration =>
+        ExerciseCatalog.Find(_decodedName)?.LogType == ExerciseLogType.Duration;
 
     private IReadOnlyList<HistoryCrumb> Breadcrumbs
     {

@@ -7,6 +7,7 @@
 @inject IDialogService DialogService
 @inject UiFeedbackService UiFeedback
 @inject WeightUnitService WeightUnitService
+@inject UserProfileService UserProfileService
 @inject NavigationManager Navigation
 
 <PageTitle>@("Bodyweight")</PageTitle>
@@ -140,7 +141,6 @@ else
         AllTime
     }
 
-    private const int EntryLimit = 1000;
     private const int MaxChartAxisLabels = 6;
     private const int MaxYAxisTicks = 4;
     private const int ListPageSize = 50;
@@ -236,7 +236,7 @@ else
 
     private async Task<BodyweightEntry[]> LoadEntriesAsync()
     {
-        var rows = await HistoryRepo.GetBodyweightLogsAsync(EntryLimit);
+        var rows = await HistoryRepo.GetAllBodyweightLogsAsync();
         var entries = new List<BodyweightEntry>(rows.Count);
         foreach (var row in rows)
         {
@@ -398,6 +398,7 @@ else
                     await HistoryRepo.UpsertBodyweightLogAsync(entry.DateOnly, kg);
                     _allEntries = await LoadEntriesAsync();
                     ApplyRangeAndRebuild();
+                    SyncProfileBodyweightIfToday(entry.DateOnly, kg);
                 },
                 "Entry updated.",
                 "Could not update entry");
@@ -427,6 +428,8 @@ else
 
         _allEntries = await LoadEntriesAsync();
         ApplyRangeAndRebuild();
+        if (entry.DateOnly == DateOnly.FromDateTime(DateTime.Today) && _allEntries.FirstOrDefault() is { } newest)
+            UpdateProfileBodyweight(newest.BodyweightKg);
         UiFeedback.SuccessWithUndo("Entry deleted.", () => RestoreEntryAsync(entry));
     }
 
@@ -437,9 +440,24 @@ else
                 await HistoryRepo.UpsertBodyweightLogAsync(entry.DateOnly, entry.BodyweightKg);
                 _allEntries = await LoadEntriesAsync();
                 ApplyRangeAndRebuild();
+                SyncProfileBodyweightIfToday(entry.DateOnly, entry.BodyweightKg);
             },
             "Entry restored.",
             "Could not restore entry");
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    /// <summary>The profile bodyweight is the live value used for volume and
+    /// records. Update it when today's row changes here, matching the history
+    /// page quick log.</summary>
+    private void SyncProfileBodyweightIfToday(DateOnly date, double kg)
+    {
+        if (date == Today)
+            UpdateProfileBodyweight(kg);
+    }
+
+    private void UpdateProfileBodyweight(double kg) =>
+        UserProfileService.UpdateBodyweight(UserProfileService.GetActiveProfile().Id, kg);
 
     private void GoBack() => Navigation.NavigateTo(AppRoutes.History);
 

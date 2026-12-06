@@ -1,4 +1,5 @@
 @page "/history"
+@implements IDisposable
 @inject WorkoutHistoryRepository HistoryRepo
 @inject WorkoutSessionService SessionService
 @inject NavigationManager Navigation
@@ -33,7 +34,8 @@
                       Value="_searchText"
                       ValueChanged="OnSearchTextChanged"
                       Label="@("Search history")"
-                      Placeholder="@("Search by plan or exercise name…")"
+                      Placeholder="@("Search plans or exercises")"
+                      Immediate="true"
                       Adornment="Adornment.Start"
                       AdornmentIcon="@Icons.Material.Filled.Search"
                       Clearable="true"
@@ -247,7 +249,7 @@
             </div>
 
             <InfiniteScrollSentinel IsLoadingMore="_isLoadingMore"
-                                    HasMoreItems="_hasMoreSessions && _selectedDays.Count == 0"
+                                    HasMoreItems="@HasMoreItems"
                                     SentinelId="@LoadMoreSentinelId"
                                     OnLoadMore="OnLoadMoreVisible" />
         }
@@ -277,6 +279,11 @@
     private string _searchText = "";
     private int _loadedSessionCount;
     private bool _hasMoreSessions;
+    private List<WorkoutSessionLogEntity>? _searchSessions;
+    private string? _searchCacheText;
+    private int _loadedSearchCount;
+    private bool _hasMoreSearchSessions;
+    private CancellationTokenSource? _searchDebounceCts;
     private bool _isLoadingMore;
     private bool _selectMode;
     private int _selectionVersion;
@@ -473,12 +480,15 @@
         var deleted = new List<(WorkoutSessionLogEntity? Session, List<WorkoutSetLogEntity> Sets)>(ids.Count);
         try
         {
-            foreach (var sessionId in ids)
+            var endedOpenSession = false;
+            foreach (var (session, sets) in await HistoryRepo.GetSessionsWithSetsAsync(ids))
             {
-                var session = await HistoryRepo.GetSessionAsync(sessionId);
-                deleted.Add((session, session == null ? [] : (await HistoryRepo.GetSetsForSessionAsync(sessionId)).ToList()));
-                if (session?.EndedAtUtc == null)
+                deleted.Add((session, sets));
+                if (session.EndedAtUtc == null && !endedOpenSession)
+                {
                     SessionService.EndWorkout();
+                    endedOpenSession = true;
+                }
             }
 
             await HistoryRepo.DeleteSessionsAsync(ids);
@@ -554,10 +564,15 @@
 
     private async Task ReloadAsync()
     {
+        StatsService.InvalidateCache();
         _sessions = [.. await HistoryRepo.GetRecentSessionsAsync(SessionPageSize)];
         _loadedSessionCount = _sessions.Count;
         _hasMoreSessions = _sessions.Count >= SessionPageSize;
         _filterDaySessions = null;
+        _searchSessions = null;
+        _searchCacheText = null;
+        _loadedSearchCount = 0;
+        _hasMoreSearchSessions = false;
         _selectionVersion++;
 
         var statsTask = StatsService.GetSummaryAsync(_heatmapEndLocal, HeatmapWeeks);
@@ -639,9 +654,49 @@
         Navigation.NavigateTo(targetUri, replace: true);
     }
 
+    private bool IsSearchActive => !string.IsNullOrWhiteSpace(_searchText);
+
+    private bool HasMoreItems =>
+        _selectedDays.Count == 0 && (IsSearchActive ? _hasMoreSearchSessions : _hasMoreSessions);
+
     public async Task<bool> OnLoadMoreVisible()
     {
-        if (_sessions == null || _selectedDays.Count > 0 || !_hasMoreSessions || _isLoadingMore)
+        if (_sessions == null || _selectedDays.Count > 0 || _isLoadingMore)
+            return false;
+
+        if (IsSearchActive)
+        {
+            if (!_hasMoreSearchSessions || _searchSessions == null)
+                return false;
+
+            var query = _searchText.Trim();
+            List<WorkoutSessionLogEntity>? target = _searchSessions;
+            _isLoadingMore = true;
+            try
+            {
+                IReadOnlyList<WorkoutSessionLogEntity> more =
+                    await HistoryRepo.SearchSessionsAsync(query, SessionPageSize, _loadedSearchCount);
+                if (!IsCurrentSearch(query) || !ReferenceEquals(_searchSessions, target))
+                    return false;
+
+                if (more.Count > 0)
+                {
+                    target.AddRange(more);
+                    _loadedSearchCount += more.Count;
+                }
+
+                _hasMoreSearchSessions = more.Count >= SessionPageSize;
+                _listSessions = target;
+                return _hasMoreSearchSessions;
+            }
+            finally
+            {
+                _isLoadingMore = false;
+                StateHasChanged();
+            }
+        }
+
+        if (!_hasMoreSessions)
             return false;
 
         _isLoadingMore = true;
@@ -663,6 +718,9 @@
             StateHasChanged();
         }
     }
+
+    private bool IsCurrentSearch(string query) =>
+        string.Equals(_searchText.Trim(), query, StringComparison.Ordinal);
 
     private void MapLatestBodyweight(IReadOnlyList<BodyweightLogEntity> rows)
     {
@@ -722,58 +780,96 @@
     {
         if (_sessions == null) return;
 
-        IReadOnlySet<string>? exerciseSessionIds = null;
         var query = _searchText.Trim();
-        if (!string.IsNullOrWhiteSpace(query))
+
+        if (_selectedDays.Count == 0)
         {
+            if (query.Length == 0)
+            {
+                _searchSessions = null;
+                _searchCacheText = null;
+                _loadedSearchCount = 0;
+                _hasMoreSearchSessions = false;
+                _listSessions = _sessions;
+                return;
+            }
+
+            if (_searchSessions is null || !string.Equals(_searchCacheText, query, StringComparison.Ordinal))
+            {
+                IReadOnlyList<WorkoutSessionLogEntity> results =
+                    await HistoryRepo.SearchSessionsAsync(query, SessionPageSize);
+                if (!IsCurrentSearch(query))
+                    return;
+
+                _searchSessions = [.. results];
+                _searchCacheText = query;
+                _loadedSearchCount = _searchSessions.Count;
+                _hasMoreSearchSessions = _searchSessions.Count >= SessionPageSize;
+            }
+
+            _listSessions = _searchSessions;
+            return;
+        }
+
+        if (query.Length > 0)
+        {
+            // Match plan names and exercise names in SQL for the selected days
+            // only, instead of scanning every set log and filtering in memory.
             try
             {
-                exerciseSessionIds = await HistoryRepo.GetSessionIdsForExerciseNameAsync(query);
+                _listSessions = [.. await HistoryRepo.SearchSessionsForLocalDaysAsync(query, _selectedDays)];
             }
             catch (Exception)
             {
-                exerciseSessionIds = new HashSet<string>();
+                _listSessions = [];
             }
+
+            return;
         }
 
-        IEnumerable<WorkoutSessionLogEntity> source;
-        if (_selectedDays.Count == 0)
-        {
-            source = _sessions;
-        }
-        else
-        {
-            _filterDaySessions ??= await LoadFilteredDaySessionsAsync();
-            source = _filterDaySessions;
-        }
-
-        if (!string.IsNullOrWhiteSpace(query))
-        {
-            var ids = exerciseSessionIds;
-            source = source.Where(s =>
-                s.PlanName.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || (ids != null && ids.Contains(s.Id)));
-        }
-
-        _listSessions = source.ToList();
+        _filterDaySessions ??= await LoadFilteredDaySessionsAsync();
+        _listSessions = _filterDaySessions.ToList();
     }
 
     /// <summary>All sessions logged on any of the filtered days, newest first. Snapshots the day set so a toggle during the awaits cannot mutate it mid-enumeration.</summary>
     private async Task<IReadOnlyList<WorkoutSessionLogEntity>> LoadFilteredDaySessionsAsync()
     {
-        var sessions = new List<WorkoutSessionLogEntity>();
         var days = _selectedDays.ToArray();
-        foreach (var day in days)
-        {
-            sessions.AddRange(await HistoryRepo.GetSessionsForLocalDayAsync(day));
-        }
-        return [.. sessions.OrderByDescending(s => s.StartedAtUtc)];
+        return await HistoryRepo.GetSessionsForLocalDaysAsync(days);
     }
 
     private async Task OnSearchTextChanged(string text)
     {
         _searchText = text;
+
+        if (_searchDebounceCts is { } previous)
+        {
+            await previous.CancelAsync();
+            previous.Dispose();
+        }
+
+        var cts = _searchDebounceCts = new CancellationTokenSource();
+
+        try
+        {
+            await Task.Delay(250, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (cts.IsCancellationRequested)
+            return;
+
         await UpdateSessionsListAsync();
         SyncQueryToUrl();
+    }
+
+    public void Dispose()
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        _searchDebounceCts = null;
     }
 }

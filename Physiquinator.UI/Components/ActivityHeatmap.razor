@@ -163,7 +163,8 @@
     private bool IsCellEnabled(int index)
     {
         if (index < 0 || index >= 7 * Weeks) return false;
-        return true;
+        DateOnly cellDate = GetCellDate(index % Weeks, index / Weeks);
+        return cellDate <= _endLocal;
     }
 
     /// <summary>Default focus lands on today's cell so one Tab reaches the present day.</summary>
@@ -190,10 +191,18 @@
     private int ClampToEnabled(int index)
     {
         if (IsCellEnabled(index)) return index;
-        // Disabled cells sit only at the tail of the grid. Walk back to the newest enabled day.
-        var idx = Math.Min(index, 7 * Weeks - 1);
-        while (idx > 0 && !IsCellEnabled(idx)) idx--;
-        return idx;
+
+        var row = index / Weeks;
+        var col = Math.Clamp(index % Weeks, 0, Weeks - 1);
+        while (col > 0 && !IsCellEnabled(IndexAt(row, col)))
+            col--;
+
+        if (IsCellEnabled(IndexAt(row, col)))
+            return IndexAt(row, col);
+
+        // The whole row is in the future, for example Sunday when today is
+        // Wednesday. Land on today instead of moving to an older week.
+        return IndexAt(RowFromMonday(_endLocal), Weeks - 1);
     }
 
     private async Task OnGridKeyDown(KeyboardEventArgs e)
@@ -271,6 +280,7 @@
 
     private async Task OnCellClickAsync(DateOnly cellDate)
     {
+        if (cellDate > _endLocal) return;
         if (!DaySelectionChanged.HasDelegate) return;
         await DaySelectionChanged.InvokeAsync(cellDate);
     }

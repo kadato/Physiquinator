@@ -71,6 +71,12 @@
                 element.removeEventListener('pointermove', onPointerMove);
                 element.removeEventListener('pointerup', onPointerUp);
                 element.removeEventListener('pointercancel', onPointerUp);
+
+                // One commit per drag instead of one database write per step.
+                if (hasDragged) {
+                    hasDragged = false;
+                    dotNetRef.invokeMethodAsync('CommitDragValue').catch(() => {});
+                }
                 
                 try {
                     element.releasePointerCapture(e.pointerId);

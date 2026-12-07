@@ -334,7 +334,7 @@ else
                           DurationLabel="@(DurationLabel ?? "-")"
                           VolumeLabel="@TotalVolumeLabel"
                           SetsLogged="@ShareSetsLogged"
-                          Exercises="@ShareCardExercises"
+                          Exercises="@ShareCardExercises()"
                           Theme="@ShareTheme"
                           IncludeVolume="@ShareIncludeVolume"
                           IncludeDuration="@ShareIncludeDuration"
@@ -861,7 +861,7 @@ else
 
         var parameters = new DialogParameters<ShareCardOptionsDialog>
         {
-            { x => x.Exercises, ShareCardExercises }
+            { x => x.Exercises, ShareCardExercises() }
         };
         var options = new DialogOptions
         {
@@ -927,7 +927,7 @@ else
             if (_shareOptions == null) return TotalSetCount;
             if (!_shareOptions.IncludeSets) return TotalSetCount;
             if (_shareOptions.IncludedExerciseNames == null) return TotalSetCount;
-            return ShareCardExercises
+            return ShareCardExercises()
                 .Where(e => _shareOptions.IncludedExerciseNames.Contains(e.ExerciseName))
                 .Sum(e => e.Sets.Count);
         }
@@ -951,7 +951,7 @@ else
         }
     }
 
-    private IReadOnlyList<WorkoutShareCard.ShareCardExercise> ShareCardExercises =>
+    private IReadOnlyList<WorkoutShareCard.ShareCardExercise> ShareCardExercises() =>
         [.. _sets
             .GroupBy(s => s.ExerciseName, StringComparer.OrdinalIgnoreCase)
             .Select(g => new WorkoutShareCard.ShareCardExercise(

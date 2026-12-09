@@ -133,7 +133,16 @@ Inspected `AiChatModal.razor`, `AiChatComposer.razor`, `AiChatView.razor`, `AiCh
 - **Scoped CSS isolation encoding fix and bundle minification**: Fixed UTF-16LE encoding in `PlanExerciseList.razor.css`, `PlanExerciseRow.razor.css`, and `PlanWorkout.razor.css` that emitted null-byte comments and an empty `[b-jcr6wogzm6]` selector into `Physiquinator.UI.bundle.scp.css`, and extended `tools/minify-css.mjs` + `Directory.Build.targets` to minify `*.bundle.scp.css` and `workout.css` alongside `app-overrides.css` and `tokens.css`.
 - **Verification**: `dotnet test Physiquinator.Tests/Physiquinator.Tests.csproj` passed (`408` passed, `0` failed, `0` skipped), `impeccable detect --json Physiquinator.UI/Components` returned `[]`, and `dotnet build Physiquinator.csproj -f net11.0-android -c Release -p:AndroidPackageFormat=apk` succeeded (`Physiquinator.UI.bundle.scp.css` `83,177 -> 64,583` bytes, `app-overrides.css` `365,532 -> 302,812` bytes, `tokens.css` `23,845 -> 20,304` bytes, `workout.css` `353 -> 0` bytes).
 
+### On-device `v1.34.0` verification and visual polish (`SM_A715F`)
+
+- **Live `v1.34.0` Release APK benchmarks (`R58N3258Q7E`, updated via in-app `UpdateDialog`)**:
+  - **Cold start (`am start -W`)**: `TotalTime: 1087ms`, `WaitTime: 1092ms` (down from `1445ms` / `1720ms` on `1.33.0`).
+  - **Startup frame metrics (`dumpsys gfxinfo`, 3s post-launch)**: `9` total frames rendered, `8` janky frames, `50th: 93ms`, `90th/95th/99th: 750ms` (down from `1000ms`), `Slow UI thread: 3`, `Slow issue draw commands: 5`.
+  - **Interactive navigation sample (Home, History, Settings, Home)**: `51` total frames rendered, `7` janky frames (`13.73%`, down from `28.05%`), `50th: 15ms`, `90th: 28ms` (down from `77ms`), `95th: 101ms` (down from `200ms`), `99th: 700ms` (down from `1000ms`), `Slow UI thread: 3` (down from `12`), `Slow issue draw commands: 6` (down from `14`).
+- **On-device visual fixes applied after `v1.34.0` inspection**:
+  - Added `::deep` to `.markdown-body` inner selectors in `UpdateDialog.razor.css` so `@((MarkupString)_renderedNotes)` headings, lists, and code blocks match the dialog scale instead of inheriting global uppercase `h2`/`h3` styles, and shortened the in-progress button label in `UpdateDialog.razor` to `"Downloading..."` so half-width mobile buttons never wrap at `1.1x` font scale.
+  - Fixed light-theme sticky `:hover` contrast on `.settings-tab--active`, `.exercise-metric-tab--active`, and `.history-filter-chip--selected` in `app-overrides.css`, and allowed multi-line `.mud-select .mud-input.mud-input-outlined .mud-input-slot` height (`min-height: 52px; height: auto`) so wrapped labels like `OpenCode Go (recommended)` never clip against the bottom border.
+
 ### Remaining backlog
 
-1. **On-device Release APK re-profile (`SM_A715F`)**:
-   - The attached `SM_A715F` (`R58N3258Q7E`) has a release-keystore-signed `1.33.0` (`versionCode=13300`) install (`signatures:[4c0f956a]`) and the release keystore is stored in CI secrets (`ANDROID_KEYSTORE_BASE64`). Sign `bin/Release/net11.0-android/dev.karoly.physiquinator.apk` with the release keystore (or deploy to a clean device) to re-measure cold-start time and `dumpsys gfxinfo` scroll frame metrics on-device.
+- None (all code, design-system, CSS minification, and on-device Release APK profiling items have been implemented and verified).

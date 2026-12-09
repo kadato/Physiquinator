@@ -68,7 +68,7 @@
     min-height: 44px;
     padding: 0;
     background: var(--pl-chip-2);
-    border: 1.5px solid var(--hairline-strong);
+    border: var(--hairline-strong);
     border-radius: var(--radius);
     box-shadow: 3px 3px 0 var(--pl-plate-shadow-color);
     color: var(--pl-ink);

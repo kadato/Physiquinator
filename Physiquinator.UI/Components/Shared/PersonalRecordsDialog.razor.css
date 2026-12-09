@@ -52,7 +52,7 @@
 }
 
 html[data-theme-mode="light"] .pr-dialog-row__icon {
-    background: rgba(124, 58, 237, 0.12);
+    background: color-mix(in srgb, var(--pl-purple) 12%, transparent);
     border: 1.5px solid var(--pl-purple);
     color: var(--pl-purple-text);
 }
@@ -94,7 +94,7 @@ html[data-theme-mode="light"] .pr-dialog-row__icon {
     flex-shrink: 0;
     white-space: nowrap;
     font-weight: 800;
-    font-size: 0.9375rem;
+    font-size: 1rem;
     font-variant-numeric: tabular-nums;
     color: var(--pl-yellow);
 }
@@ -123,7 +123,7 @@ html[data-theme-mode="light"] .pr-dialog-row__value {
 .pr-dialog-close.mud-button-root {
     min-height: 44px !important;
     padding: 0 16px !important;
-    border: 1.5px solid var(--hairline-strong) !important;
+    border: var(--hairline-strong) !important;
     border-radius: var(--radius) !important;
     background: var(--pl-chip-2) !important;
     color: var(--pl-ink) !important;

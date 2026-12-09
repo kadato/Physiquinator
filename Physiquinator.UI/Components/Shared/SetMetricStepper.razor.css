@@ -30,7 +30,7 @@
     font-weight: 800 !important;
     line-height: 1 !important;
     border-radius: var(--radius);
-    border: 1.5px solid var(--hairline-strong);
+    border: var(--hairline-strong);
     background: var(--pl-chip-2);
     color: var(--pl-ink);
     cursor: pointer;
@@ -78,7 +78,7 @@ html[data-theme-mode="light"] .set-metric-stepper__btn--dec {
 }
 
 html[data-theme-mode="light"] .set-metric-stepper__btn--dec:hover {
-    background: rgba(217, 119, 6, 0.12);
+    background: color-mix(in srgb, var(--pl-amber) 12%, transparent);
     border-color: var(--pl-amber);
 }
 
@@ -87,7 +87,7 @@ html[data-theme-mode="light"] .set-metric-stepper__btn--inc {
 }
 
 html[data-theme-mode="light"] .set-metric-stepper__btn--inc:hover {
-    background: rgba(0, 122, 153, 0.12);
+    background: color-mix(in srgb, var(--pl-cyan) 12%, transparent);
     border-color: var(--pl-cyan);
 }
 
@@ -223,7 +223,7 @@ html[data-theme-mode="light"] .set-metric-stepper__btn--inc:hover {
     font-weight: 800;
     line-height: 1;
     border-radius: var(--radius);
-    border: 1.5px solid var(--hairline-strong);
+    border: var(--hairline-strong);
     background: var(--pl-chip-2);
     color: var(--pl-ink);
     cursor: pointer;

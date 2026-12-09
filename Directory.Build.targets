@@ -8,8 +8,34 @@
           Condition="Exists('$(MSBuildThisFileDirectory)node_modules/lightningcss') and Exists('$(PublishDir)wwwroot/_content/Physiquinator.UI/css/app-overrides.css')">
     <ItemGroup>
       <AppStylesheetDir Include="$(PublishDir)wwwroot/_content/Physiquinator.UI/css/" />
+      <AppStylesheetDir Include="$(PublishDir)wwwroot/_content/Physiquinator.UI/" />
     </ItemGroup>
     <Exec Command="node &quot;$(MSBuildThisFileDirectory)tools/minify-css.mjs&quot; &quot;%(AppStylesheetDir.FullPath)&quot;" />
+  </Target>
+
+  <!-- Minify MAUI WebView CSS assets (Android APK / Windows MSIX) without mutating source CSS files. -->
+  <Target Name="MinifyMauiAppStylesheets"
+          AfterTargets="ConvertStaticWebAssetsToMauiAssets"
+          BeforeTargets="ResizetizeCollectItems;GetMauiItems"
+          Condition="'$(UseMaui)' == 'true' and Exists('$(MSBuildThisFileDirectory)node_modules/lightningcss')">
+    <ItemGroup>
+      <_MauiCssToMinify Include="@(MauiAsset)"
+                        Condition="('%(Filename)%(Extension)' == 'app-overrides.css' or '%(Filename)%(Extension)' == 'tokens.css' or '%(Filename)%(Extension)' == 'workout.css' or $([System.String]::Copy('%(Filename)%(Extension)').EndsWith('.bundle.scp.css'))) and $([System.String]::Copy('%(Link)').Replace('\', '/').Contains('_content/Physiquinator.UI/'))" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_MauiMinCssDir>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)minified-css/'))</_MauiMinCssDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(_MauiMinCssDir)" Condition="'@(_MauiCssToMinify)' != ''" />
+    <Copy SourceFiles="@(_MauiCssToMinify)"
+          DestinationFolder="$(_MauiMinCssDir)"
+          SkipUnchangedFiles="false"
+          Condition="'@(_MauiCssToMinify)' != ''" />
+    <Exec Command="node &quot;$(MSBuildThisFileDirectory)tools/minify-css.mjs&quot; &quot;$(_MauiMinCssDir)&quot;"
+          Condition="'@(_MauiCssToMinify)' != ''" />
+    <ItemGroup Condition="'@(_MauiCssToMinify)' != ''">
+      <MauiAsset Remove="@(_MauiCssToMinify)" />
+      <MauiAsset Include="@(_MauiCssToMinify->'$(_MauiMinCssDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
   </Target>
 
 </Project>

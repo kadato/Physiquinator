@@ -6,6 +6,7 @@
     border-radius: 0;
     background: transparent;
     border: none;
+    contain: layout style paint;
     --heatmap-cell-size: 26px;
     --heatmap-gap: 3px;
 }

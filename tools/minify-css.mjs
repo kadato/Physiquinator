@@ -2,7 +2,7 @@
 // MinifyAppStylesheets target in Directory.Build.targets, so the source files
 // stay readable and only the published copies shrink.
 import { transform } from 'lightningcss';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 
@@ -12,7 +12,20 @@ if (!dir) {
     process.exit(1);
 }
 
-for (const name of ['app-overrides.css', 'tokens.css']) {
+let entries;
+try {
+    entries = readdirSync(dir);
+} catch {
+    process.exit(0);
+}
+
+const targets = entries.filter(name =>
+    name === 'app-overrides.css'
+    || name === 'tokens.css'
+    || name === 'workout.css'
+    || name.endsWith('.bundle.scp.css'));
+
+for (const name of targets) {
     const path = join(dir, name);
     let code;
     try {

@@ -13,6 +13,11 @@
     };
 
     window.physiquinatorHelpers = {
+        isCoarsePointer: function () {
+            return typeof window.matchMedia === 'function'
+                && window.matchMedia('(pointer: coarse)').matches;
+        },
+
         goBackOrHome: function () {
             if (window.history.length > 1) {
                 window.history.back();
@@ -222,8 +227,8 @@
 
     var vv = window.visualViewport;
     if (vv) {
-        vv.addEventListener('resize', updateImeInset);
-        vv.addEventListener('scroll', updateImeInset);
+        vv.addEventListener('resize', updateImeInset, { passive: true });
+        vv.addEventListener('scroll', updateImeInset, { passive: true });
     }
     document.addEventListener('focusin', updateImeInset);
     document.addEventListener('focusout', function () {
@@ -291,9 +296,17 @@
     // The autocomplete dropdown toggle (mud-icon-button-edge-end) renders as a
     // plain <button> with an SVG icon and no aria-label, which fails axe
     // button-name and Lighthouse accessibility. Add a label when missing.
+    function hasIconButtons(node) {
+        if (!node || node.nodeType !== 1) return false;
+        if (node.classList && node.classList.contains('mud-icon-button')) return true;
+        return typeof node.getElementsByClassName === 'function'
+            && node.getElementsByClassName('mud-icon-button').length > 0;
+    }
+
     function fixMudIconButtons(root) {
         try {
             var scope = root && root.querySelectorAll ? root : document;
+            if (scope !== document && !hasIconButtons(scope)) return;
             scope.querySelectorAll('button.mud-icon-button-edge-end:not([aria-label])').forEach(function (btn) {
                 // Mark as toggle for the autocomplete/adornment that opened it.
                 // Visible text is not required when aria-label is present.
@@ -307,14 +320,29 @@
     }
     fixMudIconButtons(document);
     try {
+        var pendingIconNodes = [];
+        var iconFixScheduled = false;
+        var flushIconFixes = function () {
+            iconFixScheduled = false;
+            var batch = pendingIconNodes;
+            pendingIconNodes = [];
+            for (var i = 0; i < batch.length; i++) {
+                fixMudIconButtons(batch[i]);
+            }
+        };
         var observer = new MutationObserver(function (mutations) {
-            for (var i=0;i<mutations.length;i++) {
-                var m = mutations[i];
-                if (m.type === 'childList') {
-                    m.addedNodes.forEach(function (n) {
-                        if (n.nodeType === 1) fixMudIconButtons(n);
-                    });
+            for (var i = 0; i < mutations.length; i++) {
+                var added = mutations[i].addedNodes;
+                for (var j = 0; j < added.length; j++) {
+                    var n = added[j];
+                    if (hasIconButtons(n)) {
+                        pendingIconNodes.push(n);
+                    }
                 }
+            }
+            if (pendingIconNodes.length > 0 && !iconFixScheduled) {
+                iconFixScheduled = true;
+                queueMicrotask(flushIconFixes);
             }
         });
         observer.observe(document.documentElement, { childList: true, subtree: true });

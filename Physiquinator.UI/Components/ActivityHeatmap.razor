@@ -13,6 +13,9 @@
            between days, Enter/Space activates. Future cells are skipped. *@
         <div class="heatmap-grid" style="@_gridStyle" role="grid"
              aria-label="@GridAriaLabel" @onkeydown="OnGridKeyDown">
+            @{
+                var today = _today;
+            }
             @for (var r = 0; r < 7; r++)
             {
                 var row = r;
@@ -32,9 +35,9 @@
                         // the error-red hatch; older misses fade to a stone hatch.
                         var isRecentMiss = isMissed && cellDate >= _endLocal.AddDays(-6);
                         var cellState = GetCellState(isFuture, active, isScheduled);
-                        var title = GetCellTitle(cellDate, active, isMissed, cellSchedule);
+                        var isToday = cellDate == today;
+                        var title = GetCellTitle(cellDate, isToday, active, isMissed, isScheduled);
                         var isSelected = IsDaySelected?.Invoke(cellDate) ?? false;
-                        var isToday = cellDate == DateOnly.FromDateTime(DateTime.Today);
                         <button type="button"
                                 @key="cellDate"
                                 class="heatmap-cell @cellState @(isSelected ? "heatmap-selected" : null) @(isToday ? "heatmap-today" : null) @(isMissed ? "heatmap-missed" : null) @(isRecentMiss ? "heatmap-missed--recent" : null) @(isScheduled ? "heatmap-scheduled" : null) @(isFuture ? "heatmap-future" : null)"
@@ -86,10 +89,12 @@
     [Parameter]
     public EventCallback<DateOnly> DaySelectionChanged { get; set; }
 
+    private DateOnly _today;
     private DateOnly _endLocal;
     private DateOnly _leftMonday;
     private ElementReference _heatmapScroll;
     private string _gridStyle = "";
+    private string _a11ySummary = "";
     private int _focusIndex;
     private bool _focusIndexInitialized;
 
@@ -126,11 +131,16 @@
     protected override void OnParametersSet()
     {
         Weeks = Math.Clamp(Weeks, 1, 104);
-        _endLocal = EndLocal ?? DateOnly.FromDateTime(DateTime.Today);
+        _today = DateOnly.FromDateTime(DateTime.Today);
+        _endLocal = EndLocal ?? _today;
         var mondayOfEndWeek = HeatmapGrid.GetMondayOfWeek(_endLocal);
         _leftMonday = mondayOfEndWeek.AddDays(-7 * (Weeks - 1));
         _gridStyle =
             $"grid-template-columns: repeat({Weeks}, var(--heatmap-cell-size, 26px)); grid-template-rows: repeat(7, var(--heatmap-cell-size, 26px));";
+        var totalWorkouts = 0;
+        foreach (var v in CountsByDay.Values)
+            totalWorkouts += v;
+        _a11ySummary = $"{totalWorkouts} workouts logged across {Weeks} weeks, {CountsByDay.Count} active days";
         EnsureFocusIndex();
     }
 
@@ -141,7 +151,6 @@
 
         try
         {
-            await Task.Delay(50);
             await JSRuntime.InvokeVoidAsync("physiquinator.scrollHeatmapToEnd", _heatmapScroll);
         }
         catch
@@ -153,8 +162,7 @@
     private string GridAriaLabel =>
         $"Activity heatmap, {Weeks} weeks. Use arrow keys to move between days, Enter to select.";
 
-    private string A11ySummary =>
-        $"{CountsByDay.Values.Sum()} workouts logged across {Weeks} weeks, {CountsByDay.Count} active days";
+    private string A11ySummary => _a11ySummary;
 
     private static int RowFromMonday(DateOnly d) => ((int)d.DayOfWeek + 6) % 7;
 
@@ -255,17 +263,15 @@
         _ => null
     };
 
-    private string GetCellTitle(DateOnly cellDate, bool workedOut, bool missed, IReadOnlySet<DayOfWeek>? cellSchedule)
+    private string GetCellTitle(DateOnly cellDate, bool isToday, bool workedOut, bool missed, bool isScheduled)
     {
-        var isScheduled = cellSchedule?.Contains(cellDate.DayOfWeek) == true;
+        var dayLabel = UiDateFormats.DateOnlyCompact(cellDate);
         if (cellDate > _endLocal)
         {
             return isScheduled
-                ? $"{UiDateFormats.DateOnlyCompact(cellDate)} {"(future)"} · {"scheduled"}"
-                : $"{UiDateFormats.DateOnlyCompact(cellDate)} {"(future)"}";
+                ? $"{dayLabel} {"(future)"} · {"scheduled"}"
+                : $"{dayLabel} {"(future)"}";
         }
-        var dayLabel = UiDateFormats.DateOnlyCompact(cellDate);
-        var isToday = cellDate == DateOnly.FromDateTime(DateTime.Today);
         var todaySuffix = isToday ? $" {"(today)"}" : "";
         if (missed)
             return $"{dayLabel}{todaySuffix} · {"scheduled"}, {"missed"}";

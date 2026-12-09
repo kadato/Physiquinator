@@ -22,9 +22,12 @@ public sealed class WorkoutScheduleService(
     private static readonly IReadOnlySet<DayOfWeek> EmptySchedule = new HashSet<DayOfWeek>();
     private static readonly ConcurrentDictionary<int, IReadOnlySet<DayOfWeek>> s_unmaskCache = new();
 
+    private sealed record ScheduleEntry(DateOnly EffectiveFrom, int DaysBitmask);
+
     private readonly SemaphoreSlim _lock = new(1, 1);
     private SQLiteAsyncConnection? _lastConnection;
     private List<WorkoutScheduleHistoryEntity> _cache = [];
+    private List<ScheduleEntry> _entries = [];
 
     private string PreferenceKey
     {
@@ -76,6 +79,7 @@ public sealed class WorkoutScheduleService(
             }
 
             _cache = list;
+            RebuildEntries();
             _lastConnection = currentConn;
         }
         finally
@@ -98,6 +102,7 @@ public sealed class WorkoutScheduleService(
         try
         {
             _cache = [];
+            _entries = [];
             _lastConnection = null;
         }
         finally
@@ -131,6 +136,7 @@ public sealed class WorkoutScheduleService(
                 };
                 await database.Database.InsertAsync(entity).ConfigureAwait(false);
                 _cache = [.. _cache, entity];
+                RebuildEntries();
 
                 // Sync with preferences for legacy fallback compatibility
                 preferences.Set(PreferenceKey, mask.ToString(CultureInfo.InvariantCulture));
@@ -166,6 +172,7 @@ public sealed class WorkoutScheduleService(
             {
                 existing.DaysBitmask = mask;
                 await database.Database.UpdateAsync(existing).ConfigureAwait(false);
+                RebuildEntries();
             }
             else
             {
@@ -177,6 +184,7 @@ public sealed class WorkoutScheduleService(
                 await database.Database.InsertAsync(entity).ConfigureAwait(false);
                 _cache = [.. _cache, entity];
                 _cache = [.. _cache.OrderBy(x => x.EffectiveFrom)];
+                RebuildEntries();
             }
 
             // Sync with preferences for legacy fallback compatibility
@@ -219,16 +227,32 @@ public sealed class WorkoutScheduleService(
         return GetCachedScheduleForDate(date);
     }
 
+    private void RebuildEntries()
+    {
+        var entries = new List<ScheduleEntry>(_cache.Count);
+        foreach (WorkoutScheduleHistoryEntity item in _cache)
+        {
+            var effectiveDate = DateOnly.TryParseExact(item.EffectiveFrom, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly parsed)
+                ? parsed
+                : DateOnly.MinValue;
+            entries.Add(new ScheduleEntry(effectiveDate, item.DaysBitmask));
+        }
+        _entries = entries;
+    }
+
     private IReadOnlySet<DayOfWeek> GetCachedScheduleForDate(DateOnly date)
     {
-        var dateStr = date.ToString(DateFormat);
-        WorkoutScheduleHistoryEntity? activeEntity = null;
+        List<ScheduleEntry> entries = _entries;
+        if (entries.Count == 0)
+            return EmptySchedule;
 
-        foreach (var item in _cache)
+        ScheduleEntry? activeEntry = null;
+        for (var i = 0; i < entries.Count; i++)
         {
-            if (string.Compare(item.EffectiveFrom, dateStr, StringComparison.Ordinal) <= 0)
+            ScheduleEntry item = entries[i];
+            if (item.EffectiveFrom <= date)
             {
-                activeEntity = item;
+                activeEntry = item;
             }
             else
             {
@@ -236,10 +260,7 @@ public sealed class WorkoutScheduleService(
             }
         }
 
-        if (activeEntity == null)
-            return EmptySchedule;
-
-        return Unmask(activeEntity.DaysBitmask);
+        return activeEntry == null ? EmptySchedule : Unmask(activeEntry.DaysBitmask);
     }
 
     private static IReadOnlySet<DayOfWeek> Unmask(int mask)

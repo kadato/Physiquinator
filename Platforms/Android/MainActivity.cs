@@ -21,6 +21,7 @@ public class MainActivity : MauiAppCompatActivity
     public static bool IsInForeground { get; private set; }
 
     private bool _backGuardPending;
+    private WeakReference<WebView>? _cachedWebView;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -166,7 +167,19 @@ public class MainActivity : MauiAppCompatActivity
         }
     }
 
-    private WebView? FindBlazorWebView() => FindWebView(Window?.DecorView);
+    private WebView? FindBlazorWebView()
+    {
+        if (_cachedWebView is not null
+            && _cachedWebView.TryGetTarget(out WebView? cached)
+            && cached.IsAttachedToWindow)
+        {
+            return cached;
+        }
+
+        WebView? found = FindWebView(Window?.DecorView);
+        _cachedWebView = found is not null ? new WeakReference<WebView>(found) : null;
+        return found;
+    }
 
     private static WebView? FindWebView(AndroidView? root)
     {

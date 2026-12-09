@@ -12,7 +12,7 @@
         </div>
     </TitleContent>
     <DialogContent>
-        <form @onsubmit="Confirm" @onsubmit:preventDefault>
+        <form id="add-set-form" @onsubmit="Confirm" @onsubmit:preventDefault>
             <MudStack Spacing="3" Class="py-2">
                 <MudSelect T="string"
                            Label="@("Exercise")"
@@ -30,7 +30,7 @@
                     <MudTextField T="string"
                                   Label="@("Weight")"
                                   Variant="Variant.Outlined"
-                                  InputMode="@((InputMode)2)"
+                                  InputMode="DecimalInputMode"
                                   @bind-Value="_weightText"
                                   Placeholder="0"
                                   enterkeyhint="next"
@@ -47,18 +47,21 @@
                               Placeholder="@(GetLogType(_exerciseName) == ExerciseLogType.Duration ? "For example 60" : "For example 10")"
                               enterkeyhint="done" />
             </MudStack>
-            <div class="mud-dialog-actions">
-                <MudButton Variant="Variant.Text" ButtonType="ButtonType.Button" OnClick="Cancel">@("Cancel")</MudButton>
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           Disabled="@CannotAdd"
-                           StartIcon="@Icons.Material.Filled.Add"
-                           ButtonType="ButtonType.Submit">
-                    @("Add set")
-                </MudButton>
-            </div>
+            <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
         </form>
     </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Outlined" Class="dialog-cancel-btn" ButtonType="ButtonType.Button" OnClick="Cancel">@("Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Class="dialog-confirm-btn"
+                   Disabled="@CannotAdd"
+                   StartIcon="@Icons.Material.Filled.Add"
+                   ButtonType="ButtonType.Button"
+                   OnClick="ConfirmIfValid">
+            @("Add set")
+        </MudButton>
+    </DialogActions>
 </MudDialog>
 
 @code {
@@ -71,6 +74,8 @@
 
     [Parameter]
     public string UnitSuffix { get; set; } = "kg";
+
+    private const InputMode DecimalInputMode = InputMode.@decimal;
 
     private string _exerciseName = "";
     private string _weightText = "";
@@ -111,6 +116,12 @@
     private void OnExerciseChanged(string name) => _exerciseName = name;
 
     private void Cancel() => MudDialog.Cancel();
+
+    private void ConfirmIfValid()
+    {
+        if (!CannotAdd)
+            Confirm();
+    }
 
     private void Confirm()
     {

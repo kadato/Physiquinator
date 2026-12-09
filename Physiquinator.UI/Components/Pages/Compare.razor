@@ -135,6 +135,9 @@ else
     private void GoBack() =>
         Navigation.NavigateTo(AppRoutes.HistoryWithQuery(HistoryQuery));
 
-    private Task CopyAsync() =>
-        _view is null ? Task.CompletedTask : _view.CopyComparisonAsync();
+    private async Task CopyAsync()
+    {
+        if (_view is not null)
+            await _view.CopyComparisonAsync();
+    }
 }

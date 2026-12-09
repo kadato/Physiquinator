@@ -319,14 +319,16 @@ else
         string? hq = GetQueryValue(query, "hq");
 
         string target;
-        if (!string.IsNullOrWhiteSpace(from))
+        if (path == "ai" || path == "assistant")
+            target = string.Equals(from, "settings", StringComparison.OrdinalIgnoreCase)
+                ? AppRoutes.Settings
+                : AppRoutes.Home;
+        else if (!string.IsNullOrWhiteSpace(from))
             target = AppRoutes.HistorySession(Uri.UnescapeDataString(from), hq);
         else if (path.StartsWith("history/"))
             target = AppRoutes.HistoryWithQuery(hq);
         else if (path == "privacy")
             target = AppRoutes.Settings;
-        else if (path == "ai" || path == "assistant")
-            target = AppRoutes.Home;
         else if (path == "plan" || path.StartsWith("plan/"))
             target = AppRoutes.Home;
         else if (path.StartsWith("workout/"))

@@ -161,6 +161,18 @@
 										}
 									</div>
 								}
+								@if (isLast && !_isSending && (msg.IsError || string.Equals(msg.Content, "Stopped. No changes were made.", StringComparison.Ordinal)))
+								{
+									<div class="ai-msg__recovery">
+										<MudButton Variant="Variant.Outlined"
+												   Color="Color.Primary"
+												   Size="Size.Small"
+												   StartIcon="@Icons.Material.Filled.Replay"
+												   OnClick="RegenerateAsync">
+											@("Retry")
+										</MudButton>
+									</div>
+								}
 								<span class="ai-msg__actions">
 									<div class="ai-msg__actions-row" role="toolbar" aria-label="@("Message actions")">
 									@if (!string.IsNullOrWhiteSpace(msg.Content))
@@ -195,6 +207,13 @@
 						</div>
 					}
 				}
+			}
+			@if (_isSending && !string.IsNullOrWhiteSpace(AiAssistant.ActiveToolStatus))
+			{
+				<div class="ai-tool-status" role="status" aria-live="polite">
+					<MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
+					<span class="ai-tool-status__text">@AiAssistant.ActiveToolStatus</span>
+				</div>
 			}
 		</div>
 
@@ -295,8 +314,8 @@
 				}
 
 				<div class="d-flex justify-space-between align-center mt-2">
-					<MudButton Variant="Variant.Filled"
-							   Color="Color.Primary"
+					<MudButton Variant="@(string.IsNullOrWhiteSpace(_generatedPromptPreview) ? Variant.Filled : Variant.Outlined)"
+							   Color="@(string.IsNullOrWhiteSpace(_generatedPromptPreview) ? Color.Primary : Color.Default)"
 							   StartIcon="@Icons.Material.Filled.ContentCopy"
 							   Size="Size.Small"
 							   OnClick="GenerateAndCopyPromptAsync"
@@ -378,7 +397,7 @@
 						@("Back")
 					</MudButton>
 					<MudButton Variant="Variant.Filled"
-							   Color="Color.Secondary"
+							   Color="Color.Primary"
 							   StartIcon="@Icons.Material.Filled.FindInPage"
 							   Size="Size.Small"
 							   Disabled="@(string.IsNullOrWhiteSpace(_pastedResponse))"
@@ -563,7 +582,7 @@
 								@("Start over")
 							</MudButton>
 							<MudButton Variant="Variant.Filled"
-									   Color="Color.Success"
+									   Color="Color.Primary"
 									   StartIcon="@Icons.Material.Filled.CheckCircle"
 									   Size="Size.Small"
 									   Disabled="@(_isExecutingActions || !_parsedActions.Any(a => a.IsValid))"
@@ -1166,6 +1185,22 @@
 	private async Task ApplyActionsAsync()
 	{
 		if (_parsedActions.Count == 0 || _isExecutingActions) return;
+
+		var destructiveActions = _parsedActions
+			.Where(a => a.IsValid && (a.IsDestructive || AiToolRegistry.RequiresConfirmation(a.ToolName, a.ArgumentsJson)))
+			.ToList();
+		if (destructiveActions.Count > 0)
+		{
+			var summaryList = string.Join(", ", destructiveActions.Select(a => a.HumanSummary));
+			var confirmed = await DialogService.ConfirmAsync(
+				"Apply destructive changes?",
+				$"This batch includes {destructiveActions.Count} destructive or plan-overwriting action(s): {summaryList}. Continue?",
+				confirmText: "Apply",
+				confirmColor: Color.Error);
+			if (!confirmed)
+				return;
+		}
+
 		_isExecutingActions = true;
 		try
 		{
@@ -1242,7 +1277,7 @@
 		_isSending = true;
 		try
 		{
-			await AiAssistant.RegenerateLastResponseAsync();
+			await AiAssistant.RegenerateLastResponseAsync(ConfirmDestructiveToolAsync);
 		}
 		finally
 		{
@@ -1283,7 +1318,7 @@
 		_isSending = true;
 		try
 		{
-			await AiAssistant.SendUserMessageAsync(text);
+			await AiAssistant.SendUserMessageAsync(text, ConfirmDestructiveToolAsync);
 		}
 		finally
 		{
@@ -1316,6 +1351,33 @@
 		// run tools. It would then save the partial result as history.
 		AiAssistant.CancelCurrentTurn();
 		AiAssistant.ClearHistory();
+	}
+
+	private async Task<bool> ConfirmDestructiveToolAsync(AiToolCallInfo toolCall)
+	{
+		var label = FormatToolName(toolCall.Name);
+		var preview = string.Empty;
+		if (!string.IsNullOrWhiteSpace(toolCall.ArgumentsJson))
+		{
+			preview = toolCall.ArgumentsJson.Length > 140
+				? $"{toolCall.ArgumentsJson[..140]}..."
+				: toolCall.ArgumentsJson;
+		}
+
+		var message = string.IsNullOrEmpty(preview)
+			? $"The assistant wants to run {label}. Allow this action?"
+			: $"The assistant wants to run {label} ({preview}). Allow this action?";
+
+		var confirmed = false;
+		await InvokeAsync(async () =>
+		{
+			confirmed = await DialogService.ConfirmAsync(
+				$"Confirm {label}?",
+				message,
+				confirmText: "Allow",
+				confirmColor: Color.Error);
+		});
+		return confirmed;
 	}
 
 	private static string FormatToolName(string toolName) => toolName switch
@@ -1352,7 +1414,11 @@
 
 	private void GoBack()
 	{
-		Navigation.NavigateTo(AppRoutes.Home);
+		var uri = Navigation.Uri;
+		var queryIndex = uri.IndexOf('?');
+		var returnToSettings = queryIndex >= 0
+			&& uri[queryIndex..].Contains("from=settings", StringComparison.OrdinalIgnoreCase);
+		Navigation.NavigateTo(returnToSettings ? AppRoutes.Settings : AppRoutes.Home);
 	}
 
 	public void Dispose()

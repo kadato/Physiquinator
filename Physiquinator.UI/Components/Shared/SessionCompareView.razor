@@ -459,12 +459,20 @@
         return sb.ToString().TrimEnd();
     }
 
-    public async Task CopyComparisonAsync()
+    public async Task<bool> CopyComparisonAsync()
     {
+        var text = BuildComparisonText();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            Snackbar.Add("Nothing to copy yet.", Severity.Warning);
+            return false;
+        }
+
         bool copied = false;
-        try { copied = await JS.InvokeAsync<bool>("physiquinatorHelpers.copyText", BuildComparisonText()); }
+        try { copied = await JS.InvokeAsync<bool>("physiquinatorHelpers.copyText", text); }
         catch { copied = false; }
         if (copied) Snackbar.Add("Comparison copied.", Severity.Success);
         else Snackbar.Add("Could not copy to clipboard.", Severity.Error);
+        return copied;
     }
 }

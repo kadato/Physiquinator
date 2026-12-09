@@ -1,5 +1,6 @@
 @using Physiquinator.Core.Data
 @using Physiquinator.Core.Models
+@implements IDisposable
 
 <MudDialog>
     <TitleContent>
@@ -13,6 +14,12 @@
         </div>
     </TitleContent>
     <DialogContent>
+        @if (_copyFailed)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">
+                @("Could not copy to clipboard. Check browser or device clipboard permissions and try again.")
+            </MudAlert>
+        }
         <SessionCompareView @ref="_view"
                             SessionA="SessionA"
                             SessionB="SessionB"
@@ -22,8 +29,31 @@
                             BodyweightKgB="BodyweightKgB" />
     </DialogContent>
     <DialogActions>
+        <span class="sr-only" role="status" aria-live="polite">@_liveStatusMessage</span>
         <MudButton Variant="Variant.Outlined" Class="dialog-cancel-btn" OnClick="Close">Close</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="CopyComparisonAsync">Copy</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Class="dialog-confirm-btn"
+                   StartIcon="@CopyButtonIcon"
+                   OnClick="CopyComparisonAsync">
+            @if (_isCopying)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                <span>@("Copying...")</span>
+            }
+            else if (_copySucceeded)
+            {
+                <span>@("Copied")</span>
+            }
+            else if (_copyFailed)
+            {
+                <span>@("Retry copy")</span>
+            }
+            else
+            {
+                <span>@("Copy")</span>
+            }
+        </MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -50,9 +80,88 @@
     public double? BodyweightKgB { get; set; }
 
     private SessionCompareView? _view;
+    private bool _isCopying;
+    private bool _copySucceeded;
+    private bool _copyFailed;
+    private string _liveStatusMessage = string.Empty;
+    private string _lastAnnouncedMessage = string.Empty;
+    private CancellationTokenSource? _feedbackResetCts;
+
+    private string CopyButtonIcon
+    {
+        get
+        {
+            if (_copySucceeded)
+                return Icons.Material.Filled.Check;
+            if (_copyFailed)
+                return Icons.Material.Filled.ErrorOutline;
+            return Icons.Material.Filled.ContentCopy;
+        }
+    }
 
     private void Close() => MudDialog.Close();
 
-    private Task CopyComparisonAsync() =>
-        _view is null ? Task.CompletedTask : _view.CopyComparisonAsync();
+    private async Task CopyComparisonAsync()
+    {
+        if (_view is null || _isCopying)
+            return;
+
+        if (_feedbackResetCts is { } existingCts)
+        {
+            await existingCts.CancelAsync();
+            existingCts.Dispose();
+            _feedbackResetCts = null;
+        }
+
+        _isCopying = true;
+        _copySucceeded = false;
+        _copyFailed = false;
+
+        bool copied;
+        try
+        {
+            copied = await _view.CopyComparisonAsync();
+        }
+        finally
+        {
+            _isCopying = false;
+        }
+
+        _copySucceeded = copied;
+        _copyFailed = !copied;
+
+        var announcement = copied ? "Copied" : "Copy failed";
+        if (string.Equals(announcement, _lastAnnouncedMessage, StringComparison.Ordinal))
+            announcement += "\u00A0";
+        _lastAnnouncedMessage = announcement;
+        _liveStatusMessage = announcement;
+
+        var cts = new CancellationTokenSource();
+        _feedbackResetCts = cts;
+        _ = ResetFeedbackAfterDelayAsync(cts);
+    }
+
+    private async Task ResetFeedbackAfterDelayAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(2000, cts.Token);
+            if (!cts.IsCancellationRequested)
+            {
+                _copySucceeded = false;
+                _liveStatusMessage = string.Empty;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Repeat click or dialog disposed.
+        }
+    }
+
+    public void Dispose()
+    {
+        _feedbackResetCts?.Cancel();
+        _feedbackResetCts?.Dispose();
+    }
 }

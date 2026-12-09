@@ -114,21 +114,26 @@
             }
 
             </MudStack>
+            <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
         </form>
     </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Outlined"
+                   Class="dialog-cancel-btn plan-exercise-sheet__action-btn"
+                   ButtonType="ButtonType.Button"
+                   OnClick="Cancel">
+            @("Cancel")
+        </MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Class="dialog-confirm-btn plan-exercise-sheet__action-btn"
+                   Disabled="@ConfirmDisabled"
+                   ButtonType="ButtonType.Button"
+                   OnClick="Confirm">
+            @(IsNew ? "Add" : "Save")
+        </MudButton>
+    </DialogActions>
 </MudDialog>
-
-@* Fixed floating FABs in screen corners for this modal *@
-<MudIconButton Class="dialog-fab app-fab app-fab--secondary app-fab--bl-1"
-               Icon="@Icons.Material.Filled.ArrowBack"
-               OnClick="Cancel"
-               aria-label="@("Cancel")" />
-
-<MudIconButton Class="dialog-fab app-fab app-fab--primary app-fab--br-1"
-               Icon="@Icons.Material.Filled.Check"
-               OnClick="Confirm"
-               Disabled="@ConfirmDisabled"
-               aria-label="@(IsNew ? "Add exercise" : "Save exercise")" />
 
 @code {
     [CascadingParameter]

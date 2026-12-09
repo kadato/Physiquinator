@@ -1,11 +1,13 @@
 @using Physiquinator.UI.Models
 <MudDialog>
     <TitleContent>
-        <div class="d-flex align-items-center gap-3">
-            <span class="dialog-title-icon-box" aria-hidden="true">
-                <MudIcon Icon="@Icons.Material.Filled.Share" Size="Size.Medium" />
-            </span>
-            <MudText Typo="Typo.h6" Class="fw-bold">Share workout</MudText>
+        <div class="dialog-header-bar">
+            <div class="dialog-header-bar__left">
+                <span class="dialog-title-icon-box" aria-hidden="true">
+                    <MudIcon Icon="@Icons.Material.Filled.Share" Size="Size.Small" />
+                </span>
+                <h2 class="dialog-header-bar__title">@("Share workout")</h2>
+            </div>
         </div>
     </TitleContent>
     <DialogContent>
@@ -60,8 +62,8 @@
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Confirm">Share</MudButton>
+        <MudButton Variant="Variant.Outlined" Class="dialog-cancel-btn" OnClick="Cancel">@("Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="dialog-confirm-btn" OnClick="Confirm">@("Share")</MudButton>
     </DialogActions>
 </MudDialog>
 

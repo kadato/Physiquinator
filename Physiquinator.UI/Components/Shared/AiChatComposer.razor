@@ -1,4 +1,6 @@
 @using Microsoft.Extensions.Logging
+@using Physiquinator.UI.Services
+@inject IJSRuntime JS
 
 <div class="ai-chat-input">
 	<div class="ai-chat-composer">
@@ -69,7 +71,8 @@
 
 		try
 		{
-			if (_inputField != null)
+			var isCoarse = await JsSafeInvoker.InvokeSafeAsync<bool>(JS, "physiquinatorHelpers.isCoarsePointer");
+			if (!isCoarse && _inputField != null)
 				await _inputField.FocusAsync();
 		}
 		catch (Exception ex)

@@ -1,0 +1,228 @@
+/* Scoped styles for Settings page AI model picker and developer disclosure. */
+
+.ai-model-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ai-model-picker__header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ai-model-picker__heading {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--pl-ink);
+}
+
+.ai-model-picker__count {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--pl-stone);
+}
+
+.ai-model-active {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 12px;
+    background: var(--pl-chip-2);
+    border: var(--hairline-strong);
+    border-radius: var(--radius);
+}
+
+.ai-model-active__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ai-model-active__name {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--pl-ink);
+}
+
+.ai-model-active__id {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--pl-stone);
+    overflow-wrap: anywhere;
+}
+
+.ai-model-active__desc {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--pl-ink-2);
+}
+
+.ai-model-custom-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+    text-align: left;
+    background: var(--pl-chip);
+    border: var(--hairline-strong);
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pl-ink);
+    cursor: pointer;
+}
+
+.ai-model-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 240px;
+    overflow-y: auto;
+    border: var(--hairline);
+    border-radius: var(--radius);
+    background: var(--pl-paper-2);
+}
+
+.ai-model-option {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 12px;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-bottom: var(--hairline);
+    color: var(--pl-ink);
+    cursor: pointer;
+}
+
+.ai-model-option:last-child {
+    border-bottom: none;
+}
+
+.ai-model-option:hover {
+    background: var(--pl-chip-2);
+}
+
+.ai-model-option--selected {
+    background: var(--pl-chip);
+    box-shadow: inset 3px 0 0 var(--pl-accent-bg);
+}
+
+.ai-model-option__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ai-model-option__name {
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: var(--pl-ink);
+}
+
+.ai-model-option__id {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--pl-stone);
+    overflow-wrap: anywhere;
+}
+
+.ai-model-option__desc {
+    font-size: 0.875rem;
+    line-height: 1.35;
+    color: var(--pl-stone);
+}
+
+.ai-model-badge {
+    padding: 1px 6px;
+    border: 1px solid var(--pl-yellow);
+    background: var(--pl-yellow-bg);
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--pl-yellow-text);
+    flex-shrink: 0;
+}
+
+.ai-model-badge--fetched {
+    border-color: var(--pl-hairline-strong);
+    background: var(--pl-chip);
+    color: var(--pl-stone);
+}
+
+.ai-model-list__empty {
+    padding: 14px 12px;
+    font-size: 0.875rem;
+    color: var(--pl-stone);
+}
+
+.settings-dev-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    background: var(--pl-chip-2);
+    border: var(--hairline);
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--pl-ink);
+    cursor: pointer;
+}
+
+.settings-dev-toggle:hover {
+    background: var(--pl-chip);
+    border-color: var(--pl-hairline-strong);
+}
+
+.ai-tools-list {
+    display: flex;
+    flex-direction: column;
+    border: var(--hairline);
+    border-radius: var(--radius);
+    background: var(--pl-paper-2);
+}
+
+.ai-tool-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    border-bottom: var(--hairline);
+}
+
+.ai-tool-row:last-child {
+    border-bottom: none;
+}
+
+.ai-tool-name {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pl-ink);
+    overflow-wrap: anywhere;
+}
+
+.ai-tool-desc {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--pl-stone);
+}

@@ -20,20 +20,23 @@
                 <MudTextField T="string"
                               Label="@("Bodyweight")"
                               Variant="Variant.Outlined"
-                              InputMode="@((InputMode)2)"
+                              InputMode="DecimalInputMode"
                               @bind-Value="_valueText"
                               Placeholder="@("For example 80.5")"
                               enterkeyhint="done" />
             </MudStack>
-            <div class="mud-dialog-actions mt-3">
-                <MudButton Variant="Variant.Outlined" Class="dialog-cancel-btn" ButtonType="ButtonType.Button" OnClick="Cancel">@("Cancel")</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="dialog-confirm-btn" ButtonType="ButtonType.Submit" Disabled="@(!TryParseValue(out _))">@("Save")</MudButton>
-            </div>
+            <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
         </form>
     </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Outlined" Class="dialog-cancel-btn" ButtonType="ButtonType.Button" OnClick="Cancel">@("Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="dialog-confirm-btn" ButtonType="ButtonType.Button" OnClick="Confirm" Disabled="@(!TryParseValue(out _))">@("Save")</MudButton>
+    </DialogActions>
 </MudDialog>
 
 @code {
+    private const InputMode DecimalInputMode = InputMode.@decimal;
+
     [Parameter]
     public string DateLabel { get; set; } = "";
 

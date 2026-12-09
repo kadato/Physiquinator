@@ -381,36 +381,117 @@
                                           @bind-Value="_aiSettings.ApiKey"
                                           HelperText="@("Stored on-device in plaintext preferences. Ollama local needs no key.")" />
 
-                            <MudText Typo="Typo.subtitle2" Class="mt-1">@(string.Format("Model ({0})", _aiSettings.Provider))</MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-2 d-block">@("Pick a model. Type a custom ID when your model is missing.")</MudText>
-
-                            <MudSelect T="string"
-                                       Label="@("AI model")"
-                                       Variant="Variant.Outlined"
-                                       Value="@GetSelectedModelValue()"
-                                       ValueChanged="OnModelDropdownChanged"
-                                       HelperText="@("Pick a model.")">
-                                @foreach (var opt in AiModelCatalog.GetModelsForProvider(_aiSettings.Provider))
-                                {
-                                    <MudSelectItem Value="@opt.Id">@(string.IsNullOrWhiteSpace(opt.Badge) ? opt.DisplayName : string.Format("{0} ({1})", opt.DisplayName, opt.Badge))</MudSelectItem>
-                                }
-                                <MudSelectItem Value="@("custom_model_choice")">@("Custom model ID…")</MudSelectItem>
-                                @foreach (var fetched in _availableModels.Where(m => !AiModelCatalog.GetModelsForProvider(_aiSettings.Provider).Any(o => string.Equals(o.Id, m, StringComparison.OrdinalIgnoreCase))).Take(20))
-                                {
-                                    <MudSelectItem Value="@fetched">@(fetched + " (fetched)")</MudSelectItem>
-                                }
-                            </MudSelect>
-
-                            @if (_isCustomModel || !AiModelCatalog.GetModelsForProvider(_aiSettings.Provider).Any(m => string.Equals(m.Id, _aiSettings.ModelName, StringComparison.OrdinalIgnoreCase)))
-                            {
-                                <MudTextField T="string"
-                                              Label="@("Custom model identifier")"
-                                              Variant="Variant.Outlined"
-                                              Value="@_aiSettings.ModelName"
-                                              ValueChanged="OnModelNameChanged"
-                                              Placeholder="@("e.g. muse-spark-1.3-contributor")"
-                                              HelperText="@("Model ID from your provider.")" />
+                            @{
+                                var curatedModels = AiModelCatalog.GetModelsForProvider(_aiSettings.Provider);
+                                var activeCatalogModel = AiModelCatalog.Find(_aiSettings.Provider, _aiSettings.ModelName);
+                                var modelQuery = _modelFilter.Trim();
+                                var filteredCurated = curatedModels
+                                    .Where(m => MatchesModelFilter(m.Id, m.DisplayName, m.Description, m.Badge, modelQuery))
+                                    .ToList();
+                                var curatedIds = new HashSet<string>(curatedModels.Select(m => m.Id), StringComparer.OrdinalIgnoreCase);
+                                var filteredFetched = _availableModels
+                                    .Where(id => !curatedIds.Contains(id) && MatchesModelFilter(id, null, null, null, modelQuery))
+                                    .ToList();
+                                const int initialFetchedLimit = 40;
+                                var hasHiddenFetched = string.IsNullOrEmpty(modelQuery) && !_showAllFetchedModels && filteredFetched.Count > initialFetchedLimit;
+                                var visibleFetched = hasHiddenFetched
+                                    ? filteredFetched.Take(initialFetchedLimit).ToList()
+                                    : filteredFetched;
                             }
+
+                            <div class="ai-model-picker">
+                                <div class="ai-model-picker__header">
+                                    <span class="ai-model-picker__heading">@(string.Format("Model ({0})", _aiSettings.Provider))</span>
+                                    <span class="ai-model-picker__count">@($"{curatedModels.Count + _availableModels.Count(id => !curatedIds.Contains(id))} available")</span>
+                                </div>
+
+                                <div class="ai-model-active">
+                                    <div class="ai-model-active__top">
+                                        <span class="ai-model-active__name">@(activeCatalogModel?.DisplayName ?? AiModelCatalog.GetModelDisplayName(_aiSettings.ModelName))</span>
+                                        @if (!string.IsNullOrWhiteSpace(activeCatalogModel?.Badge))
+                                        {
+                                            <span class="ai-model-badge">@activeCatalogModel.Badge</span>
+                                        }
+                                    </div>
+                                    <div class="ai-model-active__id">@(string.IsNullOrWhiteSpace(_aiSettings.ModelName) ? "No model selected" : _aiSettings.ModelName)</div>
+                                    <div class="ai-model-active__desc">@(activeCatalogModel?.Description ?? "Custom or provider-fetched model ID.")</div>
+                                </div>
+
+                                <MudTextField T="string"
+                                              Label="@("Search models or enter custom ID")"
+                                              Variant="Variant.Outlined"
+                                              Immediate="true"
+                                              @bind-Value="_modelFilter"
+                                              Placeholder="@("Search curated/fetched models or type custom ID")"
+                                              Adornment="Adornment.End"
+                                              AdornmentIcon="@(string.IsNullOrEmpty(_modelFilter) ? Icons.Material.Filled.Search : Icons.Material.Filled.Clear)"
+                                              OnAdornmentClick="ClearModelFilter" />
+
+                                @if (!string.IsNullOrWhiteSpace(modelQuery)
+                                    && !string.Equals(_aiSettings.ModelName, modelQuery, StringComparison.Ordinal)
+                                    && !filteredCurated.Any(m => string.Equals(m.Id, modelQuery, StringComparison.OrdinalIgnoreCase))
+                                    && !filteredFetched.Any(id => string.Equals(id, modelQuery, StringComparison.OrdinalIgnoreCase)))
+                                {
+                                    <button type="button" class="ai-model-custom-btn" @onclick="() => SelectModelId(modelQuery)">
+                                        @($"Use custom model ID: {modelQuery}")
+                                    </button>
+                                }
+
+                                <div class="ai-model-list" role="listbox" aria-label="AI models">
+                                    @foreach (var opt in filteredCurated)
+                                    {
+                                        var isSelected = string.Equals(_aiSettings.ModelName, opt.Id, StringComparison.OrdinalIgnoreCase);
+                                        <button type="button"
+                                                role="option"
+                                                aria-selected="@isSelected"
+                                                class="ai-model-option @(isSelected ? "ai-model-option--selected" : "")"
+                                                @onclick="() => SelectModelId(opt.Id)">
+                                            <span class="ai-model-option__top">
+                                                <span class="ai-model-option__name">@opt.DisplayName</span>
+                                                @if (!string.IsNullOrWhiteSpace(opt.Badge))
+                                                {
+                                                    <span class="ai-model-badge">@opt.Badge</span>
+                                                }
+                                            </span>
+                                            <span class="ai-model-option__id">@opt.Id</span>
+                                            @if (!string.IsNullOrWhiteSpace(opt.Description))
+                                            {
+                                                <span class="ai-model-option__desc">@opt.Description</span>
+                                            }
+                                        </button>
+                                    }
+
+                                    @foreach (var fetchedId in visibleFetched)
+                                    {
+                                        var isSelected = string.Equals(_aiSettings.ModelName, fetchedId, StringComparison.OrdinalIgnoreCase);
+                                        <button type="button"
+                                                role="option"
+                                                aria-selected="@isSelected"
+                                                class="ai-model-option @(isSelected ? "ai-model-option--selected" : "")"
+                                                @onclick="() => SelectModelId(fetchedId)">
+                                            <span class="ai-model-option__top">
+                                                <span class="ai-model-option__name">@AiModelCatalog.GetModelDisplayName(fetchedId)</span>
+                                                <span class="ai-model-badge ai-model-badge--fetched">@("Fetched")</span>
+                                            </span>
+                                            <span class="ai-model-option__id">@fetchedId</span>
+                                        </button>
+                                    }
+
+                                    @if (filteredCurated.Count == 0 && filteredFetched.Count == 0)
+                                    {
+                                        <div class="ai-model-list__empty">@("No matching curated or fetched models.")</div>
+                                    }
+                                </div>
+
+                                @if (hasHiddenFetched)
+                                {
+                                    <MudButton Variant="Variant.Text"
+                                               Size="Size.Small"
+                                               OnClick="() => _showAllFetchedModels = true">
+                                        @($"Show all {filteredFetched.Count} fetched models")
+                                    </MudButton>
+                                }
+                            </div>
 
                              @if (_fetchingModels)
                              {
@@ -419,6 +500,11 @@
                                      <MudText Typo="Typo.caption" Class="mud-text-secondary">@("Fetching models from endpoint…")</MudText>
                                  </div>
                              }
+
+                            @if (!string.IsNullOrWhiteSpace(_aiModelsFetchError))
+                            {
+                                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">@_aiModelsFetchError</MudAlert>
+                            }
 
                             @if (!string.IsNullOrWhiteSpace(_aiTestResult))
                             {
@@ -473,42 +559,54 @@
                             </div>
                         </MudStack>
                         </form>
-                        <MudText Typo="Typo.subtitle2" Class="mt-4">@("Available tools (15)")</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@("The assistant can call these automatically. You can also say 'log 82 kg today' in chat or clipboard.")</MudText>
-                        <div class="ai-tools-list mt-2">
-                            @foreach (var tool in ToolRegistry.GetAllTools().OrderBy(t => t.Name))
-                            {
-                                <div class="ai-tool-row d-flex justify-space-between align-center py-1">
-                                    <span class="ai-tool-name">@tool.Name</span>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@tool.Description</MudText>
+                        <button type="button"
+                                class="settings-dev-toggle mt-4"
+                                aria-expanded="@_showAiDeveloperTools"
+                                @onclick="() => _showAiDeveloperTools = !_showAiDeveloperTools">
+                            <span>@($"Developer & MCP setup ({ToolRegistry.GetAllTools().Count()} tools)")</span>
+                            <MudIcon Icon="@(_showAiDeveloperTools ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small" />
+                        </button>
+                        @if (_showAiDeveloperTools)
+                        {
+                            <div class="mt-3">
+                                <MudText Typo="Typo.subtitle2">@($"Available tools ({ToolRegistry.GetAllTools().Count()})")</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@("The assistant can call these automatically. You can also say 'log 82 kg today' in chat or clipboard.")</MudText>
+                                <div class="ai-tools-list mt-2">
+                                    @foreach (var tool in ToolRegistry.GetAllTools().OrderBy(t => t.Name))
+                                    {
+                                        <div class="ai-tool-row">
+                                            <span class="ai-tool-name">@tool.Name</span>
+                                            <span class="ai-tool-desc">@tool.Description</span>
+                                        </div>
+                                    }
                                 </div>
-                            }
-                        </div>
-                        <MudText Typo="Typo.subtitle2" Class="mt-4">@("External AI access (MCP)")</MudText>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@("The web host exposes the same tools at /mcp over Streamable HTTP. Set Mcp:ApiKey on the server, then point your agent here.")</MudText>
-                        <MudTextField T="string" Label="@("MCP endpoint path")" Variant="Variant.Outlined" Value="@("/mcp")" ReadOnly="true" HelperText="@("Append to your Physiquinator.Web origin, e.g. https://your-host/mcp")" Class="mt-2" />
-                        <MudTabs Elevation="0" Rounded="true" Outlined="true" Class="mt-2">
-                            <MudTabPanel Text="Claude">
-                                <div class="pa-2">
-                                    <pre class="mcp-snippet-pre">@McpClientSnippets.Claude(null, null)</pre>
-                                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyMcpSnippet(McpClientSnippets.Claude(null, null))'>@("Copy config")</MudButton>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2 d-block">@("CLI: ")<code>@McpClientSnippets.ClaudeCodeCli(null, null)</code></MudText>
-                                </div>
-                            </MudTabPanel>
-                            <MudTabPanel Text="OpenCode">
-                                <div class="pa-2">
-                                    <pre class="mcp-snippet-pre">@McpClientSnippets.OpenCode(null, null, true)</pre>
-                                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyMcpSnippet(McpClientSnippets.OpenCode(null, null, true))'>@("Copy config")</MudButton>
-                                    <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2 d-block">@("CLI: ")<code>@McpClientSnippets.OpenCodeCli(null, null, true)</code></MudText>
-                                </div>
-                            </MudTabPanel>
-                            <MudTabPanel Text="Terminal">
-                                <div class="pa-2">
-                                    <pre class="mcp-snippet-pre">@McpClientSnippets.Curl(null, null)</pre>
-                                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyMcpSnippet(McpClientSnippets.Curl(null, null))'>@("Copy curl")</MudButton>
-                                </div>
-                            </MudTabPanel>
-                        </MudTabs>
+                                <MudText Typo="Typo.subtitle2" Class="mt-4">@("External AI access (MCP)")</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@("The web host exposes the same tools at /mcp over Streamable HTTP. Set Mcp:ApiKey on the server, then point your agent here.")</MudText>
+                                <MudTextField T="string" Label="@("MCP endpoint path")" Variant="Variant.Outlined" Value="@("/mcp")" ReadOnly="true" HelperText="@("Append to your Physiquinator.Web origin, e.g. https://your-host/mcp")" Class="mt-2" />
+                                <MudTabs Elevation="0" Rounded="false" Outlined="true" Class="mt-2">
+                                    <MudTabPanel Text="Claude">
+                                        <div class="pa-2">
+                                            <pre class="mcp-snippet-pre">@McpClientSnippets.Claude(null, null)</pre>
+                                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyMcpSnippet(McpClientSnippets.Claude(null, null))'>@("Copy config")</MudButton>
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2 d-block">@("CLI: ")<code>@McpClientSnippets.ClaudeCodeCli(null, null)</code></MudText>
+                                        </div>
+                                    </MudTabPanel>
+                                    <MudTabPanel Text="OpenCode">
+                                        <div class="pa-2">
+                                            <pre class="mcp-snippet-pre">@McpClientSnippets.OpenCode(null, null, true)</pre>
+                                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyMcpSnippet(McpClientSnippets.OpenCode(null, null, true))'>@("Copy config")</MudButton>
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2 d-block">@("CLI: ")<code>@McpClientSnippets.OpenCodeCli(null, null, true)</code></MudText>
+                                        </div>
+                                    </MudTabPanel>
+                                    <MudTabPanel Text="Terminal">
+                                        <div class="pa-2">
+                                            <pre class="mcp-snippet-pre">@McpClientSnippets.Curl(null, null)</pre>
+                                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyMcpSnippet(McpClientSnippets.Curl(null, null))'>@("Copy curl")</MudButton>
+                                        </div>
+                                    </MudTabPanel>
+                                </MudTabs>
+                            </div>
+                        }
                     }
                 </div>
 
@@ -811,7 +909,7 @@
         WorkoutSchedule.Changed += HandleSettingsChanged;
         SessionService.AppActivated += OnAppActivated;
         _overlayPermissionGranted = RestNotifications.HasOverlayPermission();
-        _currentVersion = AppUpdateService.CurrentVersion.ToString();
+        _currentVersion = GitHubRelease.FormatVersion(AppUpdateService.CurrentVersion);
         _autoCheckEnabled = AppUpdateSettings.AutoCheckEnabled;
         return Task.CompletedTask;
     }
@@ -844,44 +942,39 @@
     private bool _testingAiConnection;
     private bool _fetchingModels;
     private List<string> _availableModels = [];
-    private bool _isCustomModel;
+    private string _modelFilter = string.Empty;
+    private bool _showAllFetchedModels;
+    private bool _showAiDeveloperTools;
+    private string? _aiModelsFetchError;
     private string? _aiTestResult;
     private bool _aiTestOk;
+    private CancellationTokenSource? _fetchModelsCts;
 
     private static string GetEndpointPlaceholder(AiProviderType provider) => AiProviderSettings.GetDefaultBaseUrl(provider);
 
-    private string GetSelectedModelValue()
+    private static bool MatchesModelFilter(string id, string? displayName, string? description, string? badge, string query)
     {
-        if (_isCustomModel)
-            return "custom_model_choice";
-        if (string.IsNullOrWhiteSpace(_aiSettings.ModelName))
-            return string.Empty;
-        var catalog = AiModelCatalog.GetModelsForProvider(_aiSettings.Provider);
-        var inCatalog = catalog.Any(m => string.Equals(m.Id, _aiSettings.ModelName, StringComparison.OrdinalIgnoreCase));
-        if (inCatalog)
-            return _aiSettings.ModelName;
-        if (_availableModels.Any(m => string.Equals(m, _aiSettings.ModelName, StringComparison.OrdinalIgnoreCase)))
-            return _aiSettings.ModelName;
-        return "custom_model_choice";
+        if (string.IsNullOrWhiteSpace(query))
+            return true;
+
+        return id.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || (!string.IsNullOrWhiteSpace(displayName) && displayName.Contains(query, StringComparison.OrdinalIgnoreCase))
+            || (!string.IsNullOrWhiteSpace(description) && description.Contains(query, StringComparison.OrdinalIgnoreCase))
+            || (!string.IsNullOrWhiteSpace(badge) && badge.Contains(query, StringComparison.OrdinalIgnoreCase));
     }
 
-    private void OnModelDropdownChanged(string modelId)
+    private void ClearModelFilter() => _modelFilter = string.Empty;
+
+    private void SelectModelId(string modelId)
     {
-        if (modelId == "custom_model_choice")
-        {
-            _isCustomModel = true;
+        var trimmed = modelId.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
             return;
-        }
-        _isCustomModel = false;
-        _aiSettings.ModelName = modelId;
+
+        _aiSettings.ModelName = trimmed;
+        _modelFilter = string.Empty;
         _aiTestResult = null;
         SaveAiSettings();
-    }
-
-    private void OnModelNameChanged(string? value)
-    {
-        _aiSettings.ModelName = value ?? string.Empty;
-        _aiTestResult = null;
     }
 
     private async Task CopyMcpSnippet(string snippet)
@@ -899,27 +992,62 @@
 
     private async Task FetchModelsAsync()
     {
+        if (_fetchModelsCts is { } existingCts)
+        {
+            await existingCts.CancelAsync();
+            existingCts.Dispose();
+        }
+
+        var cts = new CancellationTokenSource();
+        _fetchModelsCts = cts;
         _fetchingModels = true;
+        _showAllFetchedModels = false;
+        _aiModelsFetchError = null;
         try
         {
             SaveAiSettings(showToast: false);
-            _availableModels = await AiAssistant.FetchAvailableModelsAsync();
+            var result = await AiAssistant.FetchAvailableModelsResultAsync(cts.Token);
+            if (cts.IsCancellationRequested || !ReferenceEquals(_fetchModelsCts, cts))
+                return;
+
+            if (!result.Success)
+            {
+                _availableModels = [];
+                _aiModelsFetchError = result.ErrorMessage ?? "Failed to fetch models.";
+                UiFeedback.Warning(_aiModelsFetchError);
+                return;
+            }
+
+            _availableModels = [.. result.Models.OrderBy(id => id, StringComparer.OrdinalIgnoreCase)];
             if (_availableModels.Count > 0)
             {
                 UiFeedback.Success(string.Format("Fetched {0} available models!", _availableModels.Count));
             }
             else
             {
+                _aiModelsFetchError = "Provider returned an empty model list.";
                 UiFeedback.Warning("No models returned. Verify Base URL and API key.");
             }
         }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            // Superseded by a newer provider change or manual refresh.
+        }
         catch (Exception ex)
         {
-            UiFeedback.Error("Failed to fetch models", ex);
+            if (ReferenceEquals(_fetchModelsCts, cts))
+            {
+                UiFeedback.Error("Failed to fetch models", ex);
+            }
         }
         finally
         {
-            _fetchingModels = false;
+            if (ReferenceEquals(_fetchModelsCts, cts))
+            {
+                _fetchingModels = false;
+                _fetchModelsCts = null;
+                cts.Dispose();
+            }
         }
     }
 
@@ -952,11 +1080,15 @@
         _aiSettings.Provider = provider;
         _aiSettings.BaseUrl = _aiSettings.GetDefaultBaseUrl();
         _aiSettings.ModelName = _aiSettings.GetDefaultModel();
-        _isCustomModel = false;
+        _availableModels = [];
+        _modelFilter = string.Empty;
+        _showAllFetchedModels = false;
+        _aiModelsFetchError = null;
         _aiTestResult = null;
         _aiSettings.Normalize();
         SaveAiSettings();
-        await FetchModelsAsync();
+        if (provider == AiProviderType.OllamaLocal || !string.IsNullOrWhiteSpace(_aiSettings.ApiKey))
+            await FetchModelsAsync();
     }
 
     private void SaveAiSettings(bool showToast = true)
@@ -998,7 +1130,7 @@
 
     private void OpenAiChat()
     {
-        Navigation.NavigateTo(AppRoutes.Ai);
+        Navigation.NavigateTo($"{AppRoutes.Ai}?from=settings");
     }
 
     private async Task ToggleScheduleDayAsync(DayOfWeek day)
@@ -1091,10 +1223,6 @@
             {
                 UiFeedback.Success("You are on the latest version.");
             }
-            else if (string.IsNullOrEmpty(_downloadUrl))
-            {
-                UiFeedback.Info("A newer version is available, but in-app updates are not supported on this platform.");
-            }
             else if (result.Latest is { } release)
             {
                 var parameters = new DialogParameters<UpdateDialog>
@@ -1111,7 +1239,9 @@
                     FullWidth = true,
                 };
 
-                await DialogService.ShowAsync<UpdateDialog>("Update available", parameters, options);
+                var dialog = await DialogService.ShowAsync<UpdateDialog>("Update available", parameters, options);
+                await dialog.Result;
+                _autoCheckEnabled = AppUpdateSettings.AutoCheckEnabled;
             }
         }
         catch (Exception ex)
@@ -1126,6 +1256,9 @@
 
     public void Dispose()
     {
+        _fetchModelsCts?.Cancel();
+        _fetchModelsCts?.Dispose();
+        _fetchModelsCts = null;
         RestAlertSettings.Changed -= HandleSettingsChanged;
         WorkoutSchedule.Changed -= HandleSettingsChanged;
         SessionService.AppActivated -= OnAppActivated;

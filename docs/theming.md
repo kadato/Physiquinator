@@ -6,7 +6,7 @@ This guide explains how to create a new theme for Physiquinator without drift.
 
 Tokens live in one place:
 
-- `Physiquinator.UI/wwwroot/css/tokens.css` — CSS variables for light and dark, plus shared globals like `--radius`, `--font-mono`, shadows.
+- `Physiquinator.UI/wwwroot/css/tokens.css`: CSS variables for every theme, plus shared globals like `--radius`, `--font-mono`, shadows.
 - `Physiquinator.UI/Styles/DesignTokens.cs` — same values as constants for C# code that cannot read CSS, like `PhysiquinatorThemes.cs` for MudBlazor palettes.
 - `DESIGN.md` frontmatter — the authored palette that `tokens.css` implements.
 
@@ -16,7 +16,7 @@ Change the palette in `tokens.css` and `DesignTokens.cs` together. `Physiquinato
 
 `ThemeService` writes `html[data-theme="..."]` and `wwwroot/js/theme.js` persists the preference in `localStorage` under `physiquinator-theme-preference`. All components use `var(--pl-*)` variables, so switching the attribute repaints the app with no code change.
 
-Available themes: `system` (follow OS), `light` / `dark` (Physiquinator defaults), `tokyo-night`, `tokyo-night-storm`, `tokyo-night-moon`, `tokyo-night-light` (Tokyo Night family), `dracula`, `monokai`, `one-dark-pro`, `nord`, `solarized-dark`, `solarized-light`, `github-dark`, `github-light`, `night-owl` (most popular VS Code themes). `ThemePreference` in `Physiquinator.Core` is the source of truth for ids, display names, and dark/light grouping.
+Available themes: `system` follows the OS and resolves to `tokyo-night` or `tokyo-night-light`. The defaults are `tokyo-night` and `tokyo-night-light`. The other themes are `tokyo-night-storm`, `tokyo-night-moon`, `light`, `dark`, `dracula`, `monokai`, `one-dark-pro`, `nord`, `solarized-dark`, `solarized-light`, `github-dark`, `github-light`, and `night-owl` (most popular VS Code themes). `ThemePreference` in `Physiquinator.Core` is the source of truth for ids, display names, and whether each theme is dark or light.
 
 ## Adding a new theme
 
@@ -57,7 +57,7 @@ Preview the new theme by setting `document.documentElement.dataset.theme = "fore
 ## Verifying a theme
 
 - Run `dotnet build Physiquinator.UI/Physiquinator.UI.csproj` to ensure `DesignTokens` and `PhysiquinatorThemes` stay in sync.
-- Check the startup splash in `Physiquinator.Web/Components/App.razor`, `wwwroot/index.html`, `Physiquinator.Wasm/wwwroot/index.html`, and `Physiquinator.Wasm/wwwroot/404.html`: their inline `<style>` blocks carry a per-theme `.app-splash` paper map plus the `theme-color` paper map in the pre-paint boot script for the first paint before CSS loads. The Blazor `SplashScreen.razor` stage is styled by `.app-splash` in `app-overrides.css` via `var(--pl-paper)` so it matches exactly. Update all of them when you change `tokens.css`. The native Android splash (`Platforms/Android/Resources/values/colors.xml`, `values-night/colors.xml`) only knows system light/dark, so keep it aligned with the default `light`/`dark` papers; per-theme exactness starts at the HTML stage.
+- Check the startup splash in `Physiquinator.Web/Components/App.razor`, `wwwroot/index.html`, `Physiquinator.Wasm/wwwroot/index.html`, and `Physiquinator.Wasm/wwwroot/404.html`: their inline `<style>` blocks carry a per-theme `.app-splash` paper map plus the `theme-color` paper map in the pre-paint boot script for the first paint before CSS loads. The Blazor `SplashScreen.razor` stage is styled by `.app-splash` in `app-overrides.css` via `var(--pl-paper)` so it matches exactly. Update all of them when you change `tokens.css`. The native Android splash (`Platforms/Android/Resources/values/colors.xml`, `values-night/colors.xml`) only knows system light and dark, so keep it aligned with the default Tokyo Night papers: `#D5D6DB` for light and `#1A1B26` for dark. Per-theme exactness starts at the HTML stage.
 - `tokens.css` and `app-overrides.css` are referenced with `?v=` cache-busters in the files above. Bump the number when you change either file so WebView2 and browsers fetch the new sheet.
 - Run `dotnet test Physiquinator.Tests/Physiquinator.Tests.csproj` — no test should depend on a color value.
 

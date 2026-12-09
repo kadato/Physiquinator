@@ -226,31 +226,29 @@ async function configureAiSettings(page) {
         }
     } catch {}
 
-    await page.getByLabel('API Base URL').fill(`http://127.0.0.1:${AI_PORT}/v1`);
-    await page.getByLabel('API Key', { exact: false }).fill('dummy-key-for-screenshots');
-
-    // Provider preset gates custom URLs: pick the OpenAI-compatible preset
-    // so the mock server base URL is accepted.
+    // Provider preset resets BaseUrl when changed, so select Custom before
+    // filling the mock server URL and API key.
     try {
         await page.getByLabel('Provider preset').click({ timeout: 5000 });
-        await page.getByRole('option', { name: /Custom \(OpenAI compatible\)/ }).click();
+        await page.locator('.mud-list-item:has-text("Custom (OpenAI compatible)")').click({ timeout: 5000 });
         await delay(500);
     } catch {
         console.log('Provider preset select not found, keeping default.');
     }
 
-    // Model is now a catalog dropdown plus an optional custom-ID field.
-    // Route through the custom choice so the mock model ID sticks.
-    try {
-        await page.getByLabel('AI model').click({ timeout: 5000 });
-        await page.getByRole('option', { name: /Custom model ID/ }).click();
-        await delay(400);
-    } catch {
-        console.log('Custom model option not found, trying direct fill.');
-    }
-    const customModel = page.getByLabel('Custom model identifier');
-    if (await customModel.isVisible().catch(() => false)) {
-        await customModel.fill('gpt-4o-mini');
+    await page.getByLabel('API Base URL').fill(`http://127.0.0.1:${AI_PORT}/v1`);
+    await page.getByLabel('API Key', { exact: false }).fill('dummy-key-for-screenshots');
+
+    // The model field in Settings.razor accepts a search filter or a custom model ID.
+    const modelFilter = page.getByLabel('Search models or enter custom ID');
+    if (await modelFilter.isVisible().catch(() => false)) {
+        await modelFilter.fill('gpt-4o-mini');
+        await delay(300);
+        const customBtn = page.locator('.ai-model-custom-btn');
+        if (await customBtn.isVisible().catch(() => false)) {
+            await customBtn.click();
+            await delay(300);
+        }
     }
     await page.getByRole('button', { name: 'Save settings' }).click();
     await dismissSnackbars(page);
@@ -265,7 +263,7 @@ async function selectTheme(page, themeName) {
     // Revisiting /settings while already there keeps the active tab, so pin
     // the General tab where the Appearance panel lives.
     await page.locator('.settings-tab:has-text("General")').click();
-    const targetLabel = themeName === 'light' ? 'Physiquinator Light' : 'Physiquinator Dark';
+    const targetLabel = themeName === 'light' ? 'Tokyo Night Light' : 'Tokyo Night';
     await page.waitForSelector('.theme-grid', { timeout: 10000 }).catch(async () => {
         await page.locator('.settings-panel:has-text("Appearance") .mud-expand-panel-header').click();
         await page.waitForSelector('.theme-grid', { timeout: 10000 });
@@ -432,9 +430,7 @@ async function run() {
             await page.click('.plan-add-exercise__btn');
             await page.waitForSelector('.plan-exercise-sheet', { timeout: 10000 });
             await delay(500);
-            // The sheet's confirm control is a corner FAB rendered outside the
-            // dialog element, labeled "Add exercise" for a new exercise.
-            await page.click('button[aria-label="Add exercise"]');
+            await page.click('.plan-exercise-sheet .dialog-confirm-btn');
             await page.waitForSelector('.plan-exercise-row', { timeout: 10000 });
             await delay(500);
             await page.mouse.move(0, 0);

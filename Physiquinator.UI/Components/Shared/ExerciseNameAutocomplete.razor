@@ -13,6 +13,9 @@
                  Dense="@Dense"
                  Label="@Label"
                  Placeholder="@Placeholder"
+                 HelperText="@HelperText"
+                 RelativeWidth="DropdownWidth.Relative"
+                 MaxHeight="220"
                  MaxItems="80"
                  CoerceText="false"
                  CoerceValue="false"
@@ -36,6 +39,9 @@
 
     [Parameter]
     public string? Placeholder { get; set; }
+
+    [Parameter]
+    public string? HelperText { get; set; }
 
     [Parameter]
     public string? InputId { get; set; }

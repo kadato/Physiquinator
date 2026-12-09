@@ -313,11 +313,11 @@
 					</div>
 				}
 
-				<div class="d-flex justify-space-between align-center mt-2">
+				<div class="d-flex justify-space-between align-center gap-2 mt-2">
 					<MudButton Variant="@(string.IsNullOrWhiteSpace(_generatedPromptPreview) ? Variant.Filled : Variant.Outlined)"
 							   Color="@(string.IsNullOrWhiteSpace(_generatedPromptPreview) ? Color.Primary : Color.Default)"
 							   StartIcon="@Icons.Material.Filled.ContentCopy"
-							   Size="Size.Small"
+							   Class="ai-bridge-action-btn"
 							   OnClick="GenerateAndCopyPromptAsync"
 							   Disabled="@_isGeneratingPrompt">
 						@if (_isGeneratingPrompt)
@@ -333,9 +333,9 @@
 
 					@if (!string.IsNullOrWhiteSpace(_generatedPromptPreview))
 					{
-						<MudButton Variant="Variant.Text"
+						<MudButton Variant="Variant.Outlined"
 								   Color="Color.Default"
-								   Size="Size.Small"
+								   Class="ai-bridge-action-btn"
 								   OnClick="@(() => _showPromptPreview = !_showPromptPreview)">
 							@(_showPromptPreview ? "Hide Prompt" : "Preview Prompt")
 						</MudButton>
@@ -349,16 +349,16 @@
 					</div>
 				}
 
-				<div class="d-flex justify-space-between align-center mt-3">
-					<MudButton Variant="Variant.Text"
+				<div class="d-flex justify-space-between align-center gap-2 mt-3">
+					<MudButton Variant="Variant.Outlined"
 							   Color="Color.Default"
-							   Size="Size.Small"
+							   Class="ai-bridge-action-btn"
 							   Disabled="true">
 						@("Back")
 					</MudButton>
 					<MudButton Variant="Variant.Filled"
 							   Color="Color.Primary"
-							   Size="Size.Small"
+							   Class="ai-bridge-action-btn"
 							   Disabled="@(string.IsNullOrWhiteSpace(_generatedPromptPreview))"
 							   OnClick="@(() => _bridgeStep = BridgeStep.Paste)">
 						@("Next: Paste")
@@ -389,17 +389,17 @@
 								  Lines="5" />
 				</div>
 
-				<div class="d-flex justify-space-between align-center mt-2">
+				<div class="d-flex justify-space-between align-center gap-2 mt-2">
 					<MudButton Variant="Variant.Outlined"
 							   Color="Color.Default"
-							   Size="Size.Small"
+							   Class="ai-bridge-action-btn"
 							   OnClick="@(() => _bridgeStep = BridgeStep.Generate)">
 						@("Back")
 					</MudButton>
 					<MudButton Variant="Variant.Filled"
 							   Color="Color.Primary"
 							   StartIcon="@Icons.Material.Filled.FindInPage"
-							   Size="Size.Small"
+							   Class="ai-bridge-action-btn"
 							   Disabled="@(string.IsNullOrWhiteSpace(_pastedResponse))"
 							   OnClick="InspectPastedActions">
 						@("Review actions")
@@ -570,21 +570,21 @@
 					<div class="d-flex justify-space-between align-center mt-3 gap-2 flex-wrap">
 						<MudButton Variant="Variant.Outlined"
 								   Color="Color.Default"
-								   Size="Size.Small"
+								   Class="ai-bridge-action-btn"
 								   OnClick="@(() => _bridgeStep = BridgeStep.Paste)">
 							@("Back")
 						</MudButton>
 						<div class="d-flex gap-2 align-center">
-							<MudButton Variant="Variant.Text"
+							<MudButton Variant="Variant.Outlined"
 									   Color="Color.Default"
-									   Size="Size.Small"
+									   Class="ai-bridge-action-btn"
 									   OnClick="ResetBridge">
 								@("Start over")
 							</MudButton>
 							<MudButton Variant="Variant.Filled"
 									   Color="Color.Primary"
 									   StartIcon="@Icons.Material.Filled.CheckCircle"
-									   Size="Size.Small"
+									   Class="ai-bridge-action-btn"
 									   Disabled="@(_isExecutingActions || !_parsedActions.Any(a => a.IsValid))"
 									   OnClick="ApplyActionsAsync">
 								@if (_isExecutingActions)
@@ -608,9 +608,9 @@
 							@("No structured actions found in the pasted text. Make sure the AI included the ```json { \"actions\": [...] } ``` block.")
 						</MudText>
 					</div>
-					<div class="d-flex justify-space-between align-center mt-3">
-						<MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small" OnClick="@(() => _bridgeStep = BridgeStep.Paste)">@("Back")</MudButton>
-						<MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small" OnClick="ResetBridge">@("Start over")</MudButton>
+					<div class="d-flex justify-space-between align-center gap-2 mt-3">
+						<MudButton Variant="Variant.Outlined" Color="Color.Default" Class="ai-bridge-action-btn" OnClick="@(() => _bridgeStep = BridgeStep.Paste)">@("Back")</MudButton>
+						<MudButton Variant="Variant.Outlined" Color="Color.Default" Class="ai-bridge-action-btn" OnClick="ResetBridge">@("Start over")</MudButton>
 					</div>
 				}
 

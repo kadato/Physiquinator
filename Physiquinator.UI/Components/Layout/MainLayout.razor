@@ -104,6 +104,7 @@ else
     private DotNetObjectReference<MainLayout>? _appBackRef;
     private bool _appBackRegistered;
     private bool _fabScrollAttached;
+    private string? _lastRoutePath;
 
     protected override async Task OnInitializedAsync()
     {
@@ -234,8 +235,15 @@ else
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0].TrimEnd('/');
+        var routeChanged = !string.Equals(_lastRoutePath, path, StringComparison.OrdinalIgnoreCase);
+        _lastRoutePath = path;
         UpdateNavigationState();
         _ = Physiquinator.UI.Services.JsSafeInvoker.InvokeVoidSafeAsync(JSRuntime, "physiquinatorFab.reset");
+        if (routeChanged)
+        {
+            _ = Physiquinator.UI.Services.JsSafeInvoker.InvokeVoidSafeAsync(JSRuntime, "physiquinatorHelpers.scrollMainToTop");
+        }
         _ = InvokeAsync(StateHasChanged);
     }
 
@@ -249,6 +257,7 @@ else
     {
         var relativeUri = Navigation.ToBaseRelativePath(Navigation.Uri);
         var path = relativeUri.Split('?')[0].TrimEnd('/');
+        _lastRoutePath ??= path;
         _showBottomNav = ShouldShowBottomNav(path);
         _useFixedDockPadding = !_showBottomNav
             ? !path.StartsWith(AppRoutes.WorkoutRoutePrefix, StringComparison.Ordinal)

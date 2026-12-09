@@ -49,15 +49,15 @@
         }
     </style>
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="_content/Physiquinator.UI/css/tokens.css?v=105" />
-    <link rel="stylesheet" href="_content/Physiquinator.UI/css/app-overrides.css?v=105" />
+    <link rel="stylesheet" href="_content/Physiquinator.UI/css/tokens.css?v=107" />
+    <link rel="stylesheet" href="_content/Physiquinator.UI/css/app-overrides.css?v=110" />
     <link rel="stylesheet" href="Physiquinator.styles.css?v=105" />
     <style>
         /* MAUI WebView2 fallback. Shell only if stylesheets fail to load */
-        html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: clip; box-sizing: border-box; }
         body { display: flex; flex-direction: column; }
-        #app { display: flex; flex-direction: column; width: 100%; flex: 1 1 0%; min-height: 0; overflow: hidden; }
-        .app-shell { display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%; overflow: hidden; }
+        #app { display: flex; flex-direction: column; width: 100%; flex: 1 1 0%; min-height: 0; overflow: clip; padding-top: max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px)); box-sizing: border-box; }
+        .app-shell { display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%; overflow: clip; }
         .app-main-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
         .app-tab-bar { flex-shrink: 0; }
         /* Blazor's error bar has no rule hiding it anywhere in the app. It only
@@ -122,10 +122,15 @@
            dark fallback when tokyo-night-light is active). */
         .status-bar-safe-area {
             display: block;
-            height: env(safe-area-inset-top, 0px);
-            min-height: env(safe-area-inset-top, 0px);
+            position: fixed;
+            top: var(--app-vv-top, 0px);
+            left: 0;
+            right: 0;
+            height: max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px));
+            min-height: max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px));
             background: var(--pl-paper, #0E0F17);
-            flex-shrink: 0;
+            z-index: 2500;
+            pointer-events: none;
         }
         /* Per-theme explicit paper fallback for pre-CSS paint and for WebViews where
            custom properties resolve late. Values mirror tokens.css --pl-paper. */
@@ -147,7 +152,7 @@
         /* Tall screens (20:9, 21:9) - ensure the app fills the viewport even when the
            status bar is transparent and the content extends into the cutout. */
         html, body {
-            min-height: 100dvh;
+            height: 100%;
         }
     </style>
     <link rel="icon" type="image/svg+xml" href="_content/Physiquinator.UI/favicon.svg?v=2" />
@@ -209,9 +214,9 @@
     </div>
 
     <!-- sortable.min.js and html2canvas.min.js are lazy-loaded on demand -->
-    <script defer src="_content/Physiquinator.UI/js/theme.js"></script>
+    <script defer src="_content/Physiquinator.UI/js/theme.js?v=107"></script>
     <script defer src="_content/Physiquinator.UI/js/stepperDrag.js"></script>
-    <script defer src="_content/Physiquinator.UI/js/appHelpers.js?v=105"></script>
+    <script defer src="_content/Physiquinator.UI/js/appHelpers.js?v=110"></script>
     <script defer src="_content/Physiquinator.UI/js/aiChat.js"></script>
     <script defer src="_content/MudBlazor/MudBlazor.min.js"></script>
     <script src="_framework/blazor.webview.js" autostart="false"></script>

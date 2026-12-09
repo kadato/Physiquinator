@@ -31,22 +31,15 @@ else
     <div class="plan-page app-fab-page-padding">
     <PageHeader Title="@PageTitleText" />
 
-    @if (!IsNew && !string.IsNullOrWhiteSpace(PlanName))
-    {
-        <div class="plan-page__name-badge mb-3">
-            <span class="plan-page__name-tag">@("Plan")</span>
-            <span class="plan-page__name-text">@PlanName</span>
-        </div>
-    }
-
     <MudForm @bind-IsValid="_formValid">
         <MudStack Spacing="3" Class="plan-editor-stack">
             <section class="plan-section">
-                <div class="plan-section-header">
-                    <span class="plan-section-header__title">@("Plan details")</span>
-                </div>
-                <MudPaper Class="plan-details-card plan-section__card pa-3" Elevation="0">
-                    <MudStack Spacing="2">
+                <MudPaper Class="plan-details-card plan-section__card" Elevation="0">
+                    <div class="plan-details-card__header">
+                        <span class="plan-details-card__title">@("Plan details")</span>
+                        <span class="plan-details-card__status">@(IsNew ? "Draft" : "Auto-saved")</span>
+                    </div>
+                    <div class="plan-details-card__body">
                         <MudTextField T="string"
                                       Value="PlanName"
                                       ValueChanged="OnPlanNameChanged"
@@ -80,7 +73,7 @@ else
                                                   InputMode="numeric" />
                             </MudItem>
                         </MudGrid>
-                    </MudStack>
+                    </div>
                 </MudPaper>
             </section>
 
@@ -88,24 +81,27 @@ else
                 <div class="plan-section-header">
                     <div class="plan-section-header__title-group">
                         <span class="plan-section-header__title">@("Exercises")</span>
-                        @if (Exercises.Count > 0)
-                        {
-                            <span class="home-plans-count-chip">@Exercises.Count</span>
-                        }
+                        <span class="home-plans-count-chip">@Exercises.Count</span>
                     </div>
                 </div>
 
                 @if (!Exercises.Any())
                 {
-                    <EmptyState Message="@("Add your first exercise to build this plan.")"
-                                Icon="@Icons.Material.Outlined.FitnessCenter">
-                        <MudButton Variant="Variant.Filled"
-                                   Color="Color.Primary"
+                    <div class="plan-empty-card">
+                        <div class="plan-empty-card__icon" aria-hidden="true">
+                            <MudIcon Icon="@Icons.Material.Outlined.FitnessCenter" Size="Size.Small" />
+                        </div>
+                        <div class="plan-empty-card__copy">
+                            <span class="plan-empty-card__title">@("No exercises yet")</span>
+                            <span class="plan-empty-card__desc">@("Pick an exercise below, or add one with sets, rest, and type.")</span>
+                        </div>
+                        <MudButton Variant="Variant.Outlined"
+                                   Class="plan-empty-card__btn"
                                    StartIcon="@Icons.Material.Filled.Add"
                                    OnClick="OpenAddExerciseSheetAsync">
                             @("Add exercise")
                         </MudButton>
-                    </EmptyState>
+                    </div>
                 }
                 else
                 {
@@ -124,12 +120,11 @@ else
                                               InputId="new-exercise-input"
                                               Placeholder="@("Add exercise…")"
                                               Variant="Variant.Outlined"
-                                              Margin="Margin.Dense"
-                                              Dense="true"
+                                              Margin="Margin.None"
+                                              Dense="false"
                                               Class="plan-add-exercise__input" />
                     <MudButton Variant="Variant.Filled"
                                Color="Color.Primary"
-                               Size="Size.Small"
                                Class="plan-add-exercise__btn"
                                ButtonType="ButtonType.Submit"
                                Disabled="@string.IsNullOrWhiteSpace(NewExerciseName)">

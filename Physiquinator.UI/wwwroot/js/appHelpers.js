@@ -77,6 +77,13 @@
             window.location.reload();
         },
 
+        scrollMainToTop: function () {
+            try {
+                var main = document.querySelector('.app-main-scroll');
+                if (main) main.scrollTop = 0;
+            } catch { /* ignore */ }
+        },
+
         isSortableLoaded: function () {
             return typeof Sortable !== 'undefined';
         },
@@ -188,6 +195,28 @@
     // innerHeight, the inset is 0 and nothing moves.
     var imeRaf = 0;
     var lastInset = -1;
+    var lastImeOpen = null;
+    var lastVvTop = -1;
+    var maxViewportHeight = window.innerHeight || 0;
+    var cachedSafeTop = 0;
+    var lastScreenWidth = window.innerWidth || 0;
+
+    function refreshSafeTop(imeOpen) {
+        var curW = window.innerWidth || 0;
+        if (lastScreenWidth && curW && Math.abs(curW - lastScreenWidth) > 20) {
+            cachedSafeTop = 0;
+            document.documentElement.style.removeProperty('--app-safe-top');
+        }
+        lastScreenWidth = curW;
+        if (imeOpen) return;
+        var statusBar = document.querySelector('.status-bar-safe-area');
+        if (!statusBar) return;
+        var h = Math.round(statusBar.getBoundingClientRect().height);
+        if (h > cachedSafeTop) {
+            cachedSafeTop = h;
+            document.documentElement.style.setProperty('--app-safe-top', cachedSafeTop + 'px');
+        }
+    }
     function isTextEntryFocused() {
         var el = document.activeElement;
         if (!el) return false;
@@ -209,26 +238,211 @@
     function updateImeInset() {
         var vv = window.visualViewport;
         if (!vv) return;
+        if (window.scrollY !== 0 || window.scrollX !== 0) {
+            window.scrollTo(0, 0);
+        }
+        var entryFocused = isTextEntryFocused();
+        if (!entryFocused) {
+            maxViewportHeight = Math.max(maxViewportHeight, window.innerHeight || 0, vv.height || 0);
+        }
         var covered = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+        var resizedShrink = Math.max(0, Math.round(maxViewportHeight - vv.height));
         // Browser URL bars also shrink the visual viewport. Only treat a large
-        // covered area under a focused text field as the software keyboard.
-        var inset = isTextEntryFocused() && covered > 80 ? covered : 0;
-        // Only update when the inset actually changed by more than 1px, to avoid
-        // visualViewport scroll jitter from thrashing --app-ime-inset on every scroll tick.
-        if (Math.abs(inset - lastInset) <= 1) return;
+        // covered or shrunk area under a focused text field as the software keyboard.
+        var inset = entryFocused && covered > 80 ? covered : 0;
+        var imeOpen = entryFocused && (covered > 80 || resizedShrink > 120);
+        var vvTop = Math.max(0, Math.round(vv.offsetTop || 0));
+        refreshSafeTop(imeOpen);
+        // Only update when the inset, open state, or visual viewport offset changed.
+        if (Math.abs(inset - lastInset) <= 1 && imeOpen === lastImeOpen && vvTop === lastVvTop) return;
         lastInset = inset;
+        lastImeOpen = imeOpen;
+        lastVvTop = vvTop;
         if (imeRaf) cancelAnimationFrame(imeRaf);
         imeRaf = requestAnimationFrame(function () {
             imeRaf = 0;
             document.documentElement.style.setProperty('--app-ime-inset', inset + 'px');
-            document.documentElement.classList.toggle('app-ime-open', inset > 0);
+            document.documentElement.style.setProperty('--app-vv-top', vvTop + 'px');
+            document.documentElement.classList.toggle('app-ime-open', imeOpen);
+            if (window.physiquinatorPopover && typeof window.physiquinatorPopover.scheduleReposition === 'function') {
+                window.physiquinatorPopover.scheduleReposition();
+            }
         });
     }
+
+    // Keep autocomplete and select popovers matched to their input width and
+    // bounded between the safe-area status bar and the visible viewport above
+    // the software keyboard.
+    window.physiquinatorPopover = (function () {
+        var rafId = 0;
+        var patched = false;
+
+        function isManagedDropdown(popover) {
+            if (!popover || !popover.classList || !popover.classList.contains('mud-popover-open')) return false;
+            if (popover.classList.contains('mud-menu-popover')) return false;
+            return popover.classList.contains('mud-autocomplete-popover')
+                || popover.classList.contains('mud-select-popover')
+                || !!popover.querySelector('.mud-select-menu')
+                || popover.classList.contains('mud-popover-relative-width');
+        }
+
+        function getAnchorBox(anchorPlaceholder) {
+            if (!anchorPlaceholder || !anchorPlaceholder.parentNode) return null;
+            var parent = anchorPlaceholder.parentNode;
+            var control = typeof parent.closest === 'function'
+                ? (parent.closest('.mud-input-control, .mud-select, .mud-autocomplete') || parent)
+                : parent;
+            return control.querySelector('.mud-input.mud-input-outlined, .mud-input') || control;
+        }
+
+        function clampDropdown(popover) {
+            if (!isManagedDropdown(popover) || !popover.id || popover.id.indexOf('popovercontent-') !== 0) return;
+            var idSuffix = popover.id.substring(15);
+            var placeholder = document.getElementById('popover-' + idSuffix);
+            var anchorBox = getAnchorBox(placeholder);
+            if (!anchorBox) return;
+
+            var boxRect = anchorBox.getBoundingClientRect();
+            if (boxRect.width <= 0 || boxRect.height <= 0) return;
+
+            var statusBar = document.querySelector('.status-bar-safe-area');
+            var statusBottom = statusBar ? statusBar.getBoundingClientRect().bottom : 0;
+            statusBottom = Math.max(statusBottom, cachedSafeTop);
+            var vv = window.visualViewport;
+            var vvTop = vv ? vv.offsetTop : 0;
+            var vvBottom = vv ? (vv.offsetTop + vv.height) : window.innerHeight;
+
+            var safeTop = Math.max(8, statusBottom + 6, vvTop + 6);
+            var safeBottom = Math.max(safeTop + 88, vvBottom - 8);
+            var safeLeft = 10;
+            var safeRight = Math.max(safeLeft + 120, window.innerWidth - 10);
+
+            var targetW = Math.min(boxRect.width, safeRight - safeLeft);
+            popover.style.width = targetW + 'px';
+            popover.style.minWidth = targetW + 'px';
+            popover.style.maxWidth = targetW + 'px';
+
+            var spaceBelow = safeBottom - boxRect.bottom;
+            var spaceAbove = boxRect.top - safeTop;
+            var openBelow = spaceBelow >= 132 || spaceBelow >= spaceAbove;
+            var avail = Math.max(80, Math.min(240, Math.floor(openBelow ? spaceBelow : spaceAbove)));
+
+            popover.style.maxHeight = avail + 'px';
+            var listEl = popover.querySelector('.mud-list');
+            if (listEl) {
+                listEl.style.maxHeight = avail + 'px';
+            }
+
+            var popH = Math.min(popover.scrollHeight || avail, avail);
+            var topPx = openBelow
+                ? Math.max(safeTop, Math.min(boxRect.bottom - 1, safeBottom - popH))
+                : Math.max(safeTop, boxRect.top - popH + 1);
+            var leftPx = Math.max(safeLeft, Math.min(boxRect.left, safeRight - targetW));
+
+            var isFixed = window.getComputedStyle(popover).position === 'fixed';
+            var sx = isFixed ? 0 : window.scrollX;
+            var sy = isFixed ? 0 : window.scrollY;
+
+            popover.style.top = Math.round(topPx + sy) + 'px';
+            popover.style.left = Math.round(leftPx + sx) + 'px';
+            popover.style.marginTop = '0px';
+            popover.setAttribute('data-popover-placement', openBelow ? 'below' : 'above');
+        }
+
+        function repositionAll() {
+            var openPopovers = document.querySelectorAll('.mud-popover.mud-popover-open');
+            for (var i = 0; i < openPopovers.length; i++) {
+                clampDropdown(openPopovers[i]);
+            }
+        }
+
+        function scheduleReposition() {
+            if (rafId) cancelAnimationFrame(rafId);
+            rafId = requestAnimationFrame(function () {
+                rafId = 0;
+                repositionAll();
+            });
+        }
+
+        function patchMudPopover() {
+            if (patched) return true;
+            if (!window.mudpopoverHelper || typeof window.mudpopoverHelper.placePopover !== 'function') return false;
+            patched = true;
+            var origPlacePopover = window.mudpopoverHelper.placePopover;
+            window.mudpopoverHelper.placePopover = function (el, selector) {
+                var res = origPlacePopover.apply(this, arguments);
+                try {
+                    if (el && el.id && el.id.indexOf('popover-') === 0) {
+                        var pop = document.getElementById('popovercontent-' + el.id.substring(8));
+                        if (pop) clampDropdown(pop);
+                    }
+                } catch { /* ignore */ }
+                return res;
+            };
+            return true;
+        }
+
+        function initObservers() {
+            patchMudPopover();
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', scheduleReposition, { passive: true });
+                window.visualViewport.addEventListener('scroll', scheduleReposition, { passive: true });
+            }
+            document.addEventListener('scroll', scheduleReposition, { passive: true, capture: true });
+            try {
+                var popObserver = new MutationObserver(function (mutations) {
+                    patchMudPopover();
+                    for (var i = 0; i < mutations.length; i++) {
+                        var target = mutations[i].target;
+                        if (target && target.nodeType === 1 && target.closest && target.closest('.mud-popover.mud-popover-open')) {
+                            scheduleReposition();
+                            return;
+                        }
+                    }
+                });
+                popObserver.observe(document.body || document.documentElement, {
+                    childList: true,
+                    subtree: true,
+                    attributes: true,
+                    attributeFilter: ['class']
+                });
+            } catch { /* ignore */ }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initObservers);
+        } else {
+            initObservers();
+        }
+        window.addEventListener('load', function () {
+            refreshSafeTop(false);
+            patchMudPopover();
+            scheduleReposition();
+        });
+
+        return {
+            repositionAll: repositionAll,
+            scheduleReposition: scheduleReposition
+        };
+    })();
 
     var vv = window.visualViewport;
     if (vv) {
         vv.addEventListener('resize', updateImeInset, { passive: true });
         vv.addEventListener('scroll', updateImeInset, { passive: true });
+    }
+    document.addEventListener('pointerdown', function () {
+        if (!lastImeOpen) refreshSafeTop(false);
+    }, { capture: true, passive: true });
+    if (typeof ResizeObserver === 'function') {
+        try {
+            var safeBar = document.querySelector('.status-bar-safe-area');
+            if (safeBar) {
+                new ResizeObserver(function () {
+                    if (!lastImeOpen) refreshSafeTop(false);
+                }).observe(safeBar);
+            }
+        } catch { /* ignore */ }
     }
     document.addEventListener('focusin', updateImeInset);
     document.addEventListener('focusout', function () {

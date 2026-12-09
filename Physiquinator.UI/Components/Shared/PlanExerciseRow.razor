@@ -17,7 +17,7 @@
             <span class="plan-exercise-row__index" aria-hidden="true">@DisplayIndex</span>
             <span class="plan-exercise-row__text">
                 <span class="plan-exercise-row__name">
-                    @Exercise.Name
+                    <span>@Exercise.Name</span>
                     @if (!string.IsNullOrEmpty(Exercise.SupersetGroupId))
                     {
                         <span class="plan-exercise-row__chip plan-exercise-row__chip--superset"

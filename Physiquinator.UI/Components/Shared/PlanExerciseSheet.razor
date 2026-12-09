@@ -21,17 +21,16 @@
                                           InputId="exercise-sheet-name-input"
                                           Label="@("Exercise name")"
                                           Placeholder="@("For example, bench press")"
+                                          HelperText="@("Type to search 120+ popular exercises, or enter any custom name.")"
                                           Variant="Variant.Outlined"
                                           Dense="false" />
-                <MudText Typo="Typo.caption" Class="plan-exercise-sheet__catalog-hint">
-                    @("Type to search 120+ popular exercises, or enter any custom name.")
-                </MudText>
 
             <MudSelect Value="_logType"
                        ValueChanged="OnLogTypeChanged"
                        Variant="Variant.Outlined"
                        Label="@("Exercise type")"
-                       Class="mb-2"
+                       RelativeWidth="DropdownWidth.Relative"
+                       MaxHeight="220"
                        T="ExerciseLogType">
                 <MudSelectItem Value="ExerciseLogType.WeightAndReps">@("Weight and reps")</MudSelectItem>
                 <MudSelectItem Value="ExerciseLogType.BodyweightReps">@("Bodyweight (reps)")</MudSelectItem>
@@ -69,7 +68,8 @@
                        ValueChanged="OnSupersetGroupChanged"
                        Variant="Variant.Outlined"
                        Label="@("Superset group")"
-                       Class="mb-2"
+                       RelativeWidth="DropdownWidth.Relative"
+                       MaxHeight="220"
                        HelperText="@("Exercises in the same group are logged back-to-back without rest.")">
                 <MudSelectItem Value="@string.Empty">@("None")</MudSelectItem>
                 <MudSelectItem Value="@("A")">A</MudSelectItem>

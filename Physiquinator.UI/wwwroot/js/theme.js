@@ -45,14 +45,22 @@
     /** Scroll an element or selector into view with a delay to accommodate visual viewport keyboard resizing */
     window.physiquinator.scrollSelectorIntoView = (elOrSelector) => {
         try {
-            setTimeout(() => {
+            const run = () => {
                 const el = typeof elOrSelector === "string"
                     ? document.querySelector(elOrSelector)
                     : elOrSelector;
                 if (el) {
-                    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+                    if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0;
+                    if (document.body.scrollTop) document.body.scrollTop = 0;
+                    if (window.physiquinatorPopover && typeof window.physiquinatorPopover.scheduleReposition === "function") {
+                        window.physiquinatorPopover.scheduleReposition();
+                    }
                 }
-            }, 300);
+            };
+            setTimeout(run, 140);
+            setTimeout(run, 340);
         } catch {
             /* ignore */
         }

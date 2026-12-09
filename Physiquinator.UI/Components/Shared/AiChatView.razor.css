@@ -53,7 +53,8 @@
 
 .ai-header-btn {
 	width: 44px;
-	height: 44px;
+	height: auto;
+	align-self: stretch;
 	min-width: 44px;
 	min-height: 44px;
 	border-radius: var(--radius);

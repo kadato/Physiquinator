@@ -25,17 +25,22 @@
    Keep only component and layout rules here. Theme changes belong in tokens.css. */
 
 * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
-html, body { margin:0; padding:0; width:100%; height:100%; min-height:100dvh; overflow:hidden; background: var(--pl-paper); color: var(--pl-ink); }
+html, body { margin:0; padding:0; width:100%; height:100%; overflow:clip; background: var(--pl-paper); color: var(--pl-ink); }
 body { display:flex; flex-direction:column; font-family: var(--font-body); -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
 /* Camera hole / display cutout and tall screens (20:9, 21:9): the page is
    edge-to-edge (SafeAreaEdges=None) and the status-bar-safe-area div
    provides the visible background behind the cutout. */
 .status-bar-safe-area {
   display:block;
-  height:env(safe-area-inset-top, 0px);
-  min-height:env(safe-area-inset-top, 0px);
+  position: fixed;
+  top: var(--app-vv-top, 0px);
+  left: 0;
+  right: 0;
+  height:max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px));
+  min-height:max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px));
   background:var(--pl-paper);
-  flex-shrink:0;
+  z-index: 2500;
+  pointer-events: none;
 }
 html, body, #app, button, input, select, textarea, .mud-typography, .mud-button, .mud-input {
   font-family: 'Departure Mono', 'JetBrains Mono', ui-monospace, monospace !important;
@@ -46,7 +51,7 @@ button, [role="button"], .mud-button-root {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-#app { display:flex; flex-direction:column; flex:1 1 0%; min-height:0; overflow:hidden; }
+#app { display:flex; flex-direction:column; flex:1 1 0%; min-height:0; overflow:clip; padding-top: max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px)); box-sizing: border-box; }
 ::selection { background: var(--pl-ink); color: var(--pl-paper); }
 html[data-theme-mode="dark"] ::selection { background: var(--pl-cyan); color: var(--pl-paper); }
 :focus-visible { outline: 2px solid var(--pl-focus); outline-offset: 2px; }
@@ -62,7 +67,7 @@ input, textarea { caret-color: var(--pl-ink); accent-color: var(--pl-accent-bg);
 h1, h2, h3, h4, h5, h6, .mud-typography-h1, .mud-typography-h2, .mud-typography-h3, .mud-typography-h4 { text-wrap: balance; font-family: var(--font-display) !important; letter-spacing: -0.02em; font-weight: 800; text-transform: uppercase; }
 p, li, .mud-typography-body1, .mud-typography-body2 { text-wrap: pretty; line-height: 1.5; }
 .app-shell {
-  display:flex; flex-direction:column; flex:1 1 auto; width:100%; min-height:0; height:100%; overflow:hidden;
+  display:flex; flex-direction:column; flex:1 1 auto; width:100%; min-height:0; height:100%; overflow:clip;
   background-color: var(--pl-paper);
   background-image: 
     linear-gradient(to right, var(--pl-grid-line) 1px, transparent 1px),
@@ -356,11 +361,11 @@ html.app-fab-scroll-hidden .app-fab--back {
   bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
 }
 
-/* The software keyboard covers the bottom of the screen. Hide navigation chrome
-   that would otherwise float over the focused field. Dialog FABs stay visible
-   and lift above the keyboard instead. */
+/* The software keyboard covers the bottom of the screen. Hide page FABs and
+   navigation chrome that would float over focused fields or dropdowns. Dialog
+   FABs stay visible and lift above the keyboard instead. */
 html.app-ime-open .app-nav-pill,
-html.app-ime-open .app-fab--back,
+html.app-ime-open .app-fab:not(.dialog-fab),
 html.app-ime-open .workout-undo-fab {
   display: none !important;
 }
@@ -1645,6 +1650,8 @@ textarea { font-size:max(16px, 1em); }
 }
 .mud-popover {
   box-sizing: border-box !important;
+}
+.mud-popover:not(.mud-popover-relative-width):not(.mud-autocomplete-popover):not(.mud-select-popover) {
   max-width: calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
 }
 .mud-popover.mud-popover-open {
@@ -1654,6 +1661,8 @@ textarea { font-size:max(16px, 1em); }
   box-shadow: 4px 4px 0 var(--pl-plate-shadow-color) !important;
   z-index: 2100 !important;
   box-sizing: border-box !important;
+}
+.mud-popover.mud-popover-open:not(.mud-popover-relative-width):not(.mud-autocomplete-popover):not(.mud-select-popover) {
   max-width: calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
 }
 .mud-popover.mud-popover-open.mud-popover-top-left,
@@ -1714,7 +1723,7 @@ textarea { font-size:max(16px, 1em); }
 }
 .mud-popover .mud-list-item:hover {
   background: var(--pl-chip-2) !important;
-  color: var(--pl-yellow) !important;
+  color: var(--pl-yellow-text) !important;
 }
 .mud-popover .mud-list-item .mud-icon-root {
   font-size: 18px !important;
@@ -1764,6 +1773,9 @@ textarea { font-size:max(16px, 1em); }
 .mud-popover.mud-autocomplete-popover.mud-popover-open.mud-popover-bottom-center {
   box-shadow: none !important;
   margin-top: -1px !important;
+}
+.mud-popover.mud-popover-open[data-popover-placement] {
+  margin-top: 0 !important;
 }
 /* Detached menus keep their hard offset per DESIGN.md. Re-assert after the
    fused rules so a menu that also contains .mud-list never goes flat. */
@@ -1931,11 +1943,18 @@ html.app-ime-open .mud-dialog {
   background: var(--pl-chip-2) !important;
   border-top: var(--hairline-strong) !important;
   display: flex !important;
-  align-items: center !important;
+  align-items: stretch !important;
   justify-content: space-between !important;
   flex-wrap: wrap !important;
-  gap: 8px !important;
+  gap: 10px !important;
   width: 100% !important;
+  box-sizing: border-box !important;
+}
+.mud-dialog-actions > .mud-button-root {
+  flex: 1 1 0 !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  margin: 0 !important;
   box-sizing: border-box !important;
 }
 .dialog-actions-bar {
@@ -2387,31 +2406,184 @@ button.plan-card__start,
 .mud-snackbar .mud-snackbar-close-button {
   flex-shrink: 0 !important;
 }
-.plan-details-card { border:var(--hairline-strong) !important; background:var(--pl-chip) !important; border-radius:var(--radius) !important; box-shadow:none !important; overflow:hidden; }
-.plan-details-card .mud-input-filled .mud-input-slot { background:var(--pl-chip-2) !important; border-radius:var(--radius) !important; border:var(--hairline) !important; }
-
-/* Plan add exercise input form */
-.plan-add-exercise { display:flex; align-items:center; gap:8px; margin-top:12px; width:100%; min-width:0; }
-/* Phone widths put the fixed Save FAB in the bottom-right corner, over the
-   right end of this row. Inset the row so the Add button never sits under the
-   FAB, at any scroll position. */
-@media (max-width: 768px) {
-  .plan-add-exercise { padding-right: 56px; }
-}
-.plan-add-exercise__input { flex:1 1 0; min-width:0; }
-.plan-add-exercise__input .mud-input-control { min-width:0; }
-.plan-add-exercise__btn.mud-button-root {
-  height: 44px !important;
-  min-height: 44px !important;
+.plan-details-card {
   border: 1.5px solid var(--pl-ink-border) !important;
+  background: var(--pl-chip) !important;
   border-radius: var(--radius) !important;
   box-shadow: var(--pl-plate-shadow-sm) !important;
+  overflow: hidden;
+  padding: 0 !important;
+}
+.plan-details-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--pl-chip-2);
+  border-bottom: 1.5px solid var(--pl-hairline-strong);
+}
+html[data-theme-mode="light"] .plan-details-card__header {
+  border-bottom-color: var(--pl-ink-border);
+}
+.plan-details-card__title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pl-ink);
+  line-height: 1.1;
+}
+.plan-details-card__status {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pl-stone);
+  line-height: 1;
+}
+.plan-details-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+}
+.plan-details-card__name-input.mud-input-control {
+  margin: 0 !important;
+}
+.plan-details-card .mud-input-filled .mud-input-slot { background:var(--pl-chip-2) !important; border-radius:var(--radius) !important; border:var(--hairline) !important; }
+
+/* Compact empty state card for plan exercise list */
+.plan-empty-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: var(--pl-chip);
+  border: 1.5px dashed var(--pl-hairline-strong);
+  border-radius: var(--radius);
+  flex-wrap: wrap;
+}
+.plan-empty-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  background: var(--pl-chip-2);
+  border: 1.5px solid var(--pl-ink-border);
+  color: var(--pl-cyan-text);
+  box-shadow: 2px 2px 0 var(--pl-plate-shadow-color);
+  flex-shrink: 0;
+}
+html[data-theme-mode="dark"] .plan-empty-card__icon {
+  color: var(--pl-cyan);
+}
+.plan-empty-card__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.plan-empty-card__title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--pl-ink);
+  line-height: 1.25;
+}
+.plan-empty-card__desc {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--pl-stone);
+  line-height: 1.4;
+}
+.plan-empty-card__btn.mud-button-root {
+  height: 44px !important;
+  min-height: 44px !important;
+  border-radius: var(--radius) !important;
   font-family: var(--font-mono) !important;
+  font-size: 11px !important;
   font-weight: 800 !important;
   letter-spacing: 0.08em !important;
   text-transform: uppercase !important;
   flex-shrink: 0;
-  align-self: center;
+  margin-left: auto;
+}
+@media (max-width: 480px) {
+  .plan-empty-card__btn.mud-button-root {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
+/* Plan add exercise form. The input and the Add button share a 52px height. */
+.plan-add-exercise {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 12px;
+  width: 100%;
+  min-width: 0;
+}
+.plan-add-exercise__input {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0 !important;
+}
+.plan-add-exercise__input .mud-input-control,
+.plan-add-exercise__input.mud-input-control {
+  min-width: 0;
+  margin: 0 !important;
+}
+.plan-add-exercise__input .mud-input.mud-input-outlined {
+  height: 52px !important;
+  min-height: 52px !important;
+  box-sizing: border-box !important;
+}
+.plan-add-exercise__input .mud-input.mud-input-outlined .mud-input-slot {
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 4px 0 12px !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+.plan-add-exercise__input .mud-input.mud-input-outlined input {
+  height: 100% !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 0 4px 0 12px !important;
+  font-size: 16px !important;
+}
+.plan-add-exercise__input .mud-input-adornment {
+  margin: 0 !important;
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+}
+.plan-add-exercise__btn.mud-button-root {
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 20px !important;
+  margin: 0 !important;
+  border: 1.5px solid var(--pl-ink-border) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: var(--pl-plate-shadow-sm) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  flex-shrink: 0;
+  align-self: stretch;
+  box-sizing: border-box !important;
   transition: transform 100ms ease, filter 120ms ease, box-shadow 100ms ease !important;
 }
 .plan-add-exercise__btn.mud-button-root:not(:disabled) {
@@ -2426,10 +2598,15 @@ button.plan-card__start,
   box-shadow: none !important;
 }
 .plan-add-exercise__btn.mud-button-root:disabled {
-  opacity: 0.55 !important;
+  opacity: 1 !important;
   background: var(--pl-chip-2) !important;
   color: var(--pl-stone) !important;
+  border-color: var(--pl-hairline-strong) !important;
   box-shadow: none !important;
+}
+html[data-theme-mode="light"] .plan-add-exercise__btn.mud-button-root:disabled {
+  border-color: var(--pl-ink-border) !important;
+  color: var(--pl-ink-2) !important;
 }
 
 /* Autocomplete: prevent flex clipping and oversized adornment button everywhere */
@@ -2744,7 +2921,9 @@ html[data-theme-mode="dark"] .share-card__footer { border-top-color: var(--pl-ha
   box-sizing: border-box !important;
 }
 .plan-exercise-handle:active { cursor: grabbing !important; }
-.plan-exercise-row__body { display: flex; align-items: center; gap: 10px; flex: 1 1 0%; min-width: 0; max-width: 100%; border: none; background: transparent; padding: 4px 6px; text-align: left; cursor: pointer; color: var(--pl-ink); font: inherit; white-space: normal; transition: transform 90ms ease, opacity 90ms ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.plan-exercise-row__body { display: flex; align-items: center; gap: 10px; flex: 1 1 0%; min-width: 0; max-width: 100%; border: none; background: transparent !important; padding: 4px 6px; text-align: left; cursor: pointer; color: var(--pl-ink); font: inherit; white-space: normal; transition: transform 90ms ease, opacity 90ms ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.plan-exercise-row__body:hover,
+.plan-exercise-row__body:active { background: transparent !important; }
 .plan-exercise-row__body:active { transform: translate(1px, 1px); opacity: 0.85; }
 .plan-exercise-row__index {
   display: inline-flex !important;
@@ -2765,21 +2944,21 @@ html[data-theme-mode="dark"] .share-card__footer { border-top-color: var(--pl-ha
   flex-shrink: 0;
   box-sizing: border-box !important;
 }
-.plan-exercise-row__text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0%; min-width: 0; max-width: 100%; }
-.plan-exercise-row__name { font-family: var(--font-display) !important; font-size: 16px !important; font-weight: 800 !important; letter-spacing: -0.015em !important; color: var(--pl-ink) !important; display: block !important; white-space: normal !important; overflow-wrap: break-word !important; word-break: break-word !important; line-height: 1.35 !important; min-width: 0 !important; max-width: 100% !important; }
-.plan-exercise-row__chip--superset { font-family: var(--font-mono) !important; font-size: 0.6875rem !important; font-weight: 800 !important; padding: 2px 6px !important; border-radius: var(--radius) !important; background: var(--pl-volt-fill) !important; color: var(--pl-volt-fg) !important; text-transform: uppercase !important; display: inline-block !important; }
-.plan-exercise-row__summary { font-family: var(--font-mono) !important; font-size: 0.6875rem !important; letter-spacing: 0.04em !important; color: var(--pl-stone) !important; display: block !important; white-space: normal !important; overflow-wrap: break-word !important; word-break: break-word !important; line-height: 1.3 !important; }
+.plan-exercise-row__text { display: flex; flex-direction: column; gap: 4px; flex: 1 1 0%; min-width: 0; max-width: 100%; }
+.plan-exercise-row__name { font-family: var(--font-display) !important; font-size: 16px !important; font-weight: 800 !important; letter-spacing: -0.015em !important; color: var(--pl-ink) !important; display: inline-flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 6px !important; white-space: normal !important; overflow-wrap: break-word !important; word-break: break-word !important; line-height: 1.3 !important; min-width: 0 !important; max-width: 100% !important; }
+.plan-exercise-row__chip--superset { font-family: var(--font-mono) !important; font-size: 0.6875rem !important; font-weight: 800 !important; padding: 2px 6px !important; border-radius: var(--radius) !important; background: var(--pl-volt-fill) !important; color: var(--pl-volt-fg) !important; text-transform: uppercase !important; display: inline-flex !important; align-items: center !important; line-height: 1.2 !important; }
+.plan-exercise-row__summary { font-family: var(--font-mono) !important; font-size: 0.6875rem !important; letter-spacing: 0.04em !important; color: var(--pl-stone) !important; display: block !important; white-space: normal !important; overflow-wrap: break-word !important; word-break: break-word !important; line-height: 1.35 !important; }
 .plan-exercise-row__chevron { color: var(--pl-stone) !important; flex-shrink: 0; }
 .plan-exercise-row__chevron .mud-icon-root { font-size: 18px !important; width: 18px !important; height: 18px !important; }
 .plan-exercise-row__actions { display: flex; align-items: center; flex-shrink: 0; }
 .plan-exercise-row__menu .mud-icon-button {
-  width: 36px !important;
-  height: 36px !important;
-  min-width: 36px !important;
-  min-height: 36px !important;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
   border: 1.5px solid var(--pl-ink-border) !important;
   background: var(--pl-chip-2) !important;
-  box-shadow: var(--pl-plate-shadow-sm) !important;
+  box-shadow: 2px 2px 0 var(--pl-plate-shadow-color) !important;
   border-radius: var(--radius) !important;
   color: var(--pl-ink) !important;
   box-sizing: border-box !important;
@@ -3109,8 +3288,10 @@ html[data-theme-mode="light"] .mud-text-secondary { color: var(--pl-ink-2) !impo
 .settings-panel.mud-expand-panel .mud-expand-panel-text { min-width:0 !important; flex:1 1 auto !important; max-width:100% !important; overflow:hidden !important; }
 .settings-panel.mud-expand-panel .mud-expand-panel-icon { flex-shrink:0 !important; margin-left:8px !important; margin-right:0 !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; width:28px !important; height:28px !important; }
 .settings-panel--danger.mud-expand-panel { border-color:color-mix(in srgb, var(--pl-err-text) 28%, var(--pl-hairline)) !important; }
-.settings-btn-group { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-.settings-btn-group .mud-button-root { flex:0 1 auto; min-height:40px !important; }
+.settings-btn-group { display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; }
+.settings-btn-group .mud-button-root { flex:0 1 auto; height:44px !important; min-height:44px !important; }
+.icon-btn-square.mud-icon-button { width:44px !important; height:44px !important; min-width:44px !important; min-height:44px !important; }
+.ai-bridge-action-btn.mud-button-root { height:44px !important; min-height:44px !important; }
 .settings-local-banner { border:var(--hairline) !important; background:color-mix(in srgb, var(--pl-success) 8%, var(--pl-chip)) !important; }
 .settings-schedule-days { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:3px; margin-top:4px; }
 .settings-schedule-day { display:grid; place-items:center; height:44px; border:var(--hairline); border-radius:var(--radius); background:var(--pl-chip-2); color:var(--pl-stone); font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; cursor:pointer; transition:transform 90ms cubic-bezier(0.2, 0, 0, 1), box-shadow 90ms cubic-bezier(0.2, 0, 0, 1), border-color 120ms ease, color 120ms ease, background 120ms ease !important; user-select:none; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
@@ -3165,7 +3346,7 @@ html[data-theme-mode="dark"] .history-session-card--selected { border-color:var(
 .history-session-check { display:flex; align-items:center; justify-content:center; margin-right:8px; }
 
 /* Exercise Progression Controls and Tabs */
-.exercise-progress-controls { display:flex; align-items:center; gap:10px; width:100%; flex-wrap:wrap; }
+.exercise-progress-controls { display:flex; align-items:stretch; gap:10px; width:100%; flex-wrap:wrap; }
 .exercise-progress-controls > * { min-width:0; }
 .exercise-progress-picker,
 .exercise-progress-range { flex:1 1 0; min-width:140px; }
@@ -3562,16 +3743,16 @@ html body span.rest-timer-complete-title {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #1A1B26;
-  border: 1.5px solid #1A1B26;
+  background: var(--pl-volt-fill);
+  border: 1.5px solid var(--pl-ink-border);
   border-radius: var(--radius);
-  color: var(--pl-volt-fill);
+  color: var(--pl-volt-fg);
   flex-shrink: 0;
   box-shadow: var(--pl-plate-shadow-sm);
 }
 .ai-msg__avatar .mud-icon-root {
-  color: var(--pl-volt-fill) !important;
-  fill: var(--pl-volt-fill) !important;
+  color: var(--pl-volt-fg) !important;
+  fill: var(--pl-volt-fg) !important;
 }
 .ai-msg__body {
   display: flex;
@@ -5082,18 +5263,18 @@ html[data-theme-mode="light"] .mud-button-outlined:not(.mud-button-outlined-disa
   border-color: var(--pl-yellow) !important;
   color: var(--pl-yellow-text) !important;
 }
-html[data-theme-mode="light"] .mud-icon-button:not(.mud-button-disabled):not(.app-fab):not(.workout-undo-fab):not(.plan-card__start):not(.mud-error-text):not(.mud-warning-text):not(.mud-success-text):not(.home-hero__discard) {
+html[data-theme-mode="light"] .mud-icon-button:not(.mud-button-disabled):not(.app-fab):not(.workout-undo-fab):not(.plan-card__start):not(.mud-button-filled):not(.mud-input-adornment-icon-button):not(.mud-error-text):not(.mud-warning-text):not(.mud-success-text):not(.home-hero__discard) {
   background: var(--pl-chip-2) !important;
   border: 1.5px solid var(--pl-ink-border) !important;
   color: var(--pl-ink) !important;
   box-shadow: 3px 3px 0 var(--pl-plate-shadow-color) !important;
 }
-html[data-theme-mode="light"] .mud-icon-button:not(.mud-button-disabled):not(.app-fab):not(.workout-undo-fab):not(.mud-error-text):not(.mud-warning-text):not(.mud-success-text):not(.home-hero__discard):hover {
+html[data-theme-mode="light"] .mud-icon-button:not(.mud-button-disabled):not(.app-fab):not(.workout-undo-fab):not(.mud-button-filled):not(.mud-input-adornment-icon-button):not(.mud-error-text):not(.mud-warning-text):not(.mud-success-text):not(.home-hero__discard):hover {
   background: color-mix(in srgb, var(--pl-volt-fill) 8%, var(--pl-chip-2)) !important;
   border-color: var(--pl-yellow) !important;
   color: var(--pl-yellow-text) !important;
 }
-html[data-theme-mode="light"] .mud-icon-button:not(.mud-button-disabled):not(.app-fab):not(.workout-undo-fab):not(.mud-error-text):not(.mud-warning-text):not(.mud-success-text):not(.home-hero__discard):hover .mud-icon-root {
+html[data-theme-mode="light"] .mud-icon-button:not(.mud-button-disabled):not(.app-fab):not(.workout-undo-fab):not(.mud-button-filled):not(.mud-input-adornment-icon-button):not(.mud-error-text):not(.mud-warning-text):not(.mud-success-text):not(.home-hero__discard):hover .mud-icon-root {
   color: var(--pl-yellow-text) !important;
   fill: var(--pl-yellow-text) !important;
 }
@@ -5131,12 +5312,10 @@ html[data-theme-mode="light"] .active-badge {
   border-color: #8A5A00;
 }
 
-/* All secondary, text, outlined, modal, discard, and icon buttons in light mode must use the tan brutal well (--pl-chip-2 #EDE8D3), never white */
-html[data-theme-mode="light"] .mud-button:not(.mud-button-filled):not(.home-plans-new-btn):not(.plan-sheet-save-btn):not(.log-set-btn):not(.bodyweight-log-row__log-btn):not(.ai-chat-send-button):not(.home-hero__continue):not(.plan-card__start):not(.workout-focus__log),
-html[data-theme-mode="light"] .mud-button-root:not(.mud-button-filled):not(.home-plans-new-btn):not(.plan-sheet-save-btn):not(.log-set-btn):not(.bodyweight-log-row__log-btn):not(.ai-chat-send-button):not(.home-hero__continue):not(.plan-card__start):not(.workout-focus__log),
-html[data-theme-mode="light"] button:not(.mud-button-filled):not(.app-fab--primary):not(.settings-tab--active):not(.exercise-metric-tab--active):not(.history-filter-chip--selected):not(.ai-mode-tab--active):not(.home-plans-new-btn):not(.plan-sheet-save-btn):not(.log-set-btn):not(.bodyweight-log-row__log-btn):not(.ai-chat-send-button):not(.home-hero__continue):not(.plan-card__start):not(.history-card-continue-btn):not(.heatmap-cell):not(.workout-focus__log):not(.set-metric-stepper__value):not(.set-metric-stepper__btn):not(.workout-timesup-banner__btn):not(.workout-timesup-banner__dismiss-icon):not(.workout-timesup-banner__dismiss):not(.workout-actions__btn--end):not(.ai-bridge-step),
+/* Secondary plate buttons in light mode use --pl-chip-2, never white.
+   Transparent card buttons, segmented tabs, and primary FABs keep their own background. */
 html[data-theme-mode="light"] .btn-premium-ghost,
-html[data-theme-mode="light"] .premium-btn:not(.premium-btn-filled),
+html[data-theme-mode="light"] .premium-btn:not(.premium-btn-filled):not(.mud-button-text),
 html[data-theme-mode="light"] .dialog-cancel-btn,
 html[data-theme-mode="light"] .home-hero__discard,
 html[data-theme-mode="light"] .plan-card__actions .mud-icon-button:not(.plan-card__start),
@@ -5144,17 +5323,29 @@ html[data-theme-mode="light"] .plan-card-icon-btn:not(.plan-card__start),
 html[data-theme-mode="light"] .workout-transport__btn {
   background: var(--pl-chip-2) !important;
 }
-html[data-theme-mode="light"] .mud-button:not(.mud-button-filled):not(.home-plans-new-btn):not(.plan-sheet-save-btn):not(.log-set-btn):not(.bodyweight-log-row__log-btn):not(.ai-chat-send-button):not(.home-hero__continue):not(.plan-card__start):not(.workout-focus__log):hover,
-html[data-theme-mode="light"] .mud-button-root:not(.mud-button-filled):not(.home-plans-new-btn):not(.plan-sheet-save-btn):not(.log-set-btn):not(.bodyweight-log-row__log-btn):not(.ai-chat-send-button):not(.home-hero__continue):not(.plan-card__start):not(.workout-focus__log):hover,
-html[data-theme-mode="light"] button:not(.mud-button-filled):not(.app-fab--primary):not(.settings-tab--active):not(.exercise-metric-tab--active):not(.history-filter-chip--selected):not(.ai-mode-tab--active):not(.home-plans-new-btn):not(.plan-sheet-save-btn):not(.log-set-btn):not(.bodyweight-log-row__log-btn):not(.ai-chat-send-button):not(.home-hero__continue):not(.plan-card__start):not(.history-card-continue-btn):not(.heatmap-cell):not(.workout-focus__log):not(.set-metric-stepper__value):not(.set-metric-stepper__btn):not(.workout-timesup-banner__btn):not(.workout-timesup-banner__dismiss-icon):not(.workout-timesup-banner__dismiss):not(.workout-actions__btn--end):not(.ai-bridge-step):hover,
 html[data-theme-mode="light"] .btn-premium-ghost:hover,
-html[data-theme-mode="light"] .premium-btn:not(.premium-btn-filled):hover,
+html[data-theme-mode="light"] .premium-btn:not(.premium-btn-filled):not(.mud-button-text):hover,
 html[data-theme-mode="light"] .dialog-cancel-btn:hover,
 html[data-theme-mode="light"] .home-hero__discard:hover,
 html[data-theme-mode="light"] .plan-card__actions .mud-icon-button:not(.plan-card__start):hover,
 html[data-theme-mode="light"] .plan-card-icon-btn:not(.plan-card__start):hover,
 html[data-theme-mode="light"] .workout-transport__btn:hover {
   background: color-mix(in srgb, var(--pl-volt-fill) 8%, var(--pl-chip-2)) !important;
+}
+html[data-theme-mode="light"] .app-fab--primary {
+  background: var(--pl-volt-fill) !important;
+  background-color: var(--pl-volt-fill) !important;
+  color: var(--pl-volt-fg) !important;
+  border: 1.5px solid var(--pl-ink-border) !important;
+  box-shadow: var(--pl-plate-shadow-md) !important;
+}
+html[data-theme-mode="light"] .app-fab--primary .mud-icon-root {
+  color: var(--pl-volt-fg) !important;
+  fill: var(--pl-volt-fg) !important;
+}
+html[data-theme-mode="light"] .app-fab--primary:hover {
+  background: var(--pl-volt-fill) !important;
+  filter: brightness(1.06) !important;
 }
 html[data-theme-mode="light"] .app-fab--secondary {
   background: var(--pl-chip-2) !important;
@@ -5655,6 +5846,8 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
+  height: 36px !important;
+  min-height: 36px !important;
   padding: 5px 12px !important;
   background: var(--pl-chip) !important;
   background-image: none !important;
@@ -5672,11 +5865,23 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
   box-sizing: border-box !important;
 }
 .home-plans-count-chip {
-  min-width: 30px !important;
-  height: 30px !important;
+  min-width: 36px !important;
   padding: 5px 10px !important;
   font-family: var(--font-mono) !important;
   font-size: 14px !important;
+}
+.home-plans-header .home-plans-header__title,
+.home-plans-header .home-plans-count-chip {
+  height: 44px !important;
+  min-height: 44px !important;
+}
+.home-plans-header .home-plans-count-chip {
+  min-width: 44px !important;
+}
+.plan-section-header__title {
+  height: 36px !important;
+  min-height: 36px !important;
+  box-sizing: border-box !important;
 }
 /* Diagram and section plates: general fallback cards stay flat, machined plates take chip styles */
 .settings-card__title {
@@ -5823,7 +6028,10 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
   flex: 1 1 auto !important;
 }
 .plan-exercise-row__name {
-  display: block !important;
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
   padding: 0 !important;
   background: transparent !important;
   border: 0 !important;
@@ -5836,7 +6044,7 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
   white-space: normal !important;
   overflow-wrap: break-word !important;
   word-break: break-word !important;
-  line-height: 1.35 !important;
+  line-height: 1.3 !important;
   min-width: 0 !important;
 }
 .exercise-accordion-header .exercise-name {
@@ -5891,6 +6099,10 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
 .history-select-bar__btn {
   box-shadow: 3px 3px 0 var(--pl-plate-shadow-color) !important;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease !important;
+}
+.history-select-toggle.mud-button-root {
+  height: 44px !important;
+  min-height: 44px !important;
 }
 /* MudSelects reached from history (exercise progress, bodyweight) get a plate only when on those pages */
 .exercise-progress-controls .mud-input-control .mud-input-outlined-border,
@@ -8470,13 +8682,13 @@ html[data-theme-mode="light"] .ai-bridge-field .mud-input.mud-input-outlined {
 }
 
 /* Global text wrapping safeguards for exercise names, plan items, and selects */
-.plan-exercise-row__name,
-.plan-card-name,
 .mud-select .mud-input.mud-input-outlined .mud-input-slot {
   height: auto !important;
   min-height: 52px !important;
-  padding-top: 14px !important;
-  padding-bottom: 14px !important;
+  padding: 14px 12px !important;
+  display: flex !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
 }
 .share-card__exercise-name,
 .history-detail-exercise-name,
@@ -8498,7 +8710,7 @@ html[data-theme-mode="light"] .ai-bridge-field .mud-input.mud-input-outlined {
 
 /* Theme picker - settings appearance panel */
 .theme-select-item { display:inline-flex; align-items:center; gap:8px; }
-.theme-select-dot { width:14px; height:14px; display:inline-block; border-radius:2px; flex-shrink:0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.3); }
+.theme-select-dot { width:14px; height:14px; display:inline-block; border-radius:var(--radius); flex-shrink:0; border:1.5px solid var(--pl-hairline-strong) !important; }
 .theme-group-header { opacity:0.7 !important; font-family:var(--font-mono) !important; font-size:0.6875rem !important; font-weight:800 !important; letter-spacing:0.12em !important; text-transform:uppercase !important; color:var(--pl-stone) !important; }
 .theme-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; margin-top:14px; }
 @media (min-width:520px) { .theme-grid { grid-template-columns:repeat(3, minmax(0,1fr)); } }
@@ -8510,7 +8722,7 @@ html[data-theme-mode="light"] .ai-bridge-field .mud-input.mud-input-outlined {
 html[data-theme-mode="dark"] .theme-option--active { border-color:var(--pl-yellow) !important; }
 .theme-option__preview { display:flex; align-items:center; gap:4px; height:32px; padding:4px 6px; border:1.5px solid; border-radius:var(--radius); position:relative; overflow:hidden; }
 .theme-option__chip { width:22px; height:18px; border:1.5px solid; flex-shrink:0; }
-.theme-option__accent { width:14px; height:14px; border-radius:2px; flex-shrink:0; border:1px solid rgba(0,0,0,0.2); }
+.theme-option__accent { width:14px; height:14px; border-radius:var(--radius); flex-shrink:0; border:1px solid rgba(0,0,0,0.2); }
 .theme-option__text { font-family:var(--font-display); font-size:11px; font-weight:800; margin-left:auto; }
 .theme-option__label { font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.06em; color:var(--pl-ink); line-height:1.2; }
 .theme-option__group { font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--pl-stone); margin-top:-4px; }
@@ -9123,7 +9335,7 @@ html[data-theme-mode="light"] .workout-focus__history-steppers .set-metric-stepp
     min-height: 44px !important;
   }
   .plan-add-exercise__input .mud-input-root {
-    min-height: 44px !important;
+    min-height: 52px !important;
   }
   .mud-popover .mud-list-item {
     min-height: 44px !important;

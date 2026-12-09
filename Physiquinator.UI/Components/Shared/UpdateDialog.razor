@@ -196,7 +196,7 @@
         get
         {
             if (_downloading)
-                return $"Downloading {_progressPercent}%";
+                return "Downloading...";
 
             return string.IsNullOrWhiteSpace(_errorMessage) ? "Download" : "Retry";
         }

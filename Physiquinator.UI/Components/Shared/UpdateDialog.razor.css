@@ -115,53 +115,57 @@
     color: var(--pl-ink);
 }
 
-/* Markdown rendered notes formatting */
+/* Markdown rendered notes formatting (::deep targets MarkupString HTML) */
 .markdown-body {
     font-size: 0.875rem;
     line-height: 1.5;
     color: var(--pl-ink);
 }
 
-.markdown-body h1,
-.markdown-body h2,
-.markdown-body h3,
-.markdown-body h4 {
+.markdown-body ::deep h1,
+.markdown-body ::deep h2,
+.markdown-body ::deep h3,
+.markdown-body ::deep h4 {
+    font-family: var(--font-mono) !important;
     font-weight: 700;
+    letter-spacing: 0.01em;
+    text-transform: none !important;
     margin-top: 12px;
     margin-bottom: 6px;
     color: var(--pl-ink);
 }
 
-.markdown-body h1:first-child,
-.markdown-body h2:first-child,
-.markdown-body h3:first-child,
-.markdown-body p:first-child {
+.markdown-body ::deep h1:first-child,
+.markdown-body ::deep h2:first-child,
+.markdown-body ::deep h3:first-child,
+.markdown-body ::deep p:first-child {
     margin-top: 0;
 }
 
-.markdown-body h1 { font-size: 16px; }
-.markdown-body h2 { font-size: 14px; }
-.markdown-body h3 { font-size: 14px; }
+.markdown-body ::deep h1 { font-size: 15px; }
+.markdown-body ::deep h2 { font-size: 14px; }
+.markdown-body ::deep h3 { font-size: 13px; }
+.markdown-body ::deep h4 { font-size: 13px; }
 
-.markdown-body p {
+.markdown-body ::deep p {
     margin-bottom: 8px;
 }
 
-.markdown-body p:last-child {
+.markdown-body ::deep p:last-child {
     margin-bottom: 0;
 }
 
-.markdown-body ul,
-.markdown-body ol {
+.markdown-body ::deep ul,
+.markdown-body ::deep ol {
     padding-left: 20px;
     margin-bottom: 8px;
 }
 
-.markdown-body li {
+.markdown-body ::deep li {
     margin-bottom: 4px;
 }
 
-.markdown-body code {
+.markdown-body ::deep code {
     padding: 1px 5px;
     font-family: var(--font-mono);
     font-size: 0.82em;
@@ -172,7 +176,7 @@
     overflow-wrap: break-word;
 }
 
-.markdown-body pre {
+.markdown-body ::deep pre {
     overflow-x: auto;
     max-width: 100%;
     padding: 8px 10px;
@@ -181,13 +185,13 @@
     border-radius: var(--radius);
 }
 
-.markdown-body pre code {
+.markdown-body ::deep pre code {
     padding: 0;
     border: none;
     background: transparent;
 }
 
-.markdown-body blockquote {
+.markdown-body ::deep blockquote {
     padding-left: 12px;
     border-left: 2px solid var(--pl-hairline-strong);
     color: var(--pl-stone);

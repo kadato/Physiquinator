@@ -142,10 +142,10 @@
     margin-top: 0;
 }
 
-.markdown-body ::deep h1 { font-size: 15px; }
+.markdown-body ::deep h1 { font-size: 16px; }
 .markdown-body ::deep h2 { font-size: 14px; }
-.markdown-body ::deep h3 { font-size: 13px; }
-.markdown-body ::deep h4 { font-size: 13px; }
+.markdown-body ::deep h3 { font-size: 14px; }
+.markdown-body ::deep h4 { font-size: 14px; }
 
 .markdown-body ::deep p {
     margin-bottom: 8px;

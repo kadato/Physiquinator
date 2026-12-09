@@ -5325,10 +5325,10 @@ html[data-theme-mode="light"] .ai-mode-tab--active .mud-icon-root {
   color: var(--pl-volt-fg) !important;
   fill: var(--pl-volt-fg) !important;
 }
-html[data-theme-mode="light"] .settings-tab:hover,
-html[data-theme-mode="light"] .exercise-metric-tab:hover,
+html[data-theme-mode="light"] .settings-tab:not(.settings-tab--active):hover,
+html[data-theme-mode="light"] .exercise-metric-tab:not(.exercise-metric-tab--active):hover,
 html[data-theme-mode="light"] .ai-quick-btn:hover,
-html[data-theme-mode="light"] .history-filter-chip:hover,
+html[data-theme-mode="light"] .history-filter-chip:not(.history-filter-chip--selected):hover,
 html[data-theme-mode="light"] .progress-exercise-card:hover {
   border-color: var(--pl-yellow) !important;
   color: var(--pl-yellow-text) !important;
@@ -8472,6 +8472,12 @@ html[data-theme-mode="light"] .ai-bridge-field .mud-input.mud-input-outlined {
 /* Global text wrapping safeguards for exercise names, plan items, and selects */
 .plan-exercise-row__name,
 .plan-card-name,
+.mud-select .mud-input.mud-input-outlined .mud-input-slot {
+  height: auto !important;
+  min-height: 52px !important;
+  padding-top: 14px !important;
+  padding-bottom: 14px !important;
+}
 .share-card__exercise-name,
 .history-detail-exercise-name,
 .exercise-name,

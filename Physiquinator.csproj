@@ -59,6 +59,11 @@
         <AndroidUseSharedRuntime>true</AndroidUseSharedRuntime>
         <AndroidLinkMode>None</AndroidLinkMode>
         <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+        <!-- Keep Debug Android installs isolated from the Release package ID so
+             local USB debugging never triggers a signature-mismatch uninstall or
+             wipes user data in dev.karoly.physiquinator. -->
+        <ApplicationId Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">dev.karoly.physiquinator.debug</ApplicationId>
+        <ApplicationTitle Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">Physiquinator Debug</ApplicationTitle>
 
         <!-- iOS optimizations -->
         <MtouchLink>None</MtouchLink>

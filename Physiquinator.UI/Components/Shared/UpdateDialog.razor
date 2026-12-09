@@ -1,5 +1,5 @@
+@using System.Globalization
 @using Markdig
-@using Markdig.Syntax
 @using Microsoft.Extensions.Logging
 @using Physiquinator.Core.Models
 @using Physiquinator.Core.Services
@@ -7,30 +7,45 @@
 @inject AppUpdateSettingsService AppUpdateSettings
 @inject ISnackbar Snackbar
 @inject ILogger<UpdateDialog> Logger
+@implements IDisposable
 
 <MudDialog>
     <TitleContent>
-        <div class="d-flex align-items-center gap-3">
-            <span class="dialog-title-icon-box" aria-hidden="true">
-                <MudIcon Icon="@Icons.Material.Filled.SystemUpdate" Size="Size.Medium" />
-            </span>
-            <div>
-                <MudText Typo="Typo.h6" Class="fw-bold">@("Update available")</MudText>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@VersionLine</MudText>
+        <div class="dialog-header-bar">
+            <div class="dialog-header-bar__left">
+                <span class="dialog-title-icon-box" aria-hidden="true">
+                    <MudIcon Icon="@Icons.Material.Filled.SystemUpdate" Size="Size.Small" />
+                </span>
+                <div class="update-dialog__title-block">
+                    <h2 class="dialog-header-bar__title">@("Update available")</h2>
+                    <div class="update-dialog__meta">
+                        <span class="update-dialog__version-tag">@CurrentVersionLabel</span>
+                        <span class="update-dialog__version-arrow" aria-hidden="true">-&gt;</span>
+                        <span class="update-dialog__version-tag update-dialog__version-tag--target">@TargetVersionLabel</span>
+                        @if (MetaSuffix is { Length: > 0 } metaSuffix)
+                        {
+                            <span class="update-dialog__meta-detail">@metaSuffix</span>
+                        }
+                        @if (Release.IsPrerelease)
+                        {
+                            <span class="update-dialog__badge">@("PRE-RELEASE")</span>
+                        }
+                    </div>
+                </div>
             </div>
         </div>
     </TitleContent>
     <DialogContent>
         <MudStack Spacing="3">
-            <MudText Typo="Typo.body1" Class="mud-text-secondary">
-                @("Version") <strong>@Release.Tag</strong> @("is ready to install. Your plans and history stay on this device and are not affected.")
+            <MudText Typo="Typo.body2" Class="update-dialog__summary">
+                @($"Release {TargetVersionLabel} is ready to install. Your plans and workout history stay on this device.")
             </MudText>
 
             @if (!string.IsNullOrWhiteSpace(Release.Notes))
             {
                 <div class="update-dialog__notes">
-                    <MudText Typo="Typo.overline" Class="mud-text-secondary update-dialog__notes-heading">@("What's new")</MudText>
-                    <div class="update-dialog__notes-body markdown-body">@((MarkupString)RenderedNotes)</div>
+                    <div class="update-dialog__notes-heading">@("What's new")</div>
+                    <div class="update-dialog__notes-body markdown-body" tabindex="0" aria-label="Release notes">@((MarkupString)_renderedNotes)</div>
                 </div>
             }
 
@@ -38,35 +53,66 @@
             {
                 @if (_downloading)
                 {
-                    <div class="update-dialog__progress">
-                        <MudProgressLinear Value="(int)(_downloadProgress * 100)" Color="Color.Primary" />
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                            @(string.Format("Downloading update… {0}%", Math.Round(_downloadProgress * 100)))
-                        </MudText>
+                    <div class="update-dialog__progress" role="status" aria-live="polite">
+                        <div class="update-dialog__progress-header">
+                            <span>@ProgressStatusText</span>
+                            <span class="update-dialog__progress-pct">@($"{_progressPercent}%")</span>
+                        </div>
+                        <MudProgressLinear Value="@_progressPercent"
+                                           Indeterminate="@(_progressPercent == 0)"
+                                           Color="Color.Primary"
+                                           aria-label="Update download progress"
+                                           aria-valuenow="@_progressPercent"
+                                           aria-valuemin="0"
+                                           aria-valuemax="100" />
                     </div>
+                }
+                else if (!string.IsNullOrWhiteSpace(_errorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="update-dialog__error">
+                        @($"Update failed: {_errorMessage}")
+                    </MudAlert>
                 }
             }
             else
             {
-                <MudAlert Severity="Severity.Info">
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
                     @("A newer version is available, but in-app updates are not supported on this platform.")
                 </MudAlert>
             }
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="NeverNotify" Disabled="_downloading">@("Don't ask again")</MudButton>
-        <MudButton OnClick="Close" Disabled="_downloading">@("Later")</MudButton>
-        @if (Downloadable)
-        {
-            <MudButton Color="Color.Primary"
-                       Variant="Variant.Filled"
-                       StartIcon="@Icons.Material.Filled.Download"
-                       Disabled="_downloading"
-                       OnClick="DownloadAsync">
-                @(_downloading ? "Downloading…" : "Download")
-            </MudButton>
-        }
+        <div class="update-dialog__actions">
+            <div class="update-dialog__primary-row">
+                <MudButton Variant="Variant.Outlined"
+                           Class="dialog-cancel-btn update-dialog__later"
+                           OnClick="Close"
+                           Disabled="_downloading">
+                    @("Later")
+                </MudButton>
+                @if (Downloadable)
+                {
+                    <MudButton Color="Color.Primary"
+                               Variant="Variant.Filled"
+                               Class="dialog-confirm-btn update-dialog__download"
+                               StartIcon="@DownloadButtonIcon"
+                               Disabled="_downloading"
+                               OnClick="DownloadAsync">
+                        @DownloadButtonLabel
+                    </MudButton>
+                }
+            </div>
+            @if (AppUpdateSettings.AutoCheckEnabled)
+            {
+                <button type="button"
+                        class="update-dialog__optout"
+                        disabled="@_downloading"
+                        @onclick="NeverNotify">
+                    @("Don't ask again")
+                </button>
+            }
+        </div>
     </DialogActions>
 </MudDialog>
 
@@ -83,60 +129,180 @@
     public string? DownloadUrl { get; set; }
 
     private bool _downloading;
-    private double _downloadProgress;
+    private int _progressPercent;
+    private string? _errorMessage;
+    private string? _cachedNotesSource;
+    private string _renderedNotes = string.Empty;
+    private CancellationTokenSource? _downloadCts;
 
     private static readonly MarkdownPipeline MarkdownPipeline = new MarkdownPipelineBuilder()
         .UseAdvancedExtensions()
         .DisableHtml()
         .Build();
 
-    private string RenderedNotes => Markdown.ToHtml(Release.Notes ?? string.Empty, MarkdownPipeline);
-
     private bool Downloadable => !string.IsNullOrEmpty(DownloadUrl);
 
-    private string VersionLine
+    private string CurrentVersionLabel => FormatVersionTag(GitHubRelease.FormatVersion(AppUpdateService.CurrentVersion));
+
+    private string TargetVersionLabel => FormatVersionTag(Release.Tag);
+
+    private string MetaSuffix
     {
         get
         {
-            var current = AppUpdateService.CurrentVersion;
-            var published = Release.PublishedAt is { } p ? $" · {UiDateFormats.LocalDateCompact(p.DateTime)}" : "";
-            return $"{current} to {Release.Tag}{published}";
+            var parts = new List<string>(2);
+            if (Release.PublishedAt is { } published)
+            {
+                parts.Add(UiDateFormats.LocalDateCompact(published.DateTime));
+            }
+            if (AssetSizeText is { } sizeText)
+            {
+                parts.Add(sizeText);
+            }
+            return string.Join(" · ", parts);
         }
+    }
+
+    private string? AssetSizeText
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(DownloadUrl))
+                return null;
+
+            GitHubReleaseAsset? asset = Release.Assets.FirstOrDefault(a =>
+                string.Equals(a.DownloadUrl, DownloadUrl, StringComparison.Ordinal));
+            if (asset is not { SizeBytes: > 0 } matched)
+                return null;
+
+            double megabytes = matched.SizeBytes / (1024d * 1024d);
+            return string.Format(CultureInfo.InvariantCulture, "{0:0.0} MB", megabytes);
+        }
+    }
+
+    private string ProgressStatusText => _progressPercent switch
+    {
+        0 => "Connecting to release server...",
+        >= 100 => "Opening installer...",
+        _ => "Downloading update..."
+    };
+
+    private string DownloadButtonIcon => string.IsNullOrWhiteSpace(_errorMessage)
+        ? Icons.Material.Filled.Download
+        : Icons.Material.Filled.Refresh;
+
+    private string DownloadButtonLabel
+    {
+        get
+        {
+            if (_downloading)
+                return $"Downloading {_progressPercent}%";
+
+            return string.IsNullOrWhiteSpace(_errorMessage) ? "Download" : "Retry";
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        var rawNotes = Release.Notes ?? string.Empty;
+        if (!string.Equals(_cachedNotesSource, rawNotes, StringComparison.Ordinal))
+        {
+            _cachedNotesSource = rawNotes;
+            _renderedNotes = string.IsNullOrWhiteSpace(rawNotes)
+                ? string.Empty
+                : Markdown.ToHtml(rawNotes, MarkdownPipeline);
+        }
+    }
+
+    private static string FormatVersionTag(string raw)
+    {
+        var trimmed = raw.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+            return trimmed;
+        return trimmed.StartsWith('v') || trimmed.StartsWith('V')
+            ? trimmed
+            : $"v{trimmed}";
     }
 
     private async Task DownloadAsync()
     {
-        if (!Downloadable)
+        if (!Downloadable || _downloading)
             return;
 
         _downloading = true;
-        _downloadProgress = 0;
-        await MudDialog.SetOptionsAsync(new DialogOptions { BackdropClick = false });
+        _progressPercent = 0;
+        _errorMessage = null;
+        _downloadCts?.Dispose();
+        var downloadCts = new CancellationTokenSource();
+        _downloadCts = downloadCts;
+        await SetDialogLockedAsync(locked: true);
         try
         {
             var progress = new Progress<double>(p =>
             {
-                _downloadProgress = p;
-                _ = InvokeAsync(StateHasChanged);
+                var nextPercent = Math.Clamp((int)Math.Round(p * 100), 0, 100);
+                if (nextPercent != _progressPercent)
+                {
+                    _progressPercent = nextPercent;
+                    _ = InvokeAsync(StateHasChanged);
+                }
             });
 
             var update = new UpdateCheckResult(Release, true, DownloadUrl);
-            await AppUpdateService.DownloadAndInstallAsync(update, progress);
-            Snackbar.Add("Update installed. The app will restart automatically.", Severity.Success);
+            await AppUpdateService.DownloadAndInstallAsync(update, progress, downloadCts.Token);
+            var successMessage = OperatingSystem.IsAndroid()
+                ? "Update downloaded. Confirm installation in the Android installer."
+                : "Update installed. The app will restart automatically.";
+            Snackbar.Add(successMessage, Severity.Success);
             MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (OperationCanceledException) when (downloadCts.IsCancellationRequested)
+        {
+            _downloading = false;
+            _progressPercent = 0;
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Update download failed");
-            Snackbar.Add(string.Format("Update failed: {0}", ex.Message), Severity.Error);
-            MudDialog.Close(DialogResult.Cancel());
+            _downloading = false;
+            _progressPercent = 0;
+            _errorMessage = ex.Message;
+            await SetDialogLockedAsync(locked: false);
+            await InvokeAsync(StateHasChanged);
+        }
+        finally
+        {
+            if (ReferenceEquals(_downloadCts, downloadCts))
+            {
+                _downloadCts = null;
+            }
+            downloadCts.Dispose();
         }
     }
+
+    public void Dispose()
+    {
+        _downloadCts?.Cancel();
+        _downloadCts?.Dispose();
+        _downloadCts = null;
+    }
+
+    private Task SetDialogLockedAsync(bool locked) => MudDialog.SetOptionsAsync(new DialogOptions
+    {
+        BackdropClick = !locked,
+        CloseOnEscapeKey = !locked,
+        CloseButton = !locked,
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true
+    });
 
     private void Close() => MudDialog.Close(DialogResult.Ok(false));
 
     private void NeverNotify()
     {
+        if (_downloading)
+            return;
+
         AppUpdateSettings.SetAutoCheckEnabled(false);
         Snackbar.Add("Automatic update checks are off.", Severity.Info);
         MudDialog.Close(DialogResult.Ok(false));

@@ -16,7 +16,20 @@ public sealed record GitHubRelease(
     public Version? Version => Version.TryParse(Tag.TrimStart('v', 'V'), out Version? parsed) ? parsed : null;
 
     /// <summary>True when this release is newer than the installed version.</summary>
-    public bool IsNewerThan(Version installed) => Version is { } release && release > installed;
+    public bool IsNewerThan(Version installed) =>
+        Version is { } release && Normalize(release) > Normalize(installed);
+
+    /// <summary>Formats a version without a trailing ".0" revision component when unset or zero.</summary>
+    public static string FormatVersion(Version version)
+    {
+        var build = Math.Max(0, version.Build);
+        return version.Revision > 0
+            ? $"{version.Major}.{version.Minor}.{build}.{version.Revision}"
+            : $"{version.Major}.{version.Minor}.{build}";
+    }
+
+    private static Version Normalize(Version version) =>
+        new(version.Major, version.Minor, Math.Max(0, version.Build), Math.Max(0, version.Revision));
 }
 
 /// <summary>Well-known asset file names published by the release pipeline.</summary>

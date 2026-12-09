@@ -139,6 +139,19 @@ public class AppUpdateServiceTests
         await Assert.ThrowsAsync<NotSupportedException>(() => sut.DownloadAndInstallAsync(update));
     }
 
+    [Fact]
+    public void GitHubRelease_FormatVersionAndFourPartComparison_BehaveConsistently()
+    {
+        var fourPartInstalled = new Version(1, 34, 0, 0);
+        var sameRelease = Release("v1.34.0");
+        var newerRelease = Release("v1.34.1");
+
+        Assert.Equal("1.34.0", GitHubRelease.FormatVersion(fourPartInstalled));
+        Assert.Equal("1.34.0.2", GitHubRelease.FormatVersion(new Version(1, 34, 0, 2)));
+        Assert.False(sameRelease.IsNewerThan(fourPartInstalled));
+        Assert.True(newerRelease.IsNewerThan(fourPartInstalled));
+    }
+
     private sealed class FakeReleaseClient(GitHubRelease? release) : IGitHubReleaseClient
     {
         private readonly GitHubRelease? _release = release;

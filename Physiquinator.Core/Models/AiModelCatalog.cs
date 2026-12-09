@@ -27,17 +27,20 @@ public static class AiModelCatalog
         ],
         [AiProviderType.OpenRouter] =
         [
-            new("anthropic/claude-3.7-sonnet", "Claude 3.7 Sonnet", "Advanced reasoning", "Recommended"),
-            new("anthropic/claude-3.5-haiku", "Claude 3.5 Haiku", "Fast and lightweight"),
-            new("google/gemini-2.0-flash-001", "Gemini 2.0 Flash", "Ultra-fast response"),
-            new("deepseek/deepseek-chat", "DeepSeek V3", "Powerful general assistant"),
-            new("meta-llama/llama-3.3-70b-instruct", "Llama 3.3 70B", "Open-weights intelligence"),
+            new("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5", "Flagship reasoning and coaching", "Recommended"),
+            new("anthropic/claude-haiku-5.5", "Claude Haiku 5.5", "Fast and lightweight", "Fast"),
+            new("google/gemini-3.8-flash", "Gemini 3.8 Flash", "Ultra-fast multimodal response", "Fast"),
+            new("google/gemini-4-hydrogen", "Gemini 4 Hydrogen", "High-capability reasoning and tools"),
+            new("deepseek/deepseek-v4.1-flash", "DeepSeek V4.1 Flash", "High-efficiency tool calling"),
+            new("meta-llama/llama-4-maverick", "Llama 4 Maverick", "Open-weights intelligence"),
         ],
         [AiProviderType.OpenAI] =
         [
-            new("gpt-4o", "GPT-4o", "Flagship multimodal intelligence", "Recommended"),
-            new("gpt-4o-mini", "GPT-4o Mini", "Fast and cost-effective"),
-            new("o3-mini", "o3-mini", "Advanced reasoning"),
+            new("gpt-6.2-sol", "GPT-6.2 Sol", "Balanced flagship for reasoning and tools", "Recommended"),
+            new("gpt-6-luna", "GPT-6 Luna", "Fast and cost-effective", "Fast"),
+            new("gpt-6.2-astra", "GPT-6.2 Astra", "Maximum reasoning capability", "Flagship"),
+            new("gpt-6.1-terra", "GPT-6.1 Terra", "Fast visual and agentic reasoning"),
+            new("gpt-4.1-mini", "GPT-4.1 Mini", "Lightweight long-context model"),
         ],
         [AiProviderType.Groq] =
         [
@@ -58,6 +61,26 @@ public static class AiModelCatalog
         if (ProviderModels.TryGetValue(provider, out var models))
             return models;
         return ProviderModels[AiProviderType.OpenCodeGo];
+    }
+
+    public static AiModelOption? Find(AiProviderType provider, string? modelId)
+    {
+        if (string.IsNullOrWhiteSpace(modelId))
+            return null;
+
+        var providerMatch = GetModelsForProvider(provider)
+            .FirstOrDefault(m => string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase));
+        if (providerMatch is not null)
+            return providerMatch;
+
+        foreach (var list in ProviderModels.Values)
+        {
+            var found = list.FirstOrDefault(m => string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase));
+            if (found is not null)
+                return found;
+        }
+
+        return null;
     }
 
     public static string GetModelDisplayName(string? modelId)

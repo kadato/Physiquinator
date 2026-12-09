@@ -165,4 +165,38 @@ public class OpenAiCompatibleClientTests
 
         Assert.Equal(["gpt-4o", "gpt-4o-mini"], models);
     }
+
+    [Fact]
+    public async Task GetAvailableModelsAsync_ParsesTopLevelArrayAndDeduplicates()
+    {
+        OpenAiCompatibleClient client = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""[{"id":"model-a"},{"id":"MODEL-A"},{"id":"model-b"}]""")
+        });
+
+        List<string> models = await client.GetAvailableModelsAsync(Settings());
+
+        Assert.Equal(["model-a", "model-b"], models);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, 401, "Unauthorized")]
+    [InlineData(HttpStatusCode.NotFound, 404, "not found")]
+    public async Task FetchAvailableModelsResultAsync_SurfacesHttpStatusAndGuidance(
+        HttpStatusCode statusCode,
+        int expectedCode,
+        string expectedText)
+    {
+        OpenAiCompatibleClient client = CreateClient(_ => new HttpResponseMessage(statusCode)
+        {
+            Content = new StringContent("""{"error":{"message":"bad request"}}""")
+        });
+
+        AiModelsFetchResult result = await client.FetchAvailableModelsResultAsync(Settings());
+
+        Assert.False(result.Success);
+        Assert.Equal(expectedCode, result.StatusCode);
+        Assert.Empty(result.Models);
+        Assert.Contains(expectedText, result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+    }
 }

@@ -1,6 +1,7 @@
 using Physiquinator.Core.Data;
 using Physiquinator.Core.Models;
 using Physiquinator.Core.Services;
+using Physiquinator.Core.Services.Ai;
 using Physiquinator.Core.Services.Ai.Tools;
 using System.Text.Json;
 using Xunit;
@@ -332,5 +333,28 @@ public class AiToolsTests
         Assert.Equal(2, sessions.GetArrayLength());
         Assert.Contains(sessions.EnumerateArray(), s => s.GetProperty("SessionId").GetString() == s1 && Math.Abs(s.GetProperty("BestWeightKg").GetDouble() - 100) < 0.001);
         Assert.Contains(sessions.EnumerateArray(), s => s.GetProperty("SessionId").GetString() == s2 && Math.Abs(s.GetProperty("BestWeightKg").GetDouble() - 110) < 0.001);
+    }
+
+    [Fact]
+    public async Task DeleteWorkoutPlanTool_ReturnsNotFound_WhenPlanDoesNotExist()
+    {
+        (AppDatabase _, WorkoutPlanRepository _, WorkoutHistoryRepository _, WorkoutPlanService? planService, UserProfileService _) = CreateTestContext();
+        var tool = new DeleteWorkoutPlanTool(planService);
+
+        var responseJson = await tool.ExecuteAsync(JsonSerializer.Serialize(new { planId = Guid.NewGuid().ToString() }));
+
+        using var doc = JsonDocument.Parse(responseJson);
+        Assert.False(doc.RootElement.GetProperty("success").GetBoolean());
+        Assert.Contains("not found", doc.RootElement.GetProperty("error").GetString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void RequiresConfirmation_MatchesDestructiveToolsAndPlanExerciseOverwrites()
+    {
+        Assert.True(AiToolRegistry.RequiresConfirmation("delete_workout_plan", "{}"));
+        Assert.True(AiToolRegistry.RequiresConfirmation("delete_bodyweight_entry", "{}"));
+        Assert.True(AiToolRegistry.RequiresConfirmation("update_workout_plan", """{"planId":"1","exercises":[]}"""));
+        Assert.False(AiToolRegistry.RequiresConfirmation("update_workout_plan", """{"planId":"1","name":"Renamed"}"""));
+        Assert.False(AiToolRegistry.RequiresConfirmation("get_workout_plans", "{}"));
     }
 }

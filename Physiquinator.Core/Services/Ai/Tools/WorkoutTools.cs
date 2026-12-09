@@ -175,8 +175,14 @@ public sealed class DeleteWorkoutPlanTool(WorkoutPlanService planService) : IAiT
             return planIdError!;
         }
 
+        WorkoutPlan? existing = await planService.GetPlanAsync(planId);
+        if (existing is null)
+        {
+            return JsonSerializer.Serialize(new { success = false, error = $"Workout plan with ID {planId} not found." });
+        }
+
         await planService.DeletePlanAsync(planId);
-        return JsonSerializer.Serialize(new { success = true, message = $"Deleted workout plan with ID {planId}." });
+        return JsonSerializer.Serialize(new { success = true, message = $"Deleted workout plan '{existing.Name}' ({planId})." });
     }
 }
 

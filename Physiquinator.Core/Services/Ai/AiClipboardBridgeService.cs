@@ -28,14 +28,6 @@ public sealed partial class AiClipboardBridgeService(
 
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
 
-#pragma warning disable IDE0028 // The with(comparer) collection syntax needs preview language; keep the stable-compatible spelling.
-    private static readonly HashSet<string> DestructiveTools = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "delete_workout_plan",
-        "delete_bodyweight_entry"
-    };
-#pragma warning restore IDE0028
-
     public async Task<string> GeneratePromptAsync(string userGoal, AiBridgePromptOptions? options = null)
     {
         options ??= new AiBridgePromptOptions();
@@ -380,7 +372,7 @@ public sealed partial class AiClipboardBridgeService(
         var resolvedToolName = ResolveToolAlias(dto.Tool);
         var toolFound = toolRegistry.TryGetTool(resolvedToolName, out IAiTool? tool);
         var argsJson = dto.Arguments.ValueKind != JsonValueKind.Undefined ? dto.Arguments.GetRawText() : "{}";
-        var isDestructive = DestructiveTools.Contains(resolvedToolName);
+        var isDestructive = AiToolRegistry.IsDestructiveTool(resolvedToolName);
 
         if (!toolFound || tool == null)
         {

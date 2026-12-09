@@ -21,6 +21,12 @@ public sealed class StreamingChatChunk : AiChatResponseBase
     public string DeltaContent { get; set; } = string.Empty;
 }
 
+public sealed record AiModelsFetchResult(
+    List<string> Models,
+    bool Success,
+    int? StatusCode = null,
+    string? ErrorMessage = null);
+
 
 public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAiCompatibleClient>? logger = null)
 {
@@ -33,6 +39,19 @@ public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAi
 
     public async Task<List<string>> GetAvailableModelsAsync(AiProviderSettings settings, CancellationToken cancellationToken = default)
     {
+        try
+        {
+            AiModelsFetchResult result = await FetchAvailableModelsResultAsync(settings, cancellationToken).ConfigureAwait(false);
+            return result.Models;
+        }
+        catch (OperationCanceledException)
+        {
+            return [];
+        }
+    }
+
+    public async Task<AiModelsFetchResult> FetchAvailableModelsResultAsync(AiProviderSettings settings, CancellationToken cancellationToken = default)
+    {
         var modelsUrl = GetModelsUrl(settings.GetEffectiveBaseUrl());
         try
         {
@@ -41,40 +60,92 @@ public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAi
             AddAuthenticationHeader(request, settings);
             AddProviderHeaders(request, settings);
 
-            HttpResponseMessage httpResponse = await httpClient.SendAsync(request, cancellationToken);
+            HttpResponseMessage httpResponse = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
             if (!httpResponse.IsSuccessStatusCode)
             {
-                logger?.LogWarning("Models request to {ModelsUrl} failed with HTTP {StatusCode}.", modelsUrl, (int)httpResponse.StatusCode);
-                return [];
+                var statusCode = (int)httpResponse.StatusCode;
+                logger?.LogWarning("Models request to {ModelsUrl} failed with HTTP {StatusCode}.", modelsUrl, statusCode);
+                var errBody = await httpResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                var message = FormatModelsHttpError(statusCode, httpResponse.ReasonPhrase, errBody);
+                return new AiModelsFetchResult([], false, statusCode, message);
             }
 
-            var json = await httpResponse.Content.ReadAsStringAsync(cancellationToken);
-            return ParseModelsJson(json);
+            var json = await httpResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            List<string> parsed = ParseModelsJson(json);
+            return new AiModelsFetchResult(parsed, true, (int)httpResponse.StatusCode, null);
         }
         catch (OperationCanceledException ex)
         {
             logger?.LogWarning(ex, "Models request to {ModelsUrl} was cancelled.", modelsUrl);
-            return [];
+            if (cancellationToken.IsCancellationRequested)
+                throw;
+
+            return new AiModelsFetchResult([], false, null, "Request timed out while fetching models.");
+        }
+        catch (JsonException ex)
+        {
+            logger?.LogWarning(ex, "Models response from {ModelsUrl} was not valid JSON.", modelsUrl);
+            return new AiModelsFetchResult([], false, null, "Provider returned an invalid JSON model list.");
         }
         catch (Exception ex)
         {
             logger?.LogError(ex, "Failed to load available models from {ModelsUrl}.", modelsUrl);
-            return [];
+            return new AiModelsFetchResult([], false, null, ex.Message);
         }
+    }
+
+    private static string FormatModelsHttpError(int statusCode, string? reasonPhrase, string body)
+    {
+        var detail = ExtractErrorDetail(body);
+        return statusCode switch
+        {
+            401 => $"Unauthorized (HTTP 401): verify your API key. ({detail})",
+            403 => $"Forbidden (HTTP 403): API key lacks access to /models. ({detail})",
+            404 => $"Models endpoint not found (HTTP 404): verify Base URL does not end with /chat/completions.",
+            _ => $"HTTP {statusCode} ({reasonPhrase}): {detail}"
+        };
     }
 
     private static List<string> ParseModelsJson(string json)
     {
         using var doc = JsonDocument.Parse(json);
-        if (!doc.RootElement.TryGetProperty("data", out JsonElement dataElem) || dataElem.ValueKind != JsonValueKind.Array)
+        JsonElement root = doc.RootElement;
+        JsonElement listElement;
+        var propertyName = "id";
+
+        if (root.ValueKind == JsonValueKind.Array)
+        {
+            listElement = root;
+        }
+        else if (root.TryGetProperty("data", out JsonElement dataElem) && dataElem.ValueKind == JsonValueKind.Array)
+        {
+            listElement = dataElem;
+        }
+        else if (root.TryGetProperty("models", out JsonElement modelsElem) && modelsElem.ValueKind == JsonValueKind.Array)
+        {
+            listElement = modelsElem;
+            propertyName = "name";
+        }
+        else
         {
             return [];
         }
 
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var modelList = new List<string>();
-        foreach (JsonElement item in dataElem.EnumerateArray())
+        foreach (JsonElement item in listElement.EnumerateArray())
         {
-            if (item.TryGetProperty("id", out JsonElement idP) && idP.ValueKind == JsonValueKind.String && idP.GetString() is { Length: > 0 } idStr)
+            if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } strId && seen.Add(strId))
+            {
+                modelList.Add(strId);
+                continue;
+            }
+
+            if (item.ValueKind != JsonValueKind.Object)
+                continue;
+
+            var extracted = TryExtractModelId(item, propertyName);
+            if (extracted is { Length: > 0 } idStr && seen.Add(idStr))
             {
                 modelList.Add(idStr);
             }
@@ -82,14 +153,26 @@ public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAi
         return modelList;
     }
 
+    private static string? TryExtractModelId(JsonElement item, string fallbackProperty)
+    {
+        if (item.TryGetProperty("id", out JsonElement idElem) && idElem.ValueKind == JsonValueKind.String)
+            return idElem.GetString();
+
+        if (item.TryGetProperty(fallbackProperty, out JsonElement nameElem) && nameElem.ValueKind == JsonValueKind.String)
+            return nameElem.GetString();
+
+        return null;
+    }
+
     public async IAsyncEnumerable<StreamingChatChunk> StreamChatCompletionAsync(
         AiProviderSettings settings,
         List<AiChatMessage> messageHistory,
         object? toolsSchema = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        [EnumeratorCancellation] CancellationToken cancellationToken = default,
+        int? maxTokens = null)
     {
         var endpointUrl = GetChatCompletionsUrl(settings.GetEffectiveBaseUrl());
-        using HttpRequestMessage request = BuildHttpRequest(endpointUrl, settings, messageHistory, toolsSchema);
+        using HttpRequestMessage request = BuildHttpRequest(endpointUrl, settings, messageHistory, toolsSchema, maxTokens);
 
         HttpResponseMessage? response = null;
         string? connectionError = null;
@@ -183,7 +266,8 @@ public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAi
         string endpointUrl,
         AiProviderSettings settings,
         List<AiChatMessage> messageHistory,
-        object? toolsSchema)
+        object? toolsSchema,
+        int? maxTokens)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, endpointUrl);
         AddAuthenticationHeader(request, settings);
@@ -195,6 +279,11 @@ public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAi
             ["messages"] = FormatMessagesPayload(messageHistory),
             ["stream"] = true
         };
+
+        if (maxTokens is int limit && limit > 0)
+        {
+            requestBody["max_tokens"] = limit;
+        }
 
         if (toolsSchema != null)
         {

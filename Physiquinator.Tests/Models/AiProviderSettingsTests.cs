@@ -29,6 +29,19 @@ public class AiProviderSettingsTests
         Assert.Equal("muse-spark-1.3-contributor", AiProviderSettings.GetDefaultModel(AiProviderType.OpenCode));
     }
 
+    [Theory]
+    [InlineData(AiProviderType.OpenAI)]
+    [InlineData(AiProviderType.OpenRouter)]
+    [InlineData(AiProviderType.OpenCode)]
+    [InlineData(AiProviderType.OpenCodeGo)]
+    [InlineData(AiProviderType.Groq)]
+    [InlineData(AiProviderType.OllamaLocal)]
+    public void Preset_default_model_exists_in_curated_catalog(AiProviderType provider)
+    {
+        var defaultModel = AiProviderSettings.GetDefaultModel(provider);
+        Assert.NotNull(AiModelCatalog.Find(provider, defaultModel));
+    }
+
     [Fact]
     public void Base_url_never_includes_chat_completions_suffix()
     {

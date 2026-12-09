@@ -67,13 +67,13 @@ public class AiProviderSettings
     {
         return provider switch
         {
-            AiProviderType.OpenAI => "gpt-4o-mini",
-            AiProviderType.OpenRouter => "anthropic/claude-3.7-sonnet",
+            AiProviderType.OpenAI => "gpt-6-luna",
+            AiProviderType.OpenRouter => "anthropic/claude-sonnet-5.5",
             AiProviderType.OpenCode => "muse-spark-1.3-contributor",
             AiProviderType.OpenCodeGo => "muse-spark-1.3-contributor",
             AiProviderType.Groq => "llama-3.3-70b-versatile",
             AiProviderType.OllamaLocal => "llama3.2",
-            _ => "gpt-4o-mini"
+            _ => "gpt-6-luna"
         };
     }
 

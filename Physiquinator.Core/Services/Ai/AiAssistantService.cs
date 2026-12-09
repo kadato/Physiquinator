@@ -15,6 +15,7 @@ public sealed class AiAssistantService(
     TimeProvider? time = null)
 {
     private const int MaxPersistedMessages = 50;
+    private const int MaxApiHistoryMessages = 60;
     private const int StreamingNotifyIntervalMs = 50;
 
     private readonly List<AiChatMessage> _messages = RestoreHistory(preferences, userProfileService);
@@ -30,6 +31,12 @@ public sealed class AiAssistantService(
     private ReadOnlyCollection<AiChatMessage>? _messagesView;
 
     public event Action? OnMessagesChanged;
+
+    /// <summary>Name of the tool currently running or awaiting confirmation, if any.</summary>
+    public string? ActiveToolName { get; private set; }
+
+    /// <summary>Human-readable status of the in-flight tool execution, if any.</summary>
+    public string? ActiveToolStatus { get; private set; }
 
     /// <summary>
     /// Live read-only view of <see cref="_messages"/>. Cached so screen reads
@@ -80,10 +87,16 @@ public sealed class AiAssistantService(
         preferences.Set(PreferenceKeys.AiSystemPrompt, settings.CustomSystemPrompt);
     }
 
-    public Task<List<string>> FetchAvailableModelsAsync()
+    public Task<List<string>> FetchAvailableModelsAsync(CancellationToken cancellationToken = default)
     {
         AiProviderSettings settings = GetSettings();
-        return client.GetAvailableModelsAsync(settings, CancellationToken.None);
+        return client.GetAvailableModelsAsync(settings, cancellationToken);
+    }
+
+    public Task<AiModelsFetchResult> FetchAvailableModelsResultAsync(CancellationToken cancellationToken = default)
+    {
+        AiProviderSettings settings = GetSettings();
+        return client.FetchAvailableModelsResultAsync(settings, cancellationToken);
     }
 
     public async Task<(bool Success, string Message)> TestConnectionAsync(CancellationToken cancellationToken = default)
@@ -94,14 +107,12 @@ public sealed class AiAssistantService(
             return (false, "AI not configured. Enable the assistant and enter an API key in Settings.");
         }
 
-        var systemMessage = BuildSystemMessage(settings);
         var testHistory = new List<AiChatMessage>
         {
-            systemMessage,
             new()
             {
                 Role = AiMessageRole.User,
-                Content = "Hello! Respond with a brief 1-sentence confirmation that connection is successful.",
+                Content = "Reply with OK.",
                 Timestamp = _time.GetLocalNow().LocalDateTime
             }
         };
@@ -111,7 +122,12 @@ public sealed class AiAssistantService(
             var contentBuilder = new StringBuilder();
             string? errorMessage = null;
 
-            await foreach (StreamingChatChunk chunk in client.StreamChatCompletionAsync(settings, testHistory, null, cancellationToken))
+            await foreach (StreamingChatChunk chunk in client.StreamChatCompletionAsync(
+                settings,
+                testHistory,
+                toolsSchema: null,
+                cancellationToken: cancellationToken,
+                maxTokens: 16))
             {
                 if (chunk.IsError)
                 {
@@ -133,7 +149,7 @@ public sealed class AiAssistantService(
             var content = contentBuilder.ToString().Trim();
             if (string.IsNullOrWhiteSpace(content))
             {
-                return (true, "Connected — no content returned.");
+                return (true, "Connected (no text returned).");
             }
 
             return (true, content);
@@ -155,6 +171,7 @@ public sealed class AiAssistantService(
         _turnCts?.Cancel();
         _messages.Clear();
         _apiHistory = [];
+        ClearActiveToolStatus();
         preferences.Set(GetChatHistoryKey(), string.Empty);
         OnMessagesChanged?.Invoke();
     }
@@ -170,10 +187,16 @@ public sealed class AiAssistantService(
         _messages.Clear();
         _messages.AddRange(RestoreHistory(preferences, userProfileService));
         _apiHistory = [];
+        ClearActiveToolStatus();
         OnMessagesChanged?.Invoke();
     }
 
-    public async Task SendUserMessageAsync(string userPrompt)
+    public Task SendUserMessageAsync(string userPrompt) =>
+        SendUserMessageAsync(userPrompt, confirmToolAsync: null);
+
+    public async Task SendUserMessageAsync(
+        string userPrompt,
+        Func<AiToolCallInfo, Task<bool>>? confirmToolAsync)
     {
         if (string.IsNullOrWhiteSpace(userPrompt)) return;
 
@@ -190,7 +213,7 @@ public sealed class AiAssistantService(
         var turnCts = new CancellationTokenSource();
         _turnCts = turnCts;
 
-        Task turn = ExecuteUserTurnAsync(userPrompt, turnCts.Token);
+        Task turn = ExecuteUserTurnAsync(userPrompt, confirmToolAsync, turnCts.Token);
         _inFlightTurn = turn;
         try
         {
@@ -248,7 +271,10 @@ public sealed class AiAssistantService(
         }
     }
 
-    private async Task ExecuteUserTurnAsync(string userPrompt, CancellationToken cancellationToken)
+    private async Task ExecuteUserTurnAsync(
+        string userPrompt,
+        Func<AiToolCallInfo, Task<bool>>? confirmToolAsync,
+        CancellationToken cancellationToken)
     {
         AddUserMessage(userPrompt);
         AiChatMessage assistantMessage = AddInitialAssistantMessage();
@@ -266,7 +292,7 @@ public sealed class AiAssistantService(
             _apiHistory = BuildApiMessageHistory(settings);
             var toolsSchema = toolRegistry.GetOpenAiToolsSchema();
 
-            await ExecuteConversationLoopAsync(settings, toolsSchema, assistantMessage, cancellationToken);
+            await ExecuteConversationLoopAsync(settings, toolsSchema, assistantMessage, confirmToolAsync, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -277,7 +303,10 @@ public sealed class AiAssistantService(
         }
     }
 
-    public async Task RegenerateLastResponseAsync()
+    public Task RegenerateLastResponseAsync() =>
+        RegenerateLastResponseAsync(confirmToolAsync: null);
+
+    public async Task RegenerateLastResponseAsync(Func<AiToolCallInfo, Task<bool>>? confirmToolAsync)
     {
         var lastAssistantIndex = _messages.FindLastIndex(m => m.Role == AiMessageRole.Assistant);
         if (lastAssistantIndex < 0 || _inFlightTurn is { IsCompleted: false })
@@ -288,9 +317,10 @@ public sealed class AiAssistantService(
             _messages.RemoveAt(lastAssistantIndex);
         if (lastUserIndex >= 0)
             _messages.RemoveAt(lastUserIndex);
+        _apiHistory = [];
         OnMessagesChanged?.Invoke();
         if (!string.IsNullOrWhiteSpace(prompt))
-            await SendUserMessageAsync(prompt);
+            await SendUserMessageAsync(prompt, confirmToolAsync);
     }
 
 
@@ -333,6 +363,7 @@ public sealed class AiAssistantService(
         AiProviderSettings settings,
         object? toolsSchema,
         AiChatMessage currentAssistantMessage,
+        Func<AiToolCallInfo, Task<bool>>? confirmToolAsync,
         CancellationToken cancellationToken)
     {
         const int maxToolLoops = 5;
@@ -368,7 +399,12 @@ public sealed class AiAssistantService(
             assistantMsg.ToolCalls = executedToolCalls;
             OnMessagesChanged?.Invoke();
 
-            await ProcessToolExecutionsAsync(assistantMsg.Content, assistantMsg.ReasoningContent, executedToolCalls);
+            await ProcessToolExecutionsAsync(
+                assistantMsg.Content,
+                assistantMsg.ReasoningContent,
+                executedToolCalls,
+                confirmToolAsync,
+                cancellationToken);
 
             assistantMsg = AddInitialAssistantMessage();
         }
@@ -505,7 +541,9 @@ public sealed class AiAssistantService(
     private async Task ProcessToolExecutionsAsync(
         string assistantContent,
         string reasoningContent,
-        List<AiToolCallInfo> toolCalls)
+        List<AiToolCallInfo> toolCalls,
+        Func<AiToolCallInfo, Task<bool>>? confirmToolAsync,
+        CancellationToken cancellationToken)
     {
         _apiHistory.Add(new AiChatMessage
         {
@@ -518,7 +556,36 @@ public sealed class AiAssistantService(
 
         foreach (AiToolCallInfo toolCall in toolCalls)
         {
-            var toolResultJson = await toolRegistry.ExecuteToolAsync(toolCall.Name, toolCall.ArgumentsJson);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            string toolResultJson;
+            try
+            {
+                if (RequiresConfirmation(toolCall) && confirmToolAsync != null)
+                {
+                    SetActiveToolStatus(toolCall.Name, $"Waiting for confirmation: {FormatToolDisplayName(toolCall.Name)}…");
+                    var approved = await confirmToolAsync(toolCall);
+                    if (approved)
+                    {
+                        SetActiveToolStatus(toolCall.Name, $"Running {FormatToolDisplayName(toolCall.Name)}…");
+                        toolResultJson = await toolRegistry.ExecuteToolAsync(toolCall.Name, toolCall.ArgumentsJson);
+                    }
+                    else
+                    {
+                        toolResultJson = JsonSerializer.Serialize(new { success = false, cancelled = true, error = "User declined this action." });
+                    }
+                }
+                else
+                {
+                    SetActiveToolStatus(toolCall.Name, $"Running {FormatToolDisplayName(toolCall.Name)}…");
+                    toolResultJson = await toolRegistry.ExecuteToolAsync(toolCall.Name, toolCall.ArgumentsJson);
+                }
+            }
+            finally
+            {
+                ClearActiveToolStatus();
+            }
+
             _apiHistory.Add(new AiChatMessage
             {
                 Role = AiMessageRole.Tool,
@@ -528,6 +595,66 @@ public sealed class AiAssistantService(
                 Timestamp = _time.GetLocalNow().LocalDateTime
             });
         }
+
+        TrimApiHistory(_apiHistory);
+    }
+
+    private void SetActiveToolStatus(string toolName, string status)
+    {
+        ActiveToolName = toolName;
+        ActiveToolStatus = status;
+        OnMessagesChanged?.Invoke();
+    }
+
+    private void ClearActiveToolStatus()
+    {
+        if (ActiveToolName is null && ActiveToolStatus is null)
+            return;
+
+        ActiveToolName = null;
+        ActiveToolStatus = null;
+        OnMessagesChanged?.Invoke();
+    }
+
+    private static bool RequiresConfirmation(AiToolCallInfo toolCall) =>
+        AiToolRegistry.RequiresConfirmation(toolCall.Name, toolCall.ArgumentsJson);
+
+    private static string FormatToolDisplayName(string toolName) => toolName switch
+    {
+        "get_workout_plans" => "Get workout plans",
+        "create_workout_plan" => "Create workout plan",
+        "update_workout_plan" => "Update workout plan",
+        "delete_workout_plan" => "Delete workout plan",
+        "log_bodyweight" or "log_bodyweight_entry" => "Log bodyweight",
+        "delete_bodyweight_entry" => "Delete bodyweight entry",
+        "get_workout_history_stats" => "Get workout stats",
+        "get_bodyweight_history" => "Get bodyweight history",
+        _ => string.Join(" ", toolName.Split('_', StringSplitOptions.RemoveEmptyEntries))
+    };
+
+    private static void TrimApiHistory(List<AiChatMessage> history)
+    {
+        if (history.Count <= MaxApiHistoryMessages)
+            return;
+
+        var firstNonSystem = history[0].Role == AiMessageRole.System ? 1 : 0;
+        var startIndex = history.Count - MaxApiHistoryMessages;
+        if (startIndex <= firstNonSystem)
+            return;
+
+        // Advance past any orphaned tool responses or assistant tool-call turns
+        // so we never send a Tool message without its preceding Assistant ToolCalls.
+        while (startIndex < history.Count)
+        {
+            AiChatMessage candidate = history[startIndex];
+            if (candidate.Role == AiMessageRole.User)
+                break;
+            startIndex++;
+        }
+
+        var removeCount = startIndex - firstNonSystem;
+        if (removeCount > 0 && startIndex < history.Count)
+            history.RemoveRange(firstNonSystem, removeCount);
     }
 
 
@@ -591,12 +718,24 @@ public sealed class AiAssistantService(
                 });
             }
 
+            TrimApiHistory(fresh);
             return fresh;
         }
 
-        // First conversation turn: build from visible messages, excluding in-progress/error messages
+        // First turn after startup or profile reload: build from visible messages without
+        // orphaned ToolCalls metadata (tool result rows are not persisted in _messages).
         var apiMessages = new List<AiChatMessage> { systemMessage };
-        apiMessages.AddRange(_messages.Where(m => !m.IsThinking && !m.IsError));
+        foreach (AiChatMessage msg in _messages.Where(m => !m.IsThinking && !m.IsError))
+        {
+            apiMessages.Add(new AiChatMessage
+            {
+                Role = msg.Role,
+                Content = msg.Content,
+                ReasoningContent = msg.ReasoningContent,
+                Timestamp = msg.Timestamp
+            });
+        }
+        TrimApiHistory(apiMessages);
         return apiMessages;
     }
 }

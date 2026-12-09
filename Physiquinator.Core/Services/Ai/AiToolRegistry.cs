@@ -4,7 +4,40 @@ namespace Physiquinator.Core.Services.Ai;
 
 public sealed class AiToolRegistry(IEnumerable<IAiTool> tools)
 {
+    private static readonly HashSet<string> DestructiveTools = new(
+        ["delete_workout_plan", "delete_bodyweight_entry"],
+        StringComparer.OrdinalIgnoreCase);
+
     private readonly Dictionary<string, IAiTool> _toolsByName = tools.ToDictionary(t => t.Name, StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsDestructiveTool(string toolName) =>
+        !string.IsNullOrWhiteSpace(toolName) && DestructiveTools.Contains(toolName);
+
+    /// <summary>
+    /// Returns true when invoking <paramref name="toolName"/> deletes data or overwrites an existing plan's exercise list.
+    /// </summary>
+    public static bool RequiresConfirmation(string toolName, string? argumentsJson)
+    {
+        if (IsDestructiveTool(toolName))
+            return true;
+
+        if (!string.Equals(toolName, "update_workout_plan", StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(argumentsJson))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(argumentsJson);
+            return doc.RootElement.TryGetProperty("exercises", out JsonElement exercises)
+                && exercises.ValueKind == JsonValueKind.Array;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 
     public IEnumerable<IAiTool> GetAllTools() => _toolsByName.Values;
 

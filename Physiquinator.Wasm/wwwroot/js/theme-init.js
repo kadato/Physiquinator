@@ -6,7 +6,7 @@
     const isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     let theme;
     if (preference === "system") {
-        theme = isDark ? "dark" : "light";
+        theme = isDark ? "tokyo-night" : "tokyo-night-light";
     } else {
         theme = preference;
     }

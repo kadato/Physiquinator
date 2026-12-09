@@ -4,7 +4,7 @@
     var key = "physiquinator-theme-preference";
     var preference = localStorage.getItem(key) || "system";
     var isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    var theme = preference === "system" ? (isDark ? "dark" : "light") : preference;
+    var theme = preference === "system" ? (isDark ? "tokyo-night" : "tokyo-night-light") : preference;
     var lightThemes = { "light": 1, "tokyo-night-light": 1, "solarized-light": 1, "github-light": 1 };
     var mode = lightThemes[theme] ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", theme);

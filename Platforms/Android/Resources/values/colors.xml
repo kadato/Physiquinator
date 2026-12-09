@@ -5,9 +5,9 @@
     <color name="colorAccent">#7aa2f7</color>
     <color name="maui_splash_icon_color">#10111A</color>
     <color name="maui_splash_shadow_color">#414770</color>
-    <color name="maui_splash_color">#E6E2D0</color>
+    <color name="maui_splash_color">#D5D6DB</color>
     <color name="maui_splash_plate_color">#FAFF00</color>
     <!-- Window background painted after the splash and before the WebView
          paints. Without it the window shows the platform default gray. -->
-    <color name="maui_window_background">#E6E2D0</color>
+    <color name="maui_window_background">#D5D6DB</color>
 </resources>

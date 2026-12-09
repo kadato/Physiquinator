@@ -135,7 +135,7 @@
 
     const getPreference = () => localStorage.getItem(storageKey) || "system";
     const getSystemTheme = () =>
-        window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        window.matchMedia("(prefers-color-scheme: dark)").matches ? "tokyo-night" : "tokyo-night-light";
     const resolveEffective = (preference) =>
         preference === "system" ? getSystemTheme() : preference;
 
@@ -163,7 +163,7 @@
             if (!mediaQuery) {
                 mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
                 mediaListener = (event) => {
-                    const next = event.matches ? "dark" : "light";
+                    const next = event.matches ? "tokyo-night" : "tokyo-night-light";
                     if (getPreference() === "system") {
                         applyTheme(next);
                         notify(next);

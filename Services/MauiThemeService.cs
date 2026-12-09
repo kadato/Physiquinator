@@ -20,14 +20,14 @@ public sealed class MauiThemeService(
             AppTheme requested = Application.Current.RequestedTheme;
             if (requested == AppTheme.Dark)
             {
-                return ThemePreference.Dark;
+                return ThemePreference.TokyoNight;
             }
             if (requested == AppTheme.Light)
             {
-                return ThemePreference.Light;
+                return ThemePreference.TokyoNightLight;
             }
         }
-        return ThemePreference.Dark;
+        return ThemePreference.TokyoNight;
     }
 
     protected override void ApplyAppThemeOverride()

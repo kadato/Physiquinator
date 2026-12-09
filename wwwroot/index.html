@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" id="theme-color-meta" content="#0E0F17" />
+    <meta name="theme-color" id="theme-color-meta" content="#1A1B26" />
     <title>Physiquinator</title>
     <base href="/" />
     <link rel="preload" href="_content/Physiquinator.UI/fonts/DepartureMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
@@ -16,7 +16,7 @@
             const isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
             let theme;
             if (preference === "system") {
-                theme = isDark ? "dark" : "light";
+                theme = isDark ? "tokyo-night" : "tokyo-night-light";
             } else {
                 theme = preference;
             }
@@ -31,12 +31,18 @@
         })();
     </script>
     <style>
-        html[data-theme-mode="dark"] body,
+        html[data-theme-mode="dark"] body {
+            background-color: #1A1B26 !important;
+            color: #C0CAF5;
+        }
+        html[data-theme-mode="light"] body {
+            background-color: #D5D6DB !important;
+            color: #343B58;
+        }
         html[data-theme="dark"] body {
             background-color: #0E0F17 !important;
             color: #C0CAF5;
         }
-        html[data-theme-mode="light"] body,
         html[data-theme="light"] body {
             background-color: #E6E2D0 !important;
             color: #1A1B26;
@@ -72,7 +78,7 @@
             padding: 2rem;
             box-sizing: border-box;
             text-align: center;
-            background-color: #0E0F17;
+            background-color: #1A1B26;
             color: #C0CAF5;
             min-height: 100vh;
             min-height: 100dvh;
@@ -88,7 +94,7 @@
             height: min(68vmin, 320px);
             display: block;
         }
-        html[data-theme-mode="light"] .app-splash { color: #1A1B26; }
+        html[data-theme-mode="light"] .app-splash { color: #343B58; background-color: #D5D6DB; }
         /* Per-theme splash paper: the pre-paint boot script already resolved
            data-theme, so the HTML splash matches the Blazor splash
            (var(--pl-paper)) and the app content exactly - one continuous

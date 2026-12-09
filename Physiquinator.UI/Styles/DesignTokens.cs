@@ -55,9 +55,9 @@ public static class DesignTokens
         public const string Ink = "#C0CAF5";
         public const string Stone = "#8C9CC4";
         public const string Hairline = "#292E42";
-        public const string HairlineStrong = "#414868";
+        public const string HairlineStrong = "#646E9B";
         public const string Chip = "#24283B";
-        public const string Chip2 = "#414868";
+        public const string Chip2 = "#2D324A";
         public const string VoltFill = "#FAFF00";
         public const string VoltFg = "#1A1B26";
         public const string Yellow = "#E0AF68";
@@ -111,13 +111,13 @@ public static class DesignTokens
     public static class TokyoNightLight
     {
         public const string Paper = "#D5D6DB";
-        public const string Paper2 = "#CBCCD1";
+        public const string Paper2 = "#E1E2E7";
         public const string Ink = "#343B58";
         public const string Stone = "#444A6B";
-        public const string Hairline = "#B4B5B9";
-        public const string HairlineStrong = "#9699A3";
-        public const string Chip = "#CBCCD1";
-        public const string Chip2 = "#B4B5B9";
+        public const string Hairline = "#A6AAB8";
+        public const string HairlineStrong = "#646B8C";
+        public const string Chip = "#E9E9EC";
+        public const string Chip2 = "#DCDEE4";
         public const string VoltFill = "#005A8A";
         public const string VoltFg = "#FFFFFF";
         public const string Yellow = "#5A4000";
@@ -337,6 +337,7 @@ public static class DesignTokens
         "github-light" => new(GithubLight.Paper, GithubLight.Paper2, GithubLight.Ink, GithubLight.Stone, GithubLight.Hairline, GithubLight.HairlineStrong, GithubLight.Chip, GithubLight.Chip2, GithubLight.VoltFill, GithubLight.VoltFg, GithubLight.Yellow, GithubLight.Purple, GithubLight.Cyan, GithubLight.Magenta, GithubLight.Success, GithubLight.Error),
         "night-owl" => new(NightOwl.Paper, NightOwl.Paper2, NightOwl.Ink, NightOwl.Stone, NightOwl.Hairline, NightOwl.HairlineStrong, NightOwl.Chip, NightOwl.Chip2, NightOwl.VoltFill, NightOwl.VoltFg, NightOwl.Yellow, NightOwl.Purple, NightOwl.Cyan, NightOwl.Magenta, NightOwl.Success, NightOwl.Error),
         "light" => new(Light.Paper, Light.Paper2, Light.Ink, Light.Stone, Light.Hairline, Light.HairlineStrong, Light.Chip, Light.Chip2, Light.VoltFill, Light.VoltFg, Light.Yellow, Light.Purple, Light.Cyan, Light.Magenta, Light.Success, Light.Error),
-        _ => new(Dark.Paper, Dark.Paper2, Dark.Ink, Dark.Stone, Dark.Hairline, Dark.HairlineStrong, Dark.Chip, Dark.Chip2, Dark.VoltFill, Dark.VoltFg, Dark.Yellow, Dark.Purple, Dark.Cyan, Dark.Magenta, Dark.Success, Dark.Error),
+        "dark" => new(Dark.Paper, Dark.Paper2, Dark.Ink, Dark.Stone, Dark.Hairline, Dark.HairlineStrong, Dark.Chip, Dark.Chip2, Dark.VoltFill, Dark.VoltFg, Dark.Yellow, Dark.Purple, Dark.Cyan, Dark.Magenta, Dark.Success, Dark.Error),
+        _ => new(TokyoNight.Paper, TokyoNight.Paper2, TokyoNight.Ink, TokyoNight.Stone, TokyoNight.Hairline, TokyoNight.HairlineStrong, TokyoNight.Chip, TokyoNight.Chip2, TokyoNight.VoltFill, TokyoNight.VoltFg, TokyoNight.Yellow, TokyoNight.Purple, TokyoNight.Cyan, TokyoNight.Magenta, TokyoNight.Success, TokyoNight.Error),
     };
 }

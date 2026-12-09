@@ -26,8 +26,8 @@ public class ThemeService : IAsyncDisposable, IThemeInitialization
         Preference = ReadStoredPreference();
     }
 
-    /// <summary>Resolves the OS-level appearance. Base returns dark. MAUI subclasses read the app theme.</summary>
-    protected virtual string GetSystemTheme() => ThemePreference.Dark;
+    /// <summary>Resolves the OS-level appearance. Base returns Tokyo Night. MAUI subclasses read the app theme.</summary>
+    protected virtual string GetSystemTheme() => ThemePreference.TokyoNight;
 
     /// <summary>Pushes the current preference to the platform shell (no-op by default).</summary>
     protected virtual void ApplyAppThemeOverride()

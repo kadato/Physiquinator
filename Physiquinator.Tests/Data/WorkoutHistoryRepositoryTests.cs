@@ -336,6 +336,106 @@ public class WorkoutHistoryRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetLastCompletedSessionSetMetricsByExerciseAsync_IgnoresUnendedAndPartialSessions()
+    {
+        var plan = new WorkoutPlan
+        {
+            Id = Guid.NewGuid(),
+            Name = "Push",
+            Exercises =
+            [
+                new ExercisePlan { Name = "Bench", SetCount = 2, Order = 0, DefaultReps = 8, DefaultWeightKg = 60 },
+                new ExercisePlan { Name = "Press", SetCount = 2, Order = 1, DefaultReps = 10, DefaultWeightKg = 40 }
+            ]
+        };
+        var snapshot = System.Text.Json.JsonSerializer.Serialize(plan);
+
+        // Ended but incomplete. The session never logs Press set 1.
+        var partialId = await _sut.BeginSessionAsync(plan.Id, plan.Name, snapshot);
+        await _sut.LogSetAsync(partialId, 0, "Bench", 0, reps: 8, weightKg: 70);
+        await _sut.LogSetAsync(partialId, 0, "Bench", 1, reps: 8, weightKg: 70);
+        await _sut.LogSetAsync(partialId, 1, "Press", 0, reps: 10, weightKg: 45);
+        await _sut.EndSessionAsync(partialId);
+
+        // Unended session even if all sets were logged
+        var openId = await _sut.BeginSessionAsync(plan.Id, plan.Name, snapshot);
+        await _sut.LogSetAsync(openId, 0, "Bench", 0, reps: 9, weightKg: 72.5);
+        await _sut.LogSetAsync(openId, 0, "Bench", 1, reps: 9, weightKg: 72.5);
+        await _sut.LogSetAsync(openId, 1, "Press", 0, reps: 10, weightKg: 47.5);
+        await _sut.LogSetAsync(openId, 1, "Press", 1, reps: 10, weightKg: 47.5);
+
+        IReadOnlyDictionary<string, IReadOnlyDictionary<int, LastSetMetrics>> map =
+            await _sut.GetLastCompletedSessionSetMetricsByExerciseAsync(plan);
+
+        Assert.Empty(map);
+    }
+
+    [Fact]
+    public async Task GetLastCompletedSessionSetMetricsByExerciseAsync_FallsBackToOlderFullyCompletedSession()
+    {
+        var plan = new WorkoutPlan
+        {
+            Id = Guid.NewGuid(),
+            Name = "Push",
+            Exercises =
+            [
+                new ExercisePlan { Name = "Bench", SetCount = 2, Order = 0, DefaultReps = 8, DefaultWeightKg = 60 }
+            ]
+        };
+        var snapshot = System.Text.Json.JsonSerializer.Serialize(plan);
+
+        var completedId = await _sut.BeginSessionAsync(plan.Id, plan.Name, snapshot);
+        await _sut.LogSetAsync(completedId, 0, "Bench", 0, reps: 8, weightKg: 70);
+        await _sut.LogSetAsync(completedId, 0, "Bench", 1, reps: 6, weightKg: 75);
+        await _sut.EndSessionAsync(completedId);
+
+        var partialNewerId = await _sut.BeginSessionAsync(plan.Id, plan.Name, snapshot);
+        await _sut.LogSetAsync(partialNewerId, 0, "Bench", 0, reps: 12, weightKg: 50);
+        await _sut.EndSessionAsync(partialNewerId);
+
+        var currentId = await _sut.BeginSessionAsync(plan.Id, plan.Name, snapshot);
+
+        IReadOnlyDictionary<string, IReadOnlyDictionary<int, LastSetMetrics>> map =
+            await _sut.GetLastCompletedSessionSetMetricsByExerciseAsync(plan, currentId);
+
+        Assert.Single(map);
+        Assert.Equal(70, map["Bench"][0].WeightKg);
+        Assert.Equal(8, map["Bench"][0].Reps);
+        Assert.Equal(75, map["Bench"][1].WeightKg);
+        Assert.Equal(6, map["Bench"][1].Reps);
+    }
+
+    [Fact]
+    public async Task GetLastCompletedSessionSetMetricsByExerciseAsync_UsesSnapshotWhenCurrentPlanAddedSets()
+    {
+        var plan = new WorkoutPlan
+        {
+            Id = Guid.NewGuid(),
+            Name = "Push",
+            Exercises =
+            [
+                new ExercisePlan { Name = "Bench", SetCount = 2, Order = 0, DefaultReps = 8, DefaultWeightKg = 60 }
+            ]
+        };
+        var snapshot = System.Text.Json.JsonSerializer.Serialize(plan);
+
+        var completedId = await _sut.BeginSessionAsync(plan.Id, plan.Name, snapshot);
+        await _sut.LogSetAsync(completedId, 0, "Bench", 0, reps: 8, weightKg: 70);
+        await _sut.LogSetAsync(completedId, 0, "Bench", 1, reps: 8, weightKg: 72.5);
+        await _sut.EndSessionAsync(completedId);
+
+        // User later adds a 3rd set to the plan
+        plan.Exercises[0].SetCount = 3;
+
+        IReadOnlyDictionary<string, IReadOnlyDictionary<int, LastSetMetrics>> map =
+            await _sut.GetLastCompletedSessionSetMetricsByExerciseAsync(plan);
+
+        Assert.Single(map);
+        Assert.Equal(2, map["Bench"].Count);
+        Assert.Equal(72.5, map["Bench"][1].WeightKg);
+    }
+
+    [Fact]
     public void TryParsePlanSnapshot_ReturnsNull_ForInvalidJson() => Assert.Null(WorkoutHistoryRepository.TryParsePlanSnapshot("{not json"));
 
     [Fact]

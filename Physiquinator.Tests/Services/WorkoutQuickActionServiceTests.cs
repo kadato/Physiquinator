@@ -267,4 +267,44 @@ public class WorkoutQuickActionServiceTests : IAsyncLifetime
 
         Assert.Empty(session.CompletedSets);
     }
+
+    [Fact]
+    public async Task LogNextSetAsync_seeds_from_last_set_of_same_exercise_when_no_past_completed_workout()
+    {
+        (WorkoutSessionService _, WorkoutQuickActionService? actions, var sessionId) = await BuildAsync(SamplePlan());
+
+        await actions.LogNextSetAsync(72.5, 6);
+        await actions.LogNextSetAsync();
+
+        IReadOnlyList<WorkoutSetLogEntity> logged = await _history.GetSetsForSessionAsync(sessionId);
+        Assert.Equal(2, logged.Count);
+        Assert.Equal(72.5, logged[1].WeightKg);
+        Assert.Equal(6, logged[1].Reps);
+    }
+
+    [Fact]
+    public async Task LogNextSetAsync_uses_past_completed_workout_metrics_when_available()
+    {
+        WorkoutPlan plan = SamplePlan();
+        var snapshot = System.Text.Json.JsonSerializer.Serialize(plan);
+        var pastId = await _history.BeginSessionAsync(plan.Id, plan.Name, snapshot);
+        await _history.LogSetAsync(pastId, 0, "Bench press", 0, reps: 10, weightKg: 70);
+        await _history.LogSetAsync(pastId, 0, "Bench press", 1, reps: 8, weightKg: 75);
+        await _history.LogSetAsync(pastId, 0, "Bench press", 2, reps: 6, weightKg: 80);
+        await _history.LogSetAsync(pastId, 1, "Dips", 0, reps: 12, weightKg: 0);
+        await _history.LogSetAsync(pastId, 1, "Dips", 1, reps: 10, weightKg: 0);
+        await _history.EndSessionAsync(pastId);
+
+        (WorkoutSessionService _, WorkoutQuickActionService? actions, var sessionId) = await BuildAsync(plan);
+
+        await actions.LogNextSetAsync();
+        await actions.LogNextSetAsync();
+
+        IReadOnlyList<WorkoutSetLogEntity> logged = await _history.GetSetsForSessionAsync(sessionId);
+        Assert.Equal(2, logged.Count);
+        Assert.Equal(70, logged[0].WeightKg);
+        Assert.Equal(10, logged[0].Reps);
+        Assert.Equal(75, logged[1].WeightKg);
+        Assert.Equal(8, logged[1].Reps);
+    }
 }

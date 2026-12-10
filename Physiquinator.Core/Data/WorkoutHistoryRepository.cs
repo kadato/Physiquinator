@@ -70,10 +70,17 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
 
     private sealed class LastSessionSetMetricsRow
     {
+        public int ExerciseIndex { get; set; }
         public string ExerciseName { get; set; } = "";
         public int SetIndex { get; set; }
         public int? Reps { get; set; }
         public double? WeightKg { get; set; }
+    }
+
+    private sealed class SessionCandidateRow
+    {
+        public string Id { get; set; } = "";
+        public string? PlanSnapshotJson { get; set; }
     }
 
     private sealed class StringValueRow
@@ -942,8 +949,75 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
               )",
             planIdStr, excludeSessionId, excludeSessionId);
 
+        return BuildSetMetricsByExercise(rows);
+    }
+
+    /// <summary>
+    /// Returns reps and weight by set index for each exercise in the most
+    /// recent fully completed earlier session of <paramref name="plan"/>.
+    /// A session counts as fully completed when it ended and logged every
+    /// planned set. The method excludes <paramref name="excludeSessionId"/>.
+    /// The method returns an empty map when no past session of the routine
+    /// was fully completed.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<int, LastSetMetrics>>> GetLastCompletedSessionSetMetricsByExerciseAsync(
+        WorkoutPlan plan,
+        string? excludeSessionId = null)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        await _db.EnsureInitializedAsync();
+
+        var planIdStr = plan.Id.ToString();
+        List<SessionCandidateRow> candidates = await _db.Database.QueryAsync<SessionCandidateRow>(
+            @"SELECT Id, PlanSnapshotJson
+              FROM WorkoutSessionLogs
+              WHERE WorkoutPlanId = ? AND EndedAtUtc IS NOT NULL AND (? IS NULL OR Id != ?)
+              ORDER BY StartedAtUtc DESC, Id DESC",
+            planIdStr, excludeSessionId, excludeSessionId);
+
+        foreach (SessionCandidateRow candidate in candidates)
+        {
+            List<LastSessionSetMetricsRow> rows = await _db.Database.QueryAsync<LastSessionSetMetricsRow>(
+                @"SELECT ExerciseIndex, ExerciseName, SetIndex, Reps, WeightKg
+                  FROM WorkoutSetLogs
+                  WHERE SessionId = ?",
+                candidate.Id);
+
+            WorkoutPlan expectedPlan = TryParsePlanSnapshot(candidate.PlanSnapshotJson) ?? plan;
+            if (IsSessionFullyCompleted(expectedPlan, rows))
+                return BuildSetMetricsByExercise(rows);
+        }
+
+        return new Dictionary<string, IReadOnlyDictionary<int, LastSetMetrics>>(StringComparer.Ordinal);
+    }
+
+    private static bool IsSessionFullyCompleted(WorkoutPlan expectedPlan, IReadOnlyList<LastSessionSetMetricsRow> rows)
+    {
+        if (expectedPlan.Exercises.Count == 0 || rows.Count == 0)
+            return false;
+
+        var logged = new HashSet<(int ExerciseIndex, int SetIndex)>(rows.Count);
+        foreach (LastSessionSetMetricsRow row in rows)
+            logged.Add((row.ExerciseIndex, row.SetIndex));
+
+        for (var e = 0; e < expectedPlan.Exercises.Count; e++)
+        {
+            var totalSets = expectedPlan.Exercises[e].TotalSetCount;
+            for (var s = 0; s < totalSets; s++)
+            {
+                if (!logged.Contains((e, s)))
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static Dictionary<string, IReadOnlyDictionary<int, LastSetMetrics>> BuildSetMetricsByExercise(
+        List<LastSessionSetMetricsRow> rows)
+    {
         var result = new Dictionary<string, IReadOnlyDictionary<int, LastSetMetrics>>(rows.Count, StringComparer.Ordinal);
-        foreach (var row in rows)
+        foreach (LastSessionSetMetricsRow row in rows)
         {
             if (!result.TryGetValue(row.ExerciseName, out var setDict))
             {

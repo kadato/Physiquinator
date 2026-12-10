@@ -57,16 +57,41 @@ public sealed class WorkoutQuickActionService(
         if (setIndex < 0)
             return new QuickActionResult(QuickActionStatus.NothingToLog);
 
-        double? loggedWeight = weightKg ?? exercise.DefaultWeightKg ?? 0.0;
-        int? loggedReps = Math.Max(1, reps ?? exercise.DefaultReps ?? DefaultReps);
+        // Persist to the open session for this plan, not whichever session is
+        // newest across all plans after a crash or a backup import.
+        WorkoutSessionLogEntity? open = await history.GetInProgressSessionForPlanAsync(plan.Id);
+
+        double? fallbackWeight = null;
+        int? fallbackReps = null;
+        if (weightKg == null || reps == null)
+        {
+            IReadOnlyDictionary<string, IReadOnlyDictionary<int, LastSetMetrics>> lastCompleted =
+                await history.GetLastCompletedSessionSetMetricsByExerciseAsync(plan, open?.Id);
+            if (lastCompleted.TryGetValue(exercise.Name, out IReadOnlyDictionary<int, LastSetMetrics>? bySet)
+                && bySet.TryGetValue(setIndex, out LastSetMetrics? historyMetrics))
+            {
+                fallbackWeight = historyMetrics.WeightKg;
+                fallbackReps = historyMetrics.Reps;
+            }
+            else if (open != null)
+            {
+                IReadOnlyList<WorkoutSetLogEntity> openSets = await history.GetSetsForSessionAsync(open.Id);
+                WorkoutSetLogEntity? lastSameExercise = openSets.LastOrDefault(s => s.ExerciseIndex == exerciseIndex);
+                if (lastSameExercise != null)
+                {
+                    fallbackWeight = lastSameExercise.WeightKg;
+                    fallbackReps = lastSameExercise.Reps;
+                }
+            }
+        }
+
+        double? loggedWeight = weightKg ?? fallbackWeight ?? exercise.DefaultWeightKg ?? 0.0;
+        int? loggedReps = Math.Max(1, reps ?? fallbackReps ?? exercise.DefaultReps ?? DefaultReps);
 
         // Completing the last set ends the workout. Stop any running rest.
         if (session.WouldCompleteWorkout(exerciseIndex, setIndex))
             session.SkipRest();
 
-        // Persist to the open session for this plan, not whichever session is
-        // newest across all plans after a crash or a backup import.
-        WorkoutSessionLogEntity? open = await history.GetInProgressSessionForPlanAsync(plan.Id);
         if (open != null)
             await history.LogSetAsync(open.Id, exerciseIndex, exercise.Name, setIndex, loggedReps, loggedWeight, isWarmup: setIndex < exercise.WarmupSetCount);
 

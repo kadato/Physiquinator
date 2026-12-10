@@ -118,7 +118,7 @@ const viewports = [
   { name: 'iphone-375', width: 375, height: 667 },
 ];
 
-test.describe('Mobile Overlay & Component Layout Audit', () => {
+test.describe('Mobile overlay and component layout audit', () => {
   for (const vp of viewports) {
     test.describe(`Viewport: ${vp.name} (${vp.width}px)`, () => {
       test('MudAlert with long unbroken error string does not overflow viewport', async ({ page }) => {
@@ -190,6 +190,120 @@ test.describe('Mobile Overlay & Component Layout Audit', () => {
         const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(scrollWidth).toBeLessThanOrEqual(vp.width);
       });
+    });
+  }
+});
+
+function renderPlanEditorHtml(exerciseName) {
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <style>
+    ${mudCss}
+    ${tokensCss}
+    ${overridesCss}
+  </style>
+</head>
+<body data-theme-mode="dark" style="margin: 0; padding: 16px; background: #141624;">
+  <div class="plan-page" style="width: 100%; max-width: 640px; box-sizing: border-box;">
+    <div class="plan-exercise-list">
+      <div class="plan-exercise-row mud-paper mud-elevation-1">
+        <div class="plan-exercise-row__main">
+          <button type="button" class="plan-exercise-handle" aria-label="Drag to reorder">::</button>
+          <button type="button" class="plan-exercise-row__body">
+            <span class="plan-exercise-row__index">1</span>
+            <span class="plan-exercise-row__text">
+              <span class="plan-exercise-row__name">
+                <span>${exerciseName}</span>
+              </span>
+              <span class="plan-exercise-row__summary">
+                <span class="plan-exercise-row__metric"><span class="plan-exercise-row__metric-value">4</span><span class="plan-exercise-row__metric-unit">sets</span></span>
+                <span class="plan-exercise-row__metric plan-exercise-row__metric--warmup"><span class="plan-exercise-row__metric-value">2</span><span class="plan-exercise-row__metric-unit">warm-up</span></span>
+                <span class="plan-exercise-row__metric"><span class="plan-exercise-row__metric-value">10</span><span class="plan-exercise-row__metric-unit">reps</span></span>
+                <span class="plan-exercise-row__metric plan-exercise-row__metric--weight"><span class="plan-exercise-row__metric-value">60</span><span class="plan-exercise-row__metric-unit">kg</span></span>
+                <span class="plan-exercise-row__metric"><span class="plan-exercise-row__metric-value">90s</span><span class="plan-exercise-row__metric-unit">rest</span></span>
+              </span>
+            </span>
+          </button>
+        </div>
+        <div class="plan-exercise-row__actions">
+          <div class="plan-exercise-row__menu">
+            <button type="button" class="mud-button-root mud-icon-button" aria-label="Actions">...</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <form class="plan-add-exercise">
+      <div class="mud-select mud-autocomplete">
+        <div class="mud-input-control mud-select plan-add-exercise__input">
+          <div class="mud-input-control-input-container">
+            <div class="mud-input mud-input-outlined mud-input-adorned-end mud-shrink mud-typography-subtitle1 mud-select-input">
+              <input class="mud-input-slot mud-input-root mud-input-root-outlined mud-input-root-adorned-end mud-select-input" id="new-exercise-input" type="text" placeholder="Add exercise…">
+              <div class="mud-input-slot mud-input-root mud-input-root-outlined mud-input-root-adorned-end mud-select-input" style="display:none" tabindex="-1"></div>
+              <div class="mud-input-adornment mud-input-adornment-end">
+                <button class="mud-button-root mud-icon-button mud-icon-button-edge-end mud-input-adornment-icon-button" type="button" aria-label="Toggle"></button>
+              </div>
+              <fieldset class="mud-input-outlined-border"></fieldset>
+            </div>
+          </div>
+        </div>
+      </div>
+      <button type="submit" class="mud-button-root mud-button mud-button-filled plan-add-exercise__btn">Add</button>
+    </form>
+  </div>
+</body>
+</html>
+  `;
+}
+
+test.describe('Plan editor mobile layout and dropdown placeholder audit', () => {
+  for (const vp of viewports) {
+    test(`Autocomplete keeps hidden slot hidden and displays full placeholder on ${vp.name} (${vp.width}px)`, async ({ page }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.setContent(renderPlanEditorHtml('Deficit Romanian Deadlift with Extra Long Resistance Band (Single Leg)'));
+
+      const metrics = await page.evaluate(() => {
+        const input = document.querySelector('#new-exercise-input');
+        const mudInput = input.closest('.mud-input');
+        const hiddenSlot = mudInput.querySelector('div.mud-input-slot');
+        const ador = mudInput.querySelector('.mud-input-adornment');
+        const inputRect = input.getBoundingClientRect();
+        const mudInputRect = mudInput.getBoundingClientRect();
+        const adorRect = ador.getBoundingClientRect();
+
+        const cs = getComputedStyle(input);
+        const phCs = getComputedStyle(input, '::placeholder');
+        const contentW = inputRect.width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.font = `${phCs.fontWeight || cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const phWidth = ctx.measureText(input.getAttribute('placeholder') || '').width;
+
+        const row = document.querySelector('.plan-exercise-row');
+        const nameEl = document.querySelector('.plan-exercise-row__name');
+
+        return {
+          hiddenSlotDisplay: getComputedStyle(hiddenSlot).display,
+          inputWidth: inputRect.width,
+          expectedMinInputWidth: mudInputRect.width - adorRect.width - 12,
+          contentW,
+          phWidth,
+          rowRight: row.getBoundingClientRect().right,
+          nameScrollWidth: nameEl.scrollWidth,
+          nameClientWidth: nameEl.clientWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+        };
+      });
+
+      expect(metrics.hiddenSlotDisplay).toBe('none');
+      expect(metrics.inputWidth).toBeGreaterThanOrEqual(metrics.expectedMinInputWidth);
+      expect(metrics.phWidth).toBeLessThanOrEqual(metrics.contentW);
+      expect(metrics.rowRight).toBeLessThanOrEqual(vp.width);
+      expect(metrics.nameScrollWidth).toBeLessThanOrEqual(metrics.nameClientWidth + 1);
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(vp.width);
     });
   }
 });

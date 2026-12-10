@@ -1,6 +1,5 @@
 @page "/history/exercise-progress/{PlanId:guid}/{ExerciseName}"
 @using System.Globalization
-@using MudBlazor.Charts
 @inject WorkoutHistoryRepository HistoryRepo
 @inject WorkoutPlanService PlanService
 @inject NavigationManager Navigation
@@ -131,13 +130,13 @@ else
                                 EmptyMessage="@("Log sets to see the chart.")"
                                 Class="pa-3 exercise-progress-chart">
                 <div class="exercise-progress-chart__plot">
-                    <MudChart T="double"
-                              ChartType="ChartType.Line"
-                              ChartSeries="@_chartSeries"
-                              ChartLabels="@_chartLabels"
-                              ChartOptions="@_chartOptions"
-                              Width="100%"
-                              Height="@_chartHeightPx" />
+                    <ProgressLineChart Series="@_chartSeries"
+                                       PointLabels="@_chartPointLabels"
+                                       YMin="@_chartYMin"
+                                       YMax="@_chartYMax"
+                                       FormatYTick="@ChartAxisScale.FormatCompactTick"
+                                       FormatValue="@FormatChartValue"
+                                       ShowMarkers="@(_chartPointLabels.Length <= 16)" />
                 </div>
                 @if (IsUsingArbitraryBodyweight && (_metric == ChartMetric.Volume || _metric == ChartMetric.BestWeight))
                 {
@@ -290,13 +289,12 @@ else
     private bool _isLoadingMore;
     private ExerciseProgressRange _range = ExerciseProgressRange.Last30;
     private ChartMetric _metric = ChartMetric.Volume;
-    private string[] _chartLabels = Array.Empty<string>();
-    private ChartSeriesList _chartSeries = [];
-    private LineChartOptions _chartOptions = new();
-    private string _chartHeightPx = "200px";
+    private string[] _chartPointLabels = Array.Empty<string>();
+    private List<ProgressChartSeries> _chartSeries = [];
+    private double _chartYMin;
+    private double _chartYMax = 10;
     private HashSet<string> _prSessionIds = [];
 
-    private const int MaxChartAxisLabels = 6;
     private double? _bodyweightKg;
     private double? _bodyweightPercent;
     private WorkoutSessionLogEntity? _fromSession;
@@ -568,7 +566,7 @@ else
     {
         if (_rows.Count == 0)
         {
-            _chartLabels = Array.Empty<string>();
+            _chartPointLabels = Array.Empty<string>();
             _chartSeries = [];
             _prSessionIds = [];
             _hasChartData = false;
@@ -576,94 +574,43 @@ else
         }
 
         var count = _rows.Count;
-        var dates = new DateTime[count];
+        var labels = new string[count];
         var values = new double[count];
         var hasPositive = false;
         for (var i = 0; i < count; i++)
         {
             var row = _rows[count - 1 - i];
-            dates[i] = row.StartedAtUtc;
+            labels[i] = UiDateFormats.LocalDateChartAxis(row.StartedAtUtc);
             var v = GetMetricValue(row);
             values[i] = v;
             if (v > 0) hasPositive = true;
         }
         _hasChartData = hasPositive;
+        _chartPointLabels = labels;
 
-        _chartLabels = SparseChartLabelBuilder.BuildLabels(
-            dates,
-            UiDateFormats.LocalDateChartAxis,
-            MaxChartAxisLabels);
-
-        _chartSeries = new ChartSeriesList
-        {
-            new ChartSeries<double>
-            {
-                Name = GetSeriesName(),
-                Data = values
-            }
-        };
+        _chartSeries =
+        [
+            new ProgressChartSeries(GetSeriesName(), values)
+        ];
 
         var maxValue = values.Max();
-        var minValue = values.Where(v => v > 0).DefaultIfEmpty(0).Min();
-        var rotateXLabels = count > 4;
-        if (count <= 2)
-            _chartHeightPx = "180px";
-        else if (rotateXLabels)
-            _chartHeightPx = "220px";
-        else
-            _chartHeightPx = "200px";
+        var positiveValues = values.Where(v => v > 0).ToArray();
+        var minPositive = positiveValues.Length > 0 ? positiveValues.Min() : 0;
 
-        // Useful range: keep zero baseline for volume/reps, hug data for weight.
-        ChartAxisScale.Scale? axisScale;
-        if (_metric == ChartMetric.BestWeight && minValue > 0 && maxValue > 0)
+        if (_metric == ChartMetric.BestWeight && minPositive > 0 && maxValue > 0)
         {
-            var range = maxValue - minValue;
-            if (range <= 0)
-            {
-                // Single unique value: show a small window around it.
-                var pad = Math.Max(1, Math.Ceiling(maxValue * 0.05));
-                var tightMax = maxValue + pad;
-                axisScale = ChartAxisScale.SuggestYAxis(tightMax);
-                // Shift down after rounding so min hugs data on mobile.
-                var tightMin = Math.Max(0, ChartAxisScale.SuggestYAxisMin(minValue));
-                // MudBlazor has no YAxisSuggestedMin, so bake the window into the tick step and mark zero not required.
-                // Use the tighter max; min will auto-hug because RequireZero is false and we keep step small.
-                axisScale = new ChartAxisScale.Scale(axisScale.Value.TickStep, axisScale.Value.Max - (axisScale.Value.Max - tightMax) + pad);
-                _ = tightMin;
-            }
-            else if (range / Math.Max(1, maxValue) < 0.35)
-            {
-                // High base with small variation like 80 to 82 kg: tighten max to just above data.
-                var target = maxValue * 1.06;
-                axisScale = ChartAxisScale.SuggestYAxis(target);
-                // If suggested max wastes >40% of space, clamp to a tighter max.
-                var paddedRange = (maxValue - minValue) * 1.5 + 2;
-                var tightMax = minValue + paddedRange;
-                var tightScale = ChartAxisScale.SuggestYAxis(tightMax);
-                if (axisScale.Value.Max > tightMax * 1.25)
-                    axisScale = tightScale;
-            }
-            else
-            {
-                axisScale = maxValue > 0 ? ChartAxisScale.SuggestYAxis(maxValue) : null;
-            }
+            var rangeScale = ChartAxisScale.SuggestYAxisRange(minPositive, maxValue);
+            _chartYMin = rangeScale.Min;
+            _chartYMax = rangeScale.Max;
         }
         else
         {
-            axisScale = maxValue > 0 ? ChartAxisScale.SuggestYAxis(maxValue) : null;
+            var axisScale = maxValue > 0
+                ? ChartAxisScale.SuggestYAxis(maxValue)
+                : new ChartAxisScale.Scale(2.5, 10);
+            _chartYMin = 0;
+            _chartYMax = axisScale.Max;
         }
-
-        var isWeightMetric = _metric == ChartMetric.BestWeight || _metric == ChartMetric.Volume;
-        _chartOptions = new LineChartOptions
-        {
-            YAxisRequireZeroPoint = _metric == ChartMetric.Volume || _metric == ChartMetric.TotalReps || _metric == ChartMetric.TotalTime,
-            ShowDataMarkers = count <= 12,
-            MaxNumYAxisTicks = 4,
-            YAxisTicks = axisScale is { } s ? Math.Max(1, (int)Math.Ceiling(s.TickStep)) : 1,
-            YAxisToStringFunc = isWeightMetric ? FormatWeightTick : FormatYAxisTick,
-            YAxisSuggestedMax = axisScale?.Max,
-            XAxisLabelRotation = rotateXLabels ? -35 : 0
-        };
     }
 
     private bool IsPrSession(string sessionId) => _prSessionIds.Contains(sessionId);
@@ -700,11 +647,16 @@ else
         };
     }
 
-    private static string FormatYAxisTick(double value) =>
-        value.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
-
-    private static string FormatWeightTick(double value) =>
-        value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    private string FormatChartValue(double value)
+    {
+        var unitSuffix = ExerciseWeightFormatter.UnitSuffix(WeightUnitService.Current);
+        return _metric switch
+        {
+            ChartMetric.BestWeight or ChartMetric.Volume => $"{value.ToString("0.#", CultureInfo.InvariantCulture)} {unitSuffix}",
+            ChartMetric.TotalTime => $"{value.ToString("0", CultureInfo.InvariantCulture)}s",
+            _ => value.ToString("0", CultureInfo.InvariantCulture)
+        };
+    }
 
     private string FormatBestWeight(double? weight) =>
         ExerciseWeightFormatter.FormatEffectiveWeight(weight, EffectiveBodyweightKg, _bodyweightPercent, WeightUnitService.Current, _logType);

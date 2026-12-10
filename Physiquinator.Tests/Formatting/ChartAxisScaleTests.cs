@@ -55,4 +55,34 @@ public class ChartAxisScaleTests
         var max = ChartAxisScale.SuggestYAxisMax(50);
         Assert.True(max > min);
     }
+
+    [Fact]
+    public void SuggestYAxisRange_BodyweightBand_StaysTightAroundData()
+    {
+        var range = ChartAxisScale.SuggestYAxisRange(84.1, 90.5);
+        Assert.True(range.Min <= 84.1);
+        Assert.True(range.Max >= 90.5);
+        Assert.True(range.Max - range.Min <= 16);
+        Assert.Equal(range.Max, range.Min + range.TickStep * 4, precision: 4);
+    }
+
+    [Fact]
+    public void SuggestYAxisRange_FlatSeries_ProducesVisibleBand()
+    {
+        var range = ChartAxisScale.SuggestYAxisRange(80, 80);
+        Assert.True(range.Min < 80);
+        Assert.True(range.Max > 80);
+    }
+
+    [Theory]
+    [InlineData(0, "0")]
+    [InlineData(750, "750")]
+    [InlineData(1000, "1k")]
+    [InlineData(2500, "2.5k")]
+    [InlineData(4000, "4k")]
+    [InlineData(84.5, "84.5")]
+    public void FormatCompactTick_FormatsCleanly(double value, string expected)
+    {
+        Assert.Equal(expected, ChartAxisScale.FormatCompactTick(value));
+    }
 }

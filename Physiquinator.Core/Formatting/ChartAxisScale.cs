@@ -15,6 +15,51 @@ public static class ChartAxisScale
     /// so charts render labels like 0 / 2.5k / 5k instead of 960 / 1280.</summary>
     public readonly record struct Scale(double TickStep, double Max);
 
+    /// <summary>Tighter [Min, Max] window split into <c>divisions</c> equal round steps
+    /// for series whose baseline sits well above zero, such as bodyweight and best weight.</summary>
+    public readonly record struct RangeScale(double Min, double Max, double TickStep);
+
+    public static RangeScale SuggestYAxisRange(double minValue, double maxValue, int divisions = 4)
+    {
+        divisions = Math.Clamp(divisions, 2, 8);
+        if (maxValue <= 0)
+            return new RangeScale(0, 10, 2.5);
+
+        var span = maxValue - minValue;
+        double padLow;
+        double padHigh;
+        if (span <= 0)
+        {
+            var pad = Math.Max(1, Math.Round(maxValue * 0.04, 1, MidpointRounding.AwayFromZero));
+            padLow = pad;
+            padHigh = pad;
+        }
+        else
+        {
+            padLow = Math.Max(0.5, span * 0.15);
+            padHigh = Math.Max(0.5, span * 0.15);
+        }
+
+        var targetLow = Math.Max(0, minValue - padLow);
+        var targetHigh = maxValue + padHigh;
+        var roughStep = (targetHigh - targetLow) / divisions;
+        var step = NiceStepCeiling(roughStep);
+
+        var snappedMin = Math.Max(0, Math.Floor(targetLow / step) * step);
+        var snappedMax = snappedMin + step * divisions;
+        while (snappedMax < maxValue)
+        {
+            step = NiceStepCeiling(step * 1.01);
+            snappedMin = Math.Max(0, Math.Floor(targetLow / step) * step);
+            snappedMax = snappedMin + step * divisions;
+        }
+
+        return new RangeScale(
+            Math.Round(snappedMin, 4, MidpointRounding.AwayFromZero),
+            Math.Round(snappedMax, 4, MidpointRounding.AwayFromZero),
+            Math.Round(step, 4, MidpointRounding.AwayFromZero));
+    }
+
     public static Scale SuggestYAxis(double maxValue)
     {
         var target = maxValue <= 0 ? 10 : maxValue * 1.05;
@@ -57,6 +102,19 @@ public static class ChartAxisScale
         }
 
         return 10 * magnitude;
+    }
+
+    /// <summary>Formats axis tick values compactly. A value of 2500 becomes 2.5k
+    /// and 4000 becomes 4k. Y-axis labels stay short and readable on narrow
+    /// mobile screens.</summary>
+    public static string FormatCompactTick(double value)
+    {
+        if (Math.Abs(value) >= 1000)
+        {
+            var k = value / 1000.0;
+            return k.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "k";
+        }
+        return value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     }
 }
 

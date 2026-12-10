@@ -1,0 +1,292 @@
+@using System.Globalization
+@using System.Text
+
+<div class="progress-line-chart" @onkeydown="OnKeyDown">
+    @if (SelectedPointIndex is { } activeIdx && activeIdx >= 0 && activeIdx < PointCount)
+    {
+        <div class="progress-line-chart__readout" aria-live="polite">
+            <span class="progress-line-chart__readout-date">@GetPointLabel(activeIdx)</span>
+            <span class="progress-line-chart__readout-values">
+                @foreach (var s in Series)
+                {
+                    if (activeIdx < s.Values.Count)
+                    {
+                        <span class="progress-line-chart__readout-item @(s.IsSecondary ? "progress-line-chart__readout-item--secondary" : "")">
+                            @if (Series.Count > 1)
+                            {
+                                <span class="progress-line-chart__readout-name">@s.Name:</span>
+                            }
+                            <strong>@FormatDisplayValue(s.Values[activeIdx])</strong>
+                        </span>
+                    }
+                }
+            </span>
+        </div>
+    }
+
+    <div class="progress-line-chart__grid">
+        <div class="progress-line-chart__yaxis" aria-hidden="true">
+            @foreach (var tick in YAxisTicks)
+            {
+                <span class="progress-line-chart__ylabel">@FormatYAxisTick(tick)</span>
+            }
+        </div>
+
+        <div class="progress-line-chart__main">
+            <div class="progress-line-chart__plot-wrap">
+                <div class="progress-line-chart__plot">
+                    <svg class="progress-line-chart__svg"
+                         viewBox="0 0 1000 400"
+                         preserveAspectRatio="none"
+                         aria-hidden="true">
+                        <defs>
+                            <linearGradient id="@_areaGradientId" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="var(--pl-cyan)" stop-opacity="0.22" />
+                                <stop offset="100%" stop-color="var(--pl-cyan)" stop-opacity="0" />
+                            </linearGradient>
+                        </defs>
+
+                        @for (var i = 0; i < YDivisions; i++)
+                        {
+                            var y = (400.0 * i / YDivisions).ToString("0.##", CultureInfo.InvariantCulture);
+                            <line x1="0" y1="@y" x2="1000" y2="@y" class="progress-line-chart__gridline" />
+                        }
+
+                        @if (PrimaryAreaPoints is { Length: > 0 } areaPts)
+                        {
+                            <polygon points="@areaPts" fill="@($"url(#{_areaGradientId})")" />
+                        }
+
+                        @foreach (var line in SeriesPolylines)
+                        {
+                            <polyline points="@line.Points"
+                                      fill="none"
+                                      vector-effect="non-scaling-stroke"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      class="progress-line-chart__line @(line.IsSecondary ? "progress-line-chart__line--secondary" : "progress-line-chart__line--primary")" />
+                        }
+                    </svg>
+
+                    @if (ShowInteractiveMarkers)
+                    {
+                        @for (var i = 0; i < PrimaryPoints.Count; i++)
+                        {
+                            var idx = i;
+                            var pt = PrimaryPoints[idx];
+                            var isSelected = SelectedPointIndex == idx;
+                            var leftPct = pt.XPct.ToString("0.###", CultureInfo.InvariantCulture) + "%";
+                            var topPct = pt.YPct.ToString("0.###", CultureInfo.InvariantCulture) + "%";
+                            <button type="button"
+                                    class="progress-line-chart__marker @(isSelected ? "progress-line-chart__marker--selected" : "")"
+                                    style="@($"left:{leftPct};top:{topPct};")"
+                                    aria-label="@($"{GetPointLabel(idx)}: {FormatDisplayValue(pt.Value)}")"
+                                    aria-pressed="@(isSelected ? "true" : "false")"
+                                    @onclick="@(() => TogglePoint(idx))" />
+                        }
+                    }
+                </div>
+            </div>
+
+            @if (XAxisTicks.Count > 0)
+            {
+                <div class="progress-line-chart__xaxis" aria-hidden="true">
+                    @foreach (var tick in XAxisTicks)
+                    {
+                        var alignClass = GetXLabelAlignClass(tick);
+                        var style = tick.IsLast
+                            ? "right:0;"
+                            : $"left:{tick.XPct.ToString("0.###", CultureInfo.InvariantCulture)}%;";
+                        <span class="progress-line-chart__xlabel @alignClass"
+                              data-tick-parity="@(tick.IsOddMiddle ? "odd" : "even")"
+                              style="@style">@tick.Label</span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ProgressChartSeries> Series { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> PointLabels { get; set; } = [];
+
+    [Parameter]
+    public double YMin { get; set; }
+
+    [Parameter]
+    public double YMax { get; set; } = 10;
+
+    [Parameter]
+    public int YDivisions { get; set; } = 4;
+
+    [Parameter]
+    public Func<double, string>? FormatYTick { get; set; }
+
+    [Parameter]
+    public Func<double, string>? FormatValue { get; set; }
+
+    [Parameter]
+    public bool ShowMarkers { get; set; } = true;
+
+    private readonly string _areaGradientId = $"plc-area-{Guid.NewGuid():N}";
+    private int? _selectedIndex;
+
+    private int? SelectedPointIndex => _selectedIndex;
+
+    private int PointCount => Series.Count > 0 ? Series[0].Values.Count : 0;
+
+    private bool ShowInteractiveMarkers => ShowMarkers && PointCount is > 0 and <= 20;
+
+    private IReadOnlyList<double> YAxisTicks
+    {
+        get
+        {
+            var divs = Math.Clamp(YDivisions, 2, 8);
+            var span = Math.Max(0.0001, YMax - YMin);
+            var ticks = new double[divs + 1];
+            for (var i = 0; i <= divs; i++)
+                ticks[i] = YMax - (span * i / divs);
+            return ticks;
+        }
+    }
+
+    private sealed record PlotPoint(double XPct, double YPct, double Value);
+    private sealed record PolylineData(string Points, bool IsSecondary);
+    private sealed record XTick(double XPct, string Label, bool IsFirst, bool IsLast, bool IsOddMiddle);
+
+    private List<PlotPoint> PrimaryPoints => Series.Count > 0 ? ComputePoints(Series[0].Values) : [];
+
+    private List<PolylineData> SeriesPolylines
+    {
+        get
+        {
+            var result = new List<PolylineData>(Series.Count);
+            foreach (var s in Series)
+            {
+                var pts = ComputePoints(s.Values);
+                if (pts.Count == 0) continue;
+                result.Add(new PolylineData(ToSvgPoints(pts), s.IsSecondary));
+            }
+            return result;
+        }
+    }
+
+    private string? PrimaryAreaPoints
+    {
+        get
+        {
+            var pts = PrimaryPoints;
+            if (pts.Count < 2) return null;
+            var sb = new StringBuilder();
+            sb.Append("0,400 ");
+            sb.Append(ToSvgPoints(pts));
+            sb.Append(" 1000,400");
+            return sb.ToString();
+        }
+    }
+
+    private List<XTick> XAxisTicks
+    {
+        get
+        {
+            var count = PointCount;
+            if (count == 0) return [];
+            if (count == 1)
+                return [new XTick(50, GetPointLabel(0), IsFirst: false, IsLast: false, IsOddMiddle: false)];
+
+            int[] indices;
+            if (count <= 4)
+            {
+                indices = Enumerable.Range(0, count).ToArray();
+            }
+            else
+            {
+                indices =
+                [
+                    0,
+                    (int)Math.Round((count - 1) * 0.25),
+                    (int)Math.Round((count - 1) * 0.50),
+                    (int)Math.Round((count - 1) * 0.75),
+                    count - 1
+                ];
+            }
+
+            var ticks = new List<XTick>(indices.Length);
+            for (var t = 0; t < indices.Length; t++)
+            {
+                var idx = indices[t];
+                var xPct = count == 1 ? 50.0 : idx * 100.0 / (count - 1);
+                var isFirst = t == 0;
+                var isLast = t == indices.Length - 1;
+                var isOddMiddle = count > 4 && (t == 1 || t == 3);
+                ticks.Add(new XTick(xPct, GetPointLabel(idx), isFirst, isLast, isOddMiddle));
+            }
+            return ticks;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_selectedIndex is { } idx && idx >= PointCount)
+            _selectedIndex = null;
+    }
+
+    private List<PlotPoint> ComputePoints(IReadOnlyList<double> values)
+    {
+        var count = values.Count;
+        if (count == 0) return [];
+
+        var ySpan = Math.Max(0.0001, YMax - YMin);
+        var pts = new List<PlotPoint>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var xPct = count == 1 ? 50.0 : i * 100.0 / (count - 1);
+            var normY = Math.Clamp((values[i] - YMin) / ySpan, 0.0, 1.0);
+            var yPct = (1.0 - normY) * 100.0;
+            pts.Add(new PlotPoint(xPct, yPct, values[i]));
+        }
+        return pts;
+    }
+
+    private static string ToSvgPoints(List<PlotPoint> pts)
+    {
+        var sb = new StringBuilder(pts.Count * 14);
+        for (var i = 0; i < pts.Count; i++)
+        {
+            if (i > 0) sb.Append(' ');
+            var x = (pts[i].XPct * 10.0).ToString("0.##", CultureInfo.InvariantCulture);
+            var y = (pts[i].YPct * 4.0).ToString("0.##", CultureInfo.InvariantCulture);
+            sb.Append(x).Append(',').Append(y);
+        }
+        return sb.ToString();
+    }
+
+    private string GetPointLabel(int index) =>
+        index >= 0 && index < PointLabels.Count ? PointLabels[index] : "";
+
+    private string FormatYAxisTick(double value) =>
+        FormatYTick is not null ? FormatYTick(value) : ChartAxisScale.FormatCompactTick(value);
+
+    private string FormatDisplayValue(double value) =>
+        FormatValue is not null ? FormatValue(value) : value.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string GetXLabelAlignClass(XTick tick)
+    {
+        if (tick.IsFirst) return "progress-line-chart__xlabel--start";
+        if (tick.IsLast) return "progress-line-chart__xlabel--end";
+        return "progress-line-chart__xlabel--mid";
+    }
+
+    private void TogglePoint(int index) =>
+        _selectedIndex = _selectedIndex == index ? null : index;
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && _selectedIndex.HasValue)
+            _selectedIndex = null;
+    }
+}

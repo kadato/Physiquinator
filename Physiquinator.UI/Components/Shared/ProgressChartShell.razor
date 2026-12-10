@@ -1,13 +1,17 @@
 <MudPaper Class="@Class" Elevation="0">
     <div class="progress-chart-header mb-3">
         <span class="section-plate-title">@Title</span>
+        @if (HeaderExtra is not null)
+        {
+            <div class="progress-chart-header__extra">
+                @HeaderExtra
+            </div>
+        }
     </div>
     @if (HasData)
     {
         <div class="progress-chart-plot" role="img" aria-label="@($"{Title} trend chart. Detailed values are listed in the table below.")">
-            <div aria-hidden="true">
-                @ChildContent
-            </div>
+            @ChildContent
         </div>
         <p class="sr-only">@($"{Title} chart. Refer to the data table below for exact values.")</p>
     }
@@ -29,6 +33,9 @@
 
     [Parameter]
     public string Class { get; set; } = "pa-3 exercise-progress-chart";
+
+    [Parameter]
+    public RenderFragment? HeaderExtra { get; set; }
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }

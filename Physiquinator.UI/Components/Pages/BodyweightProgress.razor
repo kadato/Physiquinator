@@ -1,7 +1,6 @@
 @page "/history/bodyweight"
 @using System.Globalization
 @using System.Linq
-@using MudBlazor.Charts
 @using Physiquinator.UI.Services
 @inject WorkoutHistoryRepository HistoryRepo
 @inject IDialogService DialogService
@@ -68,15 +67,32 @@ else
                                 HasData="_hasChartData"
                                 EmptyMessage="@("Log your weight to see the chart.")"
                                 Class="pa-3 exercise-progress-chart bodyweight-chart-panel">
-                <div class="bodyweight-chart">
-                    <MudChart T="double"
-                              ChartType="ChartType.Line"
-                              ChartSeries="@_chartSeries"
-                              ChartLabels="@_chartLabels"
-                              ChartOptions="@_chartOptions"
-                              Width="100%"
-                              Height="@_chartHeightPx" />
-                </div>
+                <HeaderExtra>
+                    @if (_chartSeries.Count > 1)
+                    {
+                        <div class="chart-series-legend" aria-label="@("Chart series")">
+                            <span class="chart-series-legend__item">
+                                <span class="chart-series-legend__swatch chart-series-legend__swatch--primary" aria-hidden="true"></span>
+                                @("Weight")
+                            </span>
+                            <span class="chart-series-legend__item">
+                                <span class="chart-series-legend__swatch chart-series-legend__swatch--secondary" aria-hidden="true"></span>
+                                @("7d avg")
+                            </span>
+                        </div>
+                    }
+                </HeaderExtra>
+                <ChildContent>
+                    <div class="bodyweight-chart">
+                        <ProgressLineChart Series="@_chartSeries"
+                                           PointLabels="@_chartPointLabels"
+                                           YMin="@_chartYMin"
+                                           YMax="@_chartYMax"
+                                           FormatYTick="@FormatBodyweightTick"
+                                           FormatValue="@FormatBodyweightChartValue"
+                                           ShowMarkers="@(_chartPointLabels.Length <= MaxChartMarkerEntries)" />
+                    </div>
+                </ChildContent>
             </ProgressChartShell>
 
             <div class="section-plate-header mt-3 mb-2">
@@ -141,13 +157,11 @@ else
         AllTime
     }
 
-    private const int MaxChartAxisLabels = 6;
-    private const int MaxYAxisTicks = 4;
     private const int ListPageSize = 50;
     private const string LoadMoreSentinelId = "bodyweight-load-more-sentinel";
 
     /// <summary>Show per-entry dots only for sparse series. Dense series render as a clean line.</summary>
-    private const int MaxChartMarkerEntries = 12;
+    private const int MaxChartMarkerEntries = 16;
 
     private bool _ready;
     private IReadOnlyList<BodyweightEntry> _allEntries = Array.Empty<BodyweightEntry>();
@@ -156,10 +170,10 @@ else
     private bool _hasMoreListItems;
     private bool _isLoadingMore;
     private BodyweightTimeRange _range = BodyweightTimeRange.AllTime;
-    private string[] _chartLabels = Array.Empty<string>();
-    private ChartSeriesList _chartSeries = [];
-    private LineChartOptions _chartOptions = new();
-    private string _chartHeightPx = "200px";
+    private string[] _chartPointLabels = Array.Empty<string>();
+    private List<ProgressChartSeries> _chartSeries = [];
+    private double _chartYMin;
+    private double _chartYMax = 100;
     private bool _hasChartData;
 
     private string TrendLabel
@@ -291,46 +305,28 @@ else
         _hasChartData = _entries.Count >= 2;
         if (!_hasChartData)
         {
-            _chartLabels = Array.Empty<string>();
+            _chartPointLabels = Array.Empty<string>();
             _chartSeries = [];
             return;
         }
 
         var chronological = _entries.AsEnumerable().Reverse().ToList();
-        _chartLabels = SparseChartLabelBuilder.BuildLabels(
-            chronological.Select(e => e.DateOnly).ToList(),
-            UiDateFormats.DateOnlyCompact,
-            MaxChartAxisLabels);
+        _chartPointLabels = chronological
+            .Select(e => UiDateFormats.DateOnlyCompact(e.DateOnly))
+            .ToArray();
         var values = chronological
             .Select(e => Math.Round(ExerciseWeightFormatter.ToDisplay(e.BodyweightKg, WeightUnitService.Current), 1, MidpointRounding.AwayFromZero))
             .ToArray();
 
         var minValue = values.Min();
         var maxValue = values.Max();
-        var range = maxValue - minValue;
+        var rangeScale = ChartAxisScale.SuggestYAxisRange(minValue, maxValue);
+        _chartYMin = rangeScale.Min;
+        _chartYMax = rangeScale.Max;
 
-        // Tight max for high base with small range on mobile.
-        ChartAxisScale.Scale axisScale;
-        if (range > 0 && range / Math.Max(1, maxValue) < 0.35)
+        var series = new List<ProgressChartSeries>
         {
-            var target = maxValue * 1.06;
-            var wide = ChartAxisScale.SuggestYAxis(target);
-            var tightMax = minValue + range * 1.6 + 1.5;
-            var tight = ChartAxisScale.SuggestYAxis(tightMax);
-            axisScale = wide.Max > tightMax * 1.25 ? tight : wide;
-        }
-        else
-        {
-            axisScale = ChartAxisScale.SuggestYAxis(maxValue);
-        }
-
-        var series = new ChartSeriesList
-        {
-            new ChartSeries<double>
-            {
-                Name = "Bodyweight",
-                Data = values
-            }
+            new ProgressChartSeries("Bodyweight", values)
         };
 
         if (chronological.Count >= 10)
@@ -349,50 +345,17 @@ else
                 movingAvg[i] = Math.Round(sum / window, 1, MidpointRounding.AwayFromZero);
             }
 
-            series.Add(new ChartSeries<double>
-            {
-                Name = "7-day avg",
-                Data = movingAvg
-            });
+            series.Add(new ProgressChartSeries("7-day avg", movingAvg, IsSecondary: true));
         }
 
         _chartSeries = series;
-
-        var rotateXLabels = chronological.Count > 4;
-        if (chronological.Count <= 2)
-            _chartHeightPx = "180px";
-        else if (rotateXLabels)
-            _chartHeightPx = "240px";
-        else
-            _chartHeightPx = "200px";
-        _chartOptions = new LineChartOptions
-        {
-            YAxisRequireZeroPoint = false,
-            ShowDataMarkers = chronological.Count <= MaxChartMarkerEntries,
-            MaxNumYAxisTicks = MaxYAxisTicks,
-            YAxisTicks = SuggestYAxisUnits(minValue, maxValue, MaxYAxisTicks),
-            YAxisToStringFunc = value => value.ToString("0.#", CultureInfo.InvariantCulture),
-            YAxisSuggestedMax = axisScale.Max,
-            XAxisLabelRotation = rotateXLabels ? -35 : 0
-        };
     }
 
-    /// <summary>
-    /// Smallest "nice" integer grid step that keeps the number of Y-axis lines at or
-    /// below <paramref name="maxLines"/>. MudBlazor's default 20-unit grid wastes most
-    /// of the vertical space for bodyweight values, so the step is derived from the
-    /// data range to keep the axis hugging the plotted values.
-    /// </summary>
-    private static readonly int[] NiceYAxisUnits = [1, 2, 5, 10, 20, 50, 100];
+    private static string FormatBodyweightTick(double value) =>
+        value.ToString("0.#", CultureInfo.InvariantCulture);
 
-    private static int SuggestYAxisUnits(double minValue, double maxValue, int maxLines)
-    {
-        var range = maxValue - minValue;
-        if (range <= 0)
-            return 1;
-
-        return NiceYAxisUnits.FirstOrDefault(unit => range / unit <= maxLines, NiceYAxisUnits[^1]);
-    }
+    private string FormatBodyweightChartValue(double value) =>
+        $"{value.ToString("0.#", CultureInfo.InvariantCulture)} {ExerciseWeightFormatter.UnitSuffix(WeightUnitService.Current)}";
 
     private async Task EditEntryAsync(BodyweightEntry entry)
     {

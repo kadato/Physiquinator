@@ -11,11 +11,19 @@ internal static class AiToolSchemaHelper
         required = Array.Empty<string>()
     };
 
+    private static readonly string[] PlanIdKeys = ["planId", "id", "plan_id", "planID"];
+
     public static bool TryParsePlanId(JsonElement root, out Guid planId)
     {
-        if (root.TryGetProperty("planId", out JsonElement prop) && Guid.TryParse(prop.GetString(), out planId))
+        foreach (var key in PlanIdKeys)
         {
-            return true;
+            if (root.TryGetProperty(key, out JsonElement prop)
+                && prop.ValueKind == JsonValueKind.String
+                && Guid.TryParse(prop.GetString(), out planId)
+                && planId != Guid.Empty)
+            {
+                return true;
+            }
         }
 
         planId = Guid.Empty;

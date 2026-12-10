@@ -78,7 +78,12 @@ public sealed class LogBodyweightTool(WorkoutHistoryRepository repository, UserP
         using var doc = JsonDocument.Parse(argumentsJson);
         JsonElement root = doc.RootElement;
 
-        if (!root.TryGetProperty("bodyweightKg", out JsonElement bwProp) || !bwProp.TryGetDouble(out var bwKg))
+        if ((!root.TryGetProperty("bodyweightKg", out JsonElement bwProp) && !root.TryGetProperty("weightKg", out bwProp))
+            || !bwProp.TryGetDouble(out var bwKg)
+            || double.IsNaN(bwKg)
+            || double.IsInfinity(bwKg)
+            || bwKg <= 0
+            || bwKg > 500)
         {
             return JsonSerializer.Serialize(new { success = false, error = "Invalid bodyweightKg value" });
         }

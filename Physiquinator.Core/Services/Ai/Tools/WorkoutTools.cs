@@ -70,7 +70,12 @@ public sealed class CreateWorkoutPlanTool(WorkoutPlanService planService) : IAiT
         using var doc = JsonDocument.Parse(argumentsJson);
         JsonElement root = doc.RootElement;
 
-        var planName = root.GetProperty(NameProperty).GetString() ?? "New Workout Plan";
+        if (!root.TryGetProperty(NameProperty, out JsonElement nameProp) || string.IsNullOrWhiteSpace(nameProp.GetString()))
+        {
+            return JsonSerializer.Serialize(new { success = false, error = "Missing workout plan name" });
+        }
+
+        var planName = nameProp.GetString()!.Trim();
 
         var plan = new WorkoutPlan
         {
@@ -217,21 +222,22 @@ internal static class WorkoutPlanToolHelper
         ExercisePlan? existing = FindExisting(exId, exName, existingExercises);
         ExerciseCatalogEntry? catalog = ExerciseCatalog.Find(exName);
 
-        var targetSets = exElem.TryGetProperty("targetSets", out JsonElement ts) && ts.TryGetInt32(out var tsVal)
-            ? tsVal
-            : existing?.SetCount ?? 4;
-        var targetReps = exElem.TryGetProperty("targetReps", out JsonElement tr) && tr.TryGetInt32(out var trVal)
-            ? trVal
-            : existing?.DefaultReps ?? catalog?.DefaultReps ?? 10;
-        var targetWeight = exElem.TryGetProperty("targetWeightKg", out JsonElement tw) && tw.TryGetDouble(out var twVal)
-            ? twVal
-            : existing?.DefaultWeightKg ?? catalog?.DefaultWeightKg;
-        var restSeconds = exElem.TryGetProperty("restTimerSeconds", out JsonElement rt) && rt.TryGetInt32(out var rtVal)
-            ? rtVal
-            : existing?.RestIntervalSeconds ?? 60;
-        var warmupSets = exElem.TryGetProperty("warmupSetCount", out JsonElement wsc) && wsc.TryGetInt32(out var wscVal)
-            ? wscVal
-            : existing?.WarmupSetCount ?? 0;
+        var targetSets = TryGetInt32(exElem, "targetSets", "sets", "setCount")
+            ?? existing?.SetCount
+            ?? 4;
+        var targetReps = TryGetInt32(exElem, "targetReps", "reps", "defaultReps")
+            ?? existing?.DefaultReps
+            ?? catalog?.DefaultReps
+            ?? 10;
+        var targetWeight = TryGetDouble(exElem, "targetWeightKg", "weightKg", "defaultWeightKg")
+            ?? existing?.DefaultWeightKg
+            ?? catalog?.DefaultWeightKg;
+        var restSeconds = TryGetInt32(exElem, "restTimerSeconds", "restIntervalSeconds", "rest")
+            ?? existing?.RestIntervalSeconds
+            ?? 60;
+        var warmupSets = TryGetInt32(exElem, "warmupSetCount", "warmupSets")
+            ?? existing?.WarmupSetCount
+            ?? 0;
 
         var supersetGroupId = existing?.SupersetGroupId;
         if (exElem.TryGetProperty("supersetGroupId", out JsonElement sg))
@@ -267,6 +273,26 @@ internal static class WorkoutPlanToolHelper
             Order = order,
             LogType = logType
         };
+    }
+
+    private static int? TryGetInt32(JsonElement elem, params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            if (elem.TryGetProperty(key, out JsonElement prop) && prop.TryGetInt32(out var val))
+                return val;
+        }
+        return null;
+    }
+
+    private static double? TryGetDouble(JsonElement elem, params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            if (elem.TryGetProperty(key, out JsonElement prop) && prop.TryGetDouble(out var val))
+                return val;
+        }
+        return null;
     }
 
     private static ExercisePlan? FindExisting(

@@ -212,4 +212,166 @@ public class AiClipboardBridgeServiceTests
 
         Assert.Equal(83.0, profileService.GetActiveProfile().BodyweightKg);
     }
+
+    [Fact]
+    public async Task GeneratePromptWithStatsAsync_ExcludesReadOnlyToolsByDefaultAndIncludesStats()
+    {
+        (AppDatabase db, _, WorkoutHistoryRepository historyRepo, WorkoutPlanService planService, UserProfileService profileService, _, _) = CreateTestContext();
+        var scheduleService = new WorkoutScheduleService(new InMemoryPreferences(), profileService, db);
+        await scheduleService.SetDaysAsync([DayOfWeek.Monday, DayOfWeek.Wednesday]);
+
+        var bridgeWithSchedule = new AiClipboardBridgeService(
+            new AiToolRegistry([
+                new GetWorkoutPlansTool(planService),
+                new CreateWorkoutPlanTool(planService),
+                new LogBodyweightTool(historyRepo, profileService)
+            ]),
+            profileService,
+            planService,
+            historyRepo,
+            TimeProvider.System,
+            scheduleService);
+
+        var sessionId = await historyRepo.BeginSessionAsync(Guid.NewGuid(), "Push Day");
+        await historyRepo.LogSetAsync(sessionId, 0, "Bench Press", 0, reps: 8, weightKg: 80);
+        await historyRepo.EndSessionAsync(sessionId);
+
+        AiBridgePromptResult result = await bridgeWithSchedule.GeneratePromptWithStatsAsync(
+            "Adjust my weights",
+            new AiBridgePromptOptions
+            {
+                IncludeWorkoutPlans = true,
+                IncludeRecentBodyweight = false,
+                IncludeHistoryStats = true,
+                IncludeExerciseProgression = true,
+                HistoryRange = AiBridgeHistoryRange.Last30Days
+            });
+
+        Assert.Contains("Monday, Wednesday", result.Prompt);
+        Assert.Contains("Recent Exercise Progression", result.Prompt);
+        Assert.Contains("Bench Press", result.Prompt);
+        Assert.Contains("create_workout_plan", result.Prompt);
+        Assert.DoesNotContain("\"tool\": \"get_workout_plans\"", result.Prompt);
+        Assert.Equal(1, result.ExerciseProgressionCount);
+        Assert.True(result.EstimatedTokens > 0);
+    }
+
+    [Fact]
+    public void ParseResponseWithMetadata_PrefersLastValidJsonFenceAndExtractsProse()
+    {
+        (_, _, _, _, _, _, AiClipboardBridgeService bridgeService) = CreateTestContext();
+
+        var response = """
+            Great session! Let's bump Bench Press next week.
+
+            For example, a snippet looks like:
+            ```json
+            { "example": true }
+            ```
+
+            Here are your actual updates:
+            ```json
+            {
+              "actions": [
+                {
+                  "tool": "log_bodyweight",
+                  "arguments": { "weightKg": 81.2, "date": "2026-08-21" } // trailing comment
+                },
+              ]
+            }
+            ```
+            """;
+
+        AiBridgeParseResult parsed = bridgeService.ParseResponseWithMetadata(response);
+
+        var action = Assert.Single(parsed.Actions);
+        Assert.True(action.IsValid);
+        Assert.Equal("log_bodyweight_entry", action.ToolName);
+        Assert.Contains("Great session!", parsed.ProseMarkdown);
+        Assert.DoesNotContain("log_bodyweight", parsed.ProseMarkdown);
+    }
+
+    [Fact]
+    public void ParseResponse_ValidatesRequiredArgumentsAndFixesDeleteBodyweightSummary()
+    {
+        (_, _, _, _, _, _, AiClipboardBridgeService bridgeService) = CreateTestContext();
+
+        var response = """
+            ```json
+            {
+              "actions": [
+                {
+                  "tool": "create_workout_plan",
+                  "arguments": { "exercises": [] }
+                },
+                {
+                  "tool": "delete_bodyweight_entry",
+                  "arguments": { "date": "2026-08-20" }
+                }
+              ]
+            }
+            ```
+            """;
+
+        IReadOnlyList<AiBridgeAction> actions = bridgeService.ParseResponse(response);
+
+        Assert.Equal(2, actions.Count);
+        Assert.False(actions[0].IsValid);
+        Assert.Contains("name", actions[0].ValidationError, StringComparison.OrdinalIgnoreCase);
+
+        Assert.True(actions[1].IsValid);
+        Assert.True(actions[1].IsDestructive);
+        Assert.Contains("2026-08-20", actions[1].HumanSummary);
+    }
+
+    [Fact]
+    public async Task CreateWorkoutPlanTool_AcceptsExerciseAliasesAndRejectsMissingName()
+    {
+        (_, _, _, WorkoutPlanService planService, _, _, _) = CreateTestContext();
+        var tool = new CreateWorkoutPlanTool(planService);
+
+        var missingNameResult = await tool.ExecuteAsync("""{ "exercises": [] }""");
+        Assert.Contains("\"success\":false", missingNameResult);
+
+        var aliasResult = await tool.ExecuteAsync("""
+            {
+              "name": "Alias Push",
+              "exercises": [
+                { "name": "Overhead Press", "sets": 5, "reps": 6, "weightKg": 52.5, "rest": 120 }
+              ]
+            }
+            """);
+        Assert.Contains("\"success\":true", aliasResult);
+
+        List<WorkoutPlan> plans = await planService.GetAllPlansAsync();
+        var plan = Assert.Single(plans);
+        var ex = Assert.Single(plan.Exercises);
+        Assert.Equal(5, ex.SetCount);
+        Assert.Equal(6, ex.DefaultReps);
+        Assert.Equal(52.5, ex.DefaultWeightKg);
+        Assert.Equal(120, ex.RestIntervalSeconds);
+    }
+
+    [Fact]
+    public void BuildRepairAndFollowUpPrompts_IncludeExpectedContext()
+    {
+        (_, _, _, _, _, _, AiClipboardBridgeService bridgeService) = CreateTestContext();
+
+        var repair = bridgeService.BuildRepairPrompt("broken text");
+        Assert.Contains("actions", repair);
+        Assert.Contains("broken text", repair);
+
+        var followUp = AiClipboardBridgeService.BuildFollowUpPrompt([
+            new AiBridgeActionExecutionResult
+            {
+                ToolName = "get_workout_plans",
+                Success = true,
+                IsReadOnly = true,
+                Message = "Executed successfully.",
+                RawJsonResult = """[{"Name":"Push"}]"""
+            }
+        ]);
+        Assert.Contains("get_workout_plans", followUp);
+        Assert.Contains("Push", followUp);
+    }
 }

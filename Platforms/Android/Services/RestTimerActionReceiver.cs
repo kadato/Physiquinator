@@ -21,6 +21,7 @@ public sealed class RestTimerActionReceiver : BroadcastReceiver
     public const string ActionAddRest = "physiquinator.action.ADD_REST";
     public const string ActionSkipRest = "physiquinator.action.SKIP_REST";
     public const string ActionLogSet = "physiquinator.action.LOG_SET";
+    public const string ActionShowOverlay = "physiquinator.action.SHOW_OVERLAY";
 
     public override void OnReceive(Context? context, Intent? intent)
     {
@@ -37,6 +38,18 @@ public sealed class RestTimerActionReceiver : BroadcastReceiver
             var session = services.GetService(typeof(WorkoutSessionService)) as WorkoutSessionService;
             if (session == null)
                 return;
+
+            if (action == ActionShowOverlay && context != null)
+            {
+                var overlayIntent = new Intent(context, typeof(RestOverlayService))
+                    .SetAction(RestOverlayService.ActionShowOverlay)
+                    .SetPackage(context.PackageName!);
+                if (global::Android.OS.Build.VERSION.SdkInt >= global::Android.OS.BuildVersionCodes.O)
+                    context.StartForegroundService(overlayIntent);
+                else
+                    context.StartService(overlayIntent);
+                return;
+            }
 
             if (action == ActionLogSet)
             {

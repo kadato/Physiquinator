@@ -6,11 +6,15 @@ using Android.Graphics.Drawables;
 using Android.OS;
 using Android.Provider;
 using Android.Runtime;
+using Android.Text;
 using Android.Util;
 using Android.Views;
 using Android.Widget;
+using Physiquinator.Core.Data;
+using Physiquinator.Core.Formatting;
 using Physiquinator.Core.Models;
 using Physiquinator.Core.Services;
+using Physiquinator.UI.Styles;
 using AndroidButton = Android.Widget.ImageButton;
 using AndroidColor = Android.Graphics.Color;
 using AndroidLinearLayout = Android.Widget.LinearLayout;
@@ -21,18 +25,12 @@ using AndroidView = Android.Views.View;
 namespace Physiquinator.Platforms.Android.Services;
 
 /// <summary>
-/// Foreground service that hosts the floating workout bubble: a wide draggable
-/// overlay showing the live rest countdown (or the upcoming set between
-/// rests) with themed actions - add time, reset, skip - plus a close
-/// button. Tapping the bubble body opens the app. The state is
-/// read from <see cref="WorkoutSessionService"/> on a one-second ticker that
-/// runs only while the bubble is visible, so it stays accurate regardless of
-/// WebView suspension without waking the CPU for a workout held in the
-/// foreground. The overlay view is only
-/// shown while the app is backgrounded. The foreground service notification
-/// stays up for the whole workout. Declared in AndroidManifest.xml
-/// (foregroundServiceType specialUse). <see cref="RegisterAttribute"/> pins
-/// the Java class name so the manifest entry resolves.
+/// Foreground service that hosts the floating workout overlay, a draggable
+/// theme-matched plate. The overlay supports expanded and compact modes.
+/// The user hides and restores it through the ongoing workout notification.
+/// The service reads live state from <see cref="WorkoutSessionService"/> on
+/// a one-second ticker only while the overlay is visible in the background.
+/// Foreground workouts incur zero wakeups.
 /// </summary>
 [Register("physiquinator.RestOverlayService")]
 public sealed class RestOverlayService : Service
@@ -46,32 +44,22 @@ public sealed class RestOverlayService : Service
     public const string ExtraNextSetTotal = "nextSetTotal";
 
     private const long TickerIntervalMs = 1000;
+    private const string ExpandedPrefKey = "physiquinator_rest_overlay_expanded";
 
     /// <summary>True while the overlay service is actively running as a foreground service for a workout.</summary>
     public static bool IsRunning { get; private set; }
 
-    /// <summary>MainActivity pings the service on app lifecycle changes so the
-    /// bubble can be shown/hidden without a polling ticker running in the
-    /// foreground.</summary>
+    /// <summary>True when the user explicitly hid the floating overlay until restored or reopened.</summary>
+    public static bool IsOverlayHidden { get; private set; }
+
+    /// <summary>MainActivity pings the service when the app lifecycle changes.
+    /// The overlay can show or hide without a polling ticker running in the foreground.</summary>
     public const string ActionForegrounded = "physiquinator.overlay.foregrounded";
     public const string ActionBackgrounded = "physiquinator.overlay.backgrounded";
+    public const string ActionShowOverlay = "physiquinator.overlay.show";
 
     private IWindowManager? _windowManager;
     private AndroidView? _overlayView;
-    private AndroidTextView? _headerText;
-    private AndroidTextView? _timerText;
-    private AndroidTextView? _setInfoText;
-    private AndroidTextView? _detailText;
-    private AndroidTextView? _weightValue;
-    private AndroidTextView? _weightUnitLabel;
-    private AndroidTextView? _repsValue;
-    private AndroidView? _stepperRow;
-    private AndroidButton? _logSetButton;
-    private AndroidTextButton? _addTimeButton;
-    private AndroidView? _edgeTrack;
-    private AndroidView? _edgeFill;
-    private AndroidButton? _resetButton;
-    private AndroidButton? _skipButton;
     private WindowManagerLayoutParams? _layoutParams;
     private Handler? _handler;
     private System.Action? _tickAction;
@@ -82,57 +70,83 @@ public sealed class RestOverlayService : Service
     private ScreenStateReceiver? _screenReceiver;
     private bool _isScreenInteractive = true;
 
-    // Current weight and reps being edited in the overlay
+    private bool _isExpanded = true;
+    private bool _snappedRight = true;
+    private int _savedY = -1;
+    private string? _builtThemeId;
+    private bool _builtExpanded;
+
+    // References for the shared header and the expanded layout
+    private AndroidView? _statusDot;
+    private AndroidTextView? _kickerText;
+    private AndroidView? _restingSection;
+    private AndroidTextView? _timerText;
+    private AndroidView? _edgeTrack;
+    private AndroidView? _edgeFill;
+    private AndroidTextView? _upNextBadge;
+    private AndroidTextView? _upNextSetBadge;
+    private AndroidTextView? _upNextExerciseText;
+    private AndroidTextView? _upNextPreviewText;
+    private AndroidView? _betweenSetsSection;
+    private AndroidTextView? _readySetBadge;
+    private AndroidTextView? _readyRestHintText;
+    private AndroidTextView? _readyExerciseText;
+    private AndroidTextView? _durationTargetChip;
+    private AndroidView? _stepperRow;
+    private AndroidTextView? _weightHeaderLabel;
+    private AndroidTextView? _weightValue;
+    private AndroidTextView? _repsValue;
+    private AndroidView? _completeSection;
+    private AndroidView? _restingActionsRow;
+    private AndroidView? _readyActionsRow;
+    private AndroidTextButton? _restAddTimeButton;
+    private AndroidTextButton? _readyAddTimeButton;
+
+    // Compact UI references
+    private AndroidTextView? _compactPrimaryText;
+    private AndroidTextView? _compactSubText;
+    private AndroidButton? _compactQuickActionBtn;
+    private AndroidView? _compactEdgeTrack;
+    private AndroidView? _compactEdgeFill;
+    private bool _compactQuickIsLog;
+
+    // Current weight, stored in kg, and the reps being edited in the overlay
     private double _currentWeightKg;
-    private int _currentReps;
+    private int _currentReps = 10;
     private int _trackedExerciseIndex = -1;
     private int _trackedSetIndex = -1;
     private ExerciseLogType _currentLogType = ExerciseLogType.WeightAndReps;
-
-    // Cyberpunk brutalist palettes — Tokyo Night field-terminal, matches DESIGN.md and app-overrides.css.
-    // Hard-contrast ink on void, volt-yellow signature, zero-blur hard shadows, hairline scaffolding.
-    // Dark: void #0E0F17, chip #181A2A, chip-well #22253B, ink #C0CAF5, stone #8A90B8, hairline-strong #414770, volt #FAFF00
-    // Light: paper #E7E3D1, chip #FFFFFF, chip-2 #EDE8D3, ink #1A1B26, stone #5A5644, hairline-strong #A39D82, volt #FAFF00 / #6E6400
-
-    // Dark — the default field terminal at night
-    private static readonly AndroidColor DarkVoid = AndroidColor.ParseColor("#0E0F17");
-    private static readonly AndroidColor DarkChip = AndroidColor.ParseColor("#181A2A");
-    private static readonly AndroidColor DarkChipWell = AndroidColor.ParseColor("#22253B");
-    private static readonly AndroidColor DarkInk = AndroidColor.ParseColor("#C0CAF5");
-    private static readonly AndroidColor DarkInkDim = AndroidColor.ParseColor("#A9B1D6");
-    private static readonly AndroidColor DarkStone = AndroidColor.ParseColor("#8A90B8");
-    private static readonly AndroidColor DarkHairline = AndroidColor.ParseColor("#282B42");
-    private static readonly AndroidColor DarkHairlineStrong = AndroidColor.ParseColor("#414770");
-    private static readonly AndroidColor DarkVolt = AndroidColor.ParseColor("#FAFF00");
-    private static readonly AndroidColor DarkVoltFg = AndroidColor.ParseColor("#10111A");
-    private static readonly AndroidColor DarkMagenta = AndroidColor.ParseColor("#FF0055");
-    private static readonly AndroidColor DarkCyan = AndroidColor.ParseColor("#00E5FF");
-    private static readonly AndroidColor DarkGreen = AndroidColor.ParseColor("#A3E635");
-    private static readonly AndroidColor DarkAmber = AndroidColor.ParseColor("#E0AF68");
-    private static readonly AndroidColor DarkShadow = AndroidColor.ParseColor("#000000");
-
-    // Light — acid concrete day plate
-    private static readonly AndroidColor LightPaper = AndroidColor.ParseColor("#E7E3D1");
-    private static readonly AndroidColor LightChip = AndroidColor.ParseColor("#FFFFFF");
-    private static readonly AndroidColor LightChipWell = AndroidColor.ParseColor("#EDE8D3");
-    private static readonly AndroidColor LightInk = AndroidColor.ParseColor("#1A1B26");
-    private static readonly AndroidColor LightStone = AndroidColor.ParseColor("#5A5644");
-    private static readonly AndroidColor LightHairline = AndroidColor.ParseColor("#C6C1AB");
-    private static readonly AndroidColor LightHairlineStrong = AndroidColor.ParseColor("#A39D82");
-    private static readonly AndroidColor LightVoltFill = AndroidColor.ParseColor("#FAFF00");
-    private static readonly AndroidColor LightVoltFg = AndroidColor.ParseColor("#10111A");
-    private static readonly AndroidColor LightVoltText = AndroidColor.ParseColor("#6E6400");
-    private static readonly AndroidColor LightMagenta = AndroidColor.ParseColor("#E11D48");
-    private static readonly AndroidColor LightError = AndroidColor.ParseColor("#BE123C");
-    private static readonly AndroidColor LightCyan = AndroidColor.ParseColor("#0E7490");
-    private static readonly AndroidColor LightGreen = AndroidColor.ParseColor("#5A8A0B");
-    private static readonly AndroidColor LightShadow = AndroidColor.ParseColor("#1B1E33");
+    private bool _userEditedCurrentSet;
 
     private Typeface? _departureMono;
+
+    private sealed record OverlayTheme(
+        string ThemeId,
+        bool IsDark,
+        AndroidColor Paper,
+        AndroidColor Chip,
+        AndroidColor ChipWell,
+        AndroidColor Ink,
+        AndroidColor Stone,
+        AndroidColor Hairline,
+        AndroidColor HairlineStrong,
+        AndroidColor Border,
+        AndroidColor Shadow,
+        AndroidColor VoltFill,
+        AndroidColor VoltFg,
+        AndroidColor TimerNormal,
+        AndroidColor Yellow,
+        AndroidColor Cyan,
+        AndroidColor Purple,
+        AndroidColor Success,
+        AndroidColor Magenta,
+        AndroidColor Error);
 
     public override void OnCreate()
     {
         base.OnCreate();
+
+        _isExpanded = ReadExpandedPreference();
 
         try { _departureMono = Typeface.CreateFromAsset(Assets, "fonts/DepartureMono-Regular.ttf"); }
         catch { try { _departureMono = Typeface.CreateFromAsset(Assets, "fonts/outfit-latin.woff2"); } catch { _departureMono = Typeface.Monospace; } }
@@ -148,11 +162,9 @@ public sealed class RestOverlayService : Service
             catch (Exception ex)
             {
                 // A single bad tick must not kill the reschedule, or the
-                // bubble countdown freezes for the rest of the workout.
+                // countdown freezes for the rest of the workout.
                 System.Diagnostics.Debug.WriteLine($"RestOverlayService ticker failed: {ex}");
             }
-            // Reschedule only while the ticker is still wanted and the screen is on.
-            // StopTicker takes priority even when it runs mid-tick.
             if (_tickerRunning && _isScreenInteractive)
                 _handler?.PostDelayed(tick, TickerIntervalMs);
         };
@@ -176,17 +188,32 @@ public sealed class RestOverlayService : Service
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
-        // Foreground/background lifecycle pings from MainActivity: show or
-        // hide the bubble without rebuilding the notification. The ticker
-        // runs only while the overlay is actually visible, so a workout held
-        // in the foreground costs no wakeups.
-        if (intent?.Action is ActionForegrounded or ActionBackgrounded)
+        if (intent?.Action is ActionForegrounded or ActionBackgrounded or ActionShowOverlay)
         {
             WorkoutSessionService? session = ResolveSession();
+            if (intent.Action == ActionShowOverlay)
+            {
+                if (session?.CurrentPlan == null)
+                {
+                    StopForegroundAndSelf();
+                    return StartCommandResult.NotSticky;
+                }
+
+                EnsureForegroundStarted(ReadSessionState());
+                IsRunning = true;
+                _dismissed = false;
+                IsOverlayHidden = false;
+                _wasForeground = MainActivity.IsInForeground;
+                RefreshOngoingNotification();
+                UpdateOverlayVisibility();
+                return StartCommandResult.NotSticky;
+            }
+
             if (!IsRunning || session?.CurrentPlan == null)
             {
                 RemoveOverlayView();
                 IsRunning = false;
+                IsOverlayHidden = false;
                 StopSelf();
                 return StartCommandResult.NotSticky;
             }
@@ -201,26 +228,41 @@ public sealed class RestOverlayService : Service
         if (workoutSession?.CurrentPlan == null && string.IsNullOrEmpty(state.PlanName))
         {
             IsRunning = false;
+            IsOverlayHidden = false;
             StopSelf();
             return StartCommandResult.NotSticky;
         }
 
-        Notification notification = AndroidRestNotificationService.BuildWorkoutNotification(this, state, ResolveSettings()?.AddTimeSeconds ?? RestAlertSettingsService.DefaultAddTimeSeconds);
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.UpsideDownCake)
-            StartForeground(AndroidRestNotificationService.OngoingRestNotificationId, notification, ForegroundService.TypeSpecialUse);
-        else
-            StartForeground(AndroidRestNotificationService.OngoingRestNotificationId, notification);
-
+        EnsureForegroundStarted(state);
         IsRunning = true;
         UpdateOverlayVisibility();
 
         return StartCommandResult.NotSticky;
     }
 
+    private void EnsureForegroundStarted(WorkoutTimerState state)
+    {
+        var addSeconds = ResolveSettings()?.AddTimeSeconds ?? RestAlertSettingsService.DefaultAddTimeSeconds;
+        Notification notification = AndroidRestNotificationService.BuildWorkoutNotification(this, state, addSeconds);
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.UpsideDownCake)
+            StartForeground(AndroidRestNotificationService.OngoingRestNotificationId, notification, ForegroundService.TypeSpecialUse);
+        else
+            StartForeground(AndroidRestNotificationService.OngoingRestNotificationId, notification);
+    }
+
+    private void StopForegroundAndSelf()
+    {
+        RemoveOverlayView();
+        IsRunning = false;
+        IsOverlayHidden = false;
+        StopSelf();
+    }
+
     public override void OnDestroy()
     {
         _stopping = true;
         IsRunning = false;
+        IsOverlayHidden = false;
         StopTicker();
         _handler = null;
 
@@ -237,12 +279,6 @@ public sealed class RestOverlayService : Service
 
     public override IBinder? OnBind(Intent? intent) => null;
 
-    /// <summary>
-    /// Starts the one-second ticker. Runs only when the overlay view is
-    /// visible while the app is in the background and not dismissed. This keeps
-    /// a foreground workout from waking the CPU for the whole session.
-    /// Does not run while the screen is off.
-    /// </summary>
     private void StartTicker()
     {
         if (_tickerRunning || _stopping || !_isScreenInteractive)
@@ -252,7 +288,6 @@ public sealed class RestOverlayService : Service
         _handler?.Post(_tickAction!);
     }
 
-    /// <summary>Cancels any pending and future ticks (also wins mid-tick).</summary>
     private void StopTicker()
     {
         if (!_tickerRunning)
@@ -265,15 +300,13 @@ public sealed class RestOverlayService : Service
     private void OnScreenOff()
     {
         _isScreenInteractive = false;
-        // Pause the ticker while the screen is off so the CPU can enter deep sleep.
         StopTicker();
     }
 
     private void OnScreenOn()
     {
         _isScreenInteractive = true;
-        // If the overlay view is visible, refresh the UI immediately and resume the ticker.
-        if (_overlayView != null && !_dismissed && !_wasForeground)
+        if (_overlayView != null && !_dismissed && !MainActivity.IsInForeground)
         {
             try { UpdateTicker(); } catch { }
             StartTicker();
@@ -290,17 +323,13 @@ public sealed class RestOverlayService : Service
                 return;
 
             if (intent?.Action == Intent.ActionScreenOff)
-            {
                 service.OnScreenOff();
-            }
             else if (intent?.Action == Intent.ActionScreenOn)
-            {
                 service.OnScreenOn();
-            }
         }
     }
 
-    /// <summary>Shows the overlay only while the app is in the background and not dismissed by the user.</summary>
+    /// <summary>Shows the overlay only while the app is in the background and not hidden by the user.</summary>
     private void UpdateOverlayVisibility()
     {
         if (_stopping)
@@ -309,18 +338,19 @@ public sealed class RestOverlayService : Service
         WorkoutSessionService? session = ResolveSession();
         if (session?.CurrentPlan == null)
         {
-            RemoveOverlayView();
-            IsRunning = false;
-            StopSelf();
+            StopForegroundAndSelf();
             return;
         }
 
         var foreground = MainActivity.IsInForeground;
         if (foreground)
         {
-            // Reopening the app re-arms the bubble for the next backgrounding.
-            if (!_wasForeground)
+            if (!_wasForeground && _dismissed)
+            {
                 _dismissed = false;
+                IsOverlayHidden = false;
+                RefreshOngoingNotification();
+            }
 
             _wasForeground = true;
             RemoveOverlayView();
@@ -328,8 +358,16 @@ public sealed class RestOverlayService : Service
         else
         {
             _wasForeground = false;
-            if (_dismissed || _overlayView != null)
+            if (_dismissed)
                 return;
+
+            if (_overlayView != null)
+            {
+                var currentTheme = ResolveEffectiveThemeId(this);
+                if (!string.Equals(_builtThemeId, currentTheme, StringComparison.Ordinal))
+                    RebuildOverlay();
+                return;
+            }
 
             if (Settings.CanDrawOverlays(this))
                 ShowOverlay();
@@ -343,6 +381,9 @@ public sealed class RestOverlayService : Service
         if (_overlayView == null)
             return;
 
+        if (_layoutParams != null)
+            _savedY = _layoutParams.Y;
+
         try
         {
             _windowManager?.RemoveView(_overlayView);
@@ -353,9 +394,54 @@ public sealed class RestOverlayService : Service
         }
 
         _overlayView = null;
+        ClearViewReferences();
+    }
+
+    private void ClearViewReferences()
+    {
+        _statusDot = null;
+        _kickerText = null;
+        _restingSection = null;
+        _timerText = null;
+        _edgeTrack = null;
+        _edgeFill = null;
+        _upNextBadge = null;
+        _upNextSetBadge = null;
+        _upNextExerciseText = null;
+        _upNextPreviewText = null;
+        _betweenSetsSection = null;
+        _readySetBadge = null;
+        _readyRestHintText = null;
+        _readyExerciseText = null;
+        _durationTargetChip = null;
+        _stepperRow = null;
+        _weightHeaderLabel = null;
+        _weightValue = null;
+        _repsValue = null;
+        _completeSection = null;
+        _restingActionsRow = null;
+        _readyActionsRow = null;
+        _restAddTimeButton = null;
+        _readyAddTimeButton = null;
+
+        _compactPrimaryText = null;
+        _compactSubText = null;
+        _compactQuickActionBtn = null;
+        _compactEdgeTrack = null;
+        _compactEdgeFill = null;
     }
 
     private Typeface MonoFont() => _departureMono ?? Typeface.Monospace!;
+
+    private void RebuildOverlay()
+    {
+        if (_stopping || _dismissed || MainActivity.IsInForeground)
+            return;
+
+        RemoveOverlayView();
+        if (Settings.CanDrawOverlays(this))
+            ShowOverlay();
+    }
 
     private void ShowOverlay()
     {
@@ -365,171 +451,69 @@ public sealed class RestOverlayService : Service
         WorkoutSessionService? session = ResolveSession();
         if (session?.CurrentPlan == null)
         {
-            IsRunning = false;
-            StopSelf();
+            StopForegroundAndSelf();
             return;
         }
 
         try
         {
             _windowManager = GetSystemService(Context.WindowService)?.JavaCast<IWindowManager>();
-            var colors = GetThemeColors();
+            OverlayTheme theme = ResolveTheme(this);
             var addSeconds = ResolveSettings()?.AddTimeSeconds ?? RestAlertSettingsService.DefaultAddTimeSeconds;
 
-            var shadowContainer = new FrameLayout(this);
-            shadowContainer.Background = CreatePlateBackground(colors.Chip, colors.HairlineStrong, colors.Shadow);
-            shadowContainer.SetPadding(0, 0, Dp(5), Dp(5));
+            _builtThemeId = theme.ThemeId;
+            _builtExpanded = _isExpanded;
 
-            var root = new AndroidLinearLayout(this)
+            AndroidView rootContainer = _isExpanded
+                ? BuildExpandedView(theme, addSeconds)
+                : BuildCompactView(theme);
+
+            rootContainer.SetOnTouchListener(new OverlayDragListener(this));
+
+            var screenW = ScreenWidth;
+            var margin = Dp(12);
+            int layoutWidth;
+            int initialX;
+
+            if (_isExpanded)
             {
-                Orientation = Orientation.Vertical
-            };
-            root.SetPadding(Dp(12), Dp(10), Dp(12), Dp(10));
-
-            var dragHandle = new AndroidView(this);
-            var dragBg = new GradientDrawable();
-            dragBg.SetColor(AndroidColor.Argb(0x66, colors.Stone.R, colors.Stone.G, colors.Stone.B));
-            dragBg.SetCornerRadius(Dp(2));
-            dragHandle.Background = dragBg;
-            root.AddView(dragHandle, new LinearLayout.LayoutParams(Dp(32), Dp(4))
+                layoutWidth = Math.Min(screenW - Dp(24), Dp(364));
+                initialX = Math.Max(0, (screenW - layoutWidth) / 2);
+            }
+            else
             {
-                Gravity = GravityFlags.CenterHorizontal,
-                BottomMargin = Dp(8)
-            });
+                layoutWidth = WindowManagerLayoutParams.WrapContent;
+                rootContainer.Measure(
+                    AndroidView.MeasureSpec.MakeMeasureSpec(screenW - Dp(24), MeasureSpecMode.AtMost),
+                    AndroidView.MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
+                var measuredW = rootContainer.MeasuredWidth;
+                initialX = _snappedRight
+                    ? Math.Max(margin, screenW - measuredW - margin)
+                    : margin;
+            }
 
-            var headerRow = new AndroidLinearLayout(this)
-            {
-                Orientation = Orientation.Horizontal
-            };
-            headerRow.SetGravity(GravityFlags.CenterVertical);
+            var initialY = _savedY >= 0 ? _savedY : StatusBarHeight + Dp(8);
+            var measuredH = MeasureViewHeight(
+                rootContainer,
+                _isExpanded ? layoutWidth : screenW - Dp(24),
+                _isExpanded ? MeasureSpecMode.Exactly : MeasureSpecMode.AtMost);
+            initialY = ClampY(initialY, measuredH);
 
-            _headerText = new AndroidTextView(this) { Text = string.Empty, Gravity = GravityFlags.Start | GravityFlags.CenterVertical };
-            _headerText.SetMaxLines(1);
-            _headerText.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
-            _headerText.SetTextColor(colors.Ink);
-            _headerText.SetTextSize(ComplexUnitType.Sp, 12);
-            _headerText.SetTypeface(MonoFont(), TypefaceStyle.Bold);
-            _headerText.LetterSpacing = 0.08f;
-
-            _timerText = new AndroidTextView(this) { Text = "00:00", Gravity = GravityFlags.End | GravityFlags.CenterVertical };
-            _timerText.SetTextColor(colors.VoltText);
-            _timerText.SetTypeface(MonoFont(), TypefaceStyle.Bold);
-            _timerText.SetTextSize(ComplexUnitType.Sp, 26);
-            _timerText.LetterSpacing = -0.02f;
-            _timerText.SetMinWidth(Dp(64));
-
-            _setInfoText = new AndroidTextView(this) { Text = string.Empty, Gravity = GravityFlags.End | GravityFlags.CenterVertical };
-            _setInfoText.SetTextColor(colors.Stone);
-            _setInfoText.SetTextSize(ComplexUnitType.Sp, 11);
-            _setInfoText.SetTypeface(MonoFont(), TypefaceStyle.Bold);
-            _setInfoText.LetterSpacing = 0.12f;
-            _setInfoText.SetMinWidth(Dp(32));
-
-            headerRow.AddView(_headerText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WrapContent, 1f));
-            headerRow.AddView(_timerText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent) { LeftMargin = Dp(8) });
-            headerRow.AddView(_setInfoText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent) { LeftMargin = Dp(6) });
-
-            AndroidButton closeButton = CreateCloseButton(colors);
-            closeButton.ContentDescription = "Close overlay";
-            headerRow.AddView(closeButton, new LinearLayout.LayoutParams(Dp(44), Dp(44)) { LeftMargin = Dp(8) });
-
-            root.AddView(headerRow);
-
-            _detailText = new AndroidTextView(this) { Text = string.Empty, Gravity = GravityFlags.Start | GravityFlags.CenterVertical };
-            _detailText.SetMaxLines(1);
-            _detailText.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
-            _detailText.SetTextColor(colors.Stone);
-            _detailText.SetTextSize(ComplexUnitType.Sp, 11);
-            _detailText.SetTypeface(MonoFont(), TypefaceStyle.Bold);
-            _detailText.LetterSpacing = 0.10f;
-            _detailText.SetPadding(0, Dp(2), 0, 0);
-            root.AddView(_detailText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent)
-            {
-                TopMargin = Dp(4)
-            });
-
-            var divider = new AndroidView(this);
-            divider.Background = new ColorDrawable(colors.HairlineStrong);
-            root.AddView(divider, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, Dp(2))
-            {
-                TopMargin = Dp(8),
-                BottomMargin = Dp(8)
-            });
-
-            _stepperRow = CreateStepperRow(colors);
-            root.AddView(_stepperRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent)
-            {
-                BottomMargin = Dp(8)
-            });
-
-            var trackContainer = new FrameLayout(this);
-            var trackWell = new GradientDrawable();
-            trackWell.SetColor(colors.ChipWell);
-            trackWell.SetStroke(Dp(1), colors.Hairline);
-            trackWell.SetCornerRadius(0);
-            trackContainer.Background = trackWell;
-            _edgeTrack = trackContainer;
-            _edgeFill = new AndroidView(this);
-            _edgeFill.Background = new ColorDrawable(colors.Volt);
-            trackContainer.AddView(_edgeFill, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MatchParent));
-            root.AddView(trackContainer, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, Dp(6))
-            {
-                BottomMargin = Dp(10)
-            });
-
-            var actionRow = new AndroidLinearLayout(this)
-            {
-                Orientation = Orientation.Horizontal
-            };
-            actionRow.SetGravity(GravityFlags.Center);
-
-            _addTimeButton = CreateAddTimeButton(addSeconds, colors);
-            _addTimeButton.ContentDescription = $"Add {addSeconds} seconds to rest";
-
-            _resetButton = CreateIconButton(Resource.Drawable.ic_timer_reset, OnResetClicked, colors);
-            _resetButton.ContentDescription = "Reset rest timer";
-
-            _skipButton = CreateIconButton(Resource.Drawable.ic_timer_skip, OnSkipClicked, colors);
-            _skipButton.ContentDescription = "Skip rest timer";
-
-            _logSetButton = CreateLogSetButton(colors);
-            _logSetButton.ContentDescription = "Log completed set";
-
-            AddActionBtn(actionRow, _addTimeButton);
-            AddActionBtn(actionRow, _resetButton);
-            AddActionBtn(actionRow, _logSetButton);
-            AddActionBtn(actionRow, _skipButton);
-
-            root.AddView(actionRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent)
-            {
-                Gravity = GravityFlags.CenterHorizontal
-            });
-
-            shadowContainer.AddView(root, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MatchParent,
-                FrameLayout.LayoutParams.WrapContent));
-
-            shadowContainer.SetOnTouchListener(new OverlayDragListener(this));
-
-            var width = Math.Min(ScreenWidth - Dp(24), Dp(380));
             _layoutParams = new WindowManagerLayoutParams(
-                width,
+                layoutWidth,
                 WindowManagerLayoutParams.WrapContent,
                 WindowManagerTypes.ApplicationOverlay,
                 WindowManagerFlags.NotFocusable | WindowManagerFlags.LayoutInScreen,
                 Format.Translucent)
             {
                 Gravity = GravityFlags.Top | GravityFlags.Start,
-                X = Math.Max(0, (ScreenWidth - width) / 2),
-                Y = StatusBarHeight + Dp(8)
+                X = initialX,
+                Y = initialY
             };
 
-            _windowManager?.AddView(shadowContainer, _layoutParams);
-            _overlayView = shadowContainer;
+            _windowManager?.AddView(rootContainer, _layoutParams);
+            _overlayView = rootContainer;
 
-            // Seed weight and reps immediately so that when the exercise is done
-            // and the logging inputs are shown, they display the correct seeded
-            // values instead of the initial 0 and 10 before the first ticker tick.
             try { UpdateTicker(); } catch { }
 
             StartTicker();
@@ -542,110 +526,478 @@ public sealed class RestOverlayService : Service
         }
     }
 
-    private AndroidLinearLayout CreateStepperRow(
-        (AndroidColor Chip, AndroidColor ChipWell, AndroidColor Ink, AndroidColor Stone, AndroidColor Hairline, AndroidColor HairlineStrong, AndroidColor Volt, AndroidColor VoltFg, AndroidColor VoltText, AndroidColor Magenta, AndroidColor Error, AndroidColor Cyan, AndroidColor Shadow) colors)
+    private AndroidView BuildExpandedView(OverlayTheme theme, int addSeconds)
     {
-        var row = new AndroidLinearLayout(this)
+        var shadowOffset = Dp(5);
+        var shadowContainer = new FrameLayout(this)
         {
-            Orientation = Orientation.Horizontal
+            Background = CreatePlateBackground(theme.Chip, theme.Border, theme.Shadow, borderDp: 2, shadowDp: 5)
         };
-        row.SetGravity(GravityFlags.Center);
-        row.Visibility = ViewStates.Gone;
+        shadowContainer.SetPadding(Dp(2), Dp(2), shadowOffset + Dp(2), shadowOffset + Dp(2));
 
-        // Weight stepper: [-] value kg — machined chip-well plates, tabular numerals
-        AndroidTextButton weightMinus = CreateStepperBtn("−", colors, OnWeightMinus);
-        _weightValue = new AndroidTextView(this) { Text = "0", Gravity = GravityFlags.Center };
-        _weightValue.SetTextColor(colors.Ink);
-        _weightValue.SetTypeface(MonoFont(), TypefaceStyle.Bold);
-        _weightValue.SetTextSize(ComplexUnitType.Sp, 15);
-        _weightValue.SetMinWidth(Dp(48));
-        _weightValue.LetterSpacing = 0.02f;
-        AndroidTextButton weightPlus = CreateStepperBtn("+", colors, OnWeightPlus);
-        var weightLabel = new AndroidTextView(this) { Text = "KG", Gravity = GravityFlags.CenterVertical };
-        _weightUnitLabel = weightLabel;
-        weightLabel.SetTextColor(colors.Stone);
-        weightLabel.SetTextSize(ComplexUnitType.Sp, 11);
-        weightLabel.SetTypeface(MonoFont(), TypefaceStyle.Bold);
-        weightLabel.LetterSpacing = 0.12f;
+        var card = new AndroidLinearLayout(this) { Orientation = Orientation.Vertical };
+
+        // Header bar. ChipWell strip with a square status dot, a kicker, and the Open, Collapse, and Hide buttons.
+        var headerBar = new AndroidLinearLayout(this)
+        {
+            Orientation = Orientation.Horizontal,
+            Background = CreateHeaderBarBackground(theme)
+        };
+        headerBar.SetGravity(GravityFlags.CenterVertical);
+        headerBar.SetPadding(Dp(10), Dp(7), Dp(8), Dp(8));
+
+        _statusDot = new AndroidView(this)
+        {
+            Background = CreateSquareDotBackground(theme.VoltFill, theme.Ink)
+        };
+        headerBar.AddView(_statusDot, new LinearLayout.LayoutParams(Dp(10), Dp(10))
+        {
+            RightMargin = Dp(8),
+            Gravity = GravityFlags.CenterVertical
+        });
+
+        _kickerText = CreateMonoText(11, TypefaceStyle.Bold, theme.Ink, letterSpacing: 0.10f);
+        _kickerText.SetAllCaps(true);
+        _kickerText.SetMaxLines(1);
+        _kickerText.Ellipsize = TextUtils.TruncateAt.End;
+        headerBar.AddView(_kickerText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WrapContent, 1f));
+
+        AndroidButton openBtn = CreateHeaderIconButton(Resource.Drawable.ic_overlay_open, "Open Physiquinator", theme, OnOpenAppClicked);
+        AndroidButton collapseBtn = CreateHeaderIconButton(Resource.Drawable.ic_overlay_collapse, "Collapse overlay", theme, OnToggleExpandClicked);
+        AndroidButton hideBtn = CreateHeaderIconButton(Resource.Drawable.ic_overlay_hide, "Hide overlay", theme, OnHideClicked);
+
+        headerBar.AddView(openBtn, new LinearLayout.LayoutParams(Dp(34), Dp(34)) { LeftMargin = Dp(6) });
+        headerBar.AddView(collapseBtn, new LinearLayout.LayoutParams(Dp(34), Dp(34)) { LeftMargin = Dp(6) });
+        headerBar.AddView(hideBtn, new LinearLayout.LayoutParams(Dp(34), Dp(34)) { LeftMargin = Dp(6) });
+
+        card.AddView(headerBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
+
+        // Body
+        var body = new AndroidLinearLayout(this) { Orientation = Orientation.Vertical };
+        body.SetPadding(Dp(12), Dp(10), Dp(12), Dp(12));
+
+        // 1) Resting section: Hero timer + Edge progress track + Up Next recessed plate + Action grid
+        var resting = new AndroidLinearLayout(this) { Orientation = Orientation.Vertical };
+        _restingSection = resting;
+
+        _timerText = CreateMonoText(42, TypefaceStyle.Bold, theme.TimerNormal, letterSpacing: 0.02f);
+        _timerText.Gravity = GravityFlags.Center;
+        _timerText.Text = "0:00";
+        resting.AddView(_timerText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent)
+        {
+            BottomMargin = Dp(6)
+        });
+
+        var trackContainer = new FrameLayout(this)
+        {
+            Background = CreateFlatBoxBackground(theme.ChipWell, theme.Border, strokeDp: 1)
+        };
+        _edgeTrack = trackContainer;
+        _edgeFill = new AndroidView(this) { Background = new ColorDrawable(theme.VoltFill) };
+        trackContainer.AddView(_edgeFill, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MatchParent));
+        resting.AddView(trackContainer, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, Dp(6))
+        {
+            BottomMargin = Dp(10)
+        });
+
+        // Up Next sub-plate
+        var upNextCard = new AndroidLinearLayout(this)
+        {
+            Orientation = Orientation.Vertical,
+            Background = CreateFlatBoxBackground(theme.ChipWell, theme.HairlineStrong, strokeDp: 2)
+        };
+        upNextCard.SetPadding(Dp(10), Dp(8), Dp(10), Dp(10));
+
+        var upNextTopRow = new AndroidLinearLayout(this) { Orientation = Orientation.Horizontal };
+        upNextTopRow.SetGravity(GravityFlags.CenterVertical);
+
+        _upNextBadge = CreateBadgeText("UP NEXT", theme.VoltFill, theme.VoltFg, theme.Ink, shadowColor: theme.Shadow);
+        var upNextSpacer = new AndroidView(this) { LayoutParameters = new LinearLayout.LayoutParams(0, 1, 1f) };
+        _upNextSetBadge = CreateBadgeText(
+            "SET 1/1",
+            Blend(theme.Cyan, theme.Chip, theme.IsDark ? 0.16f : 0.14f),
+            theme.Cyan,
+            theme.Cyan,
+            shadowColor: theme.Shadow);
+
+        upNextTopRow.AddView(_upNextBadge);
+        upNextTopRow.AddView(upNextSpacer);
+        upNextTopRow.AddView(_upNextSetBadge);
+        upNextCard.AddView(upNextTopRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
+
+        _upNextExerciseText = CreateMonoText(15, TypefaceStyle.Bold, theme.Ink, letterSpacing: 0.01f);
+        _upNextExerciseText.SetAllCaps(true);
+        _upNextExerciseText.Gravity = GravityFlags.Center;
+        _upNextExerciseText.SetMaxLines(2);
+        _upNextExerciseText.Ellipsize = TextUtils.TruncateAt.End;
+        upNextCard.AddView(_upNextExerciseText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent)
+        {
+            TopMargin = Dp(6)
+        });
+
+        _upNextPreviewText = CreateBadgeText(
+            string.Empty,
+            Blend(theme.Purple, theme.Chip, theme.IsDark ? 0.16f : 0.12f),
+            theme.Purple,
+            theme.Purple,
+            shadowColor: theme.Shadow,
+            fontSizeSp: 11);
+        _upNextPreviewText.SetPadding(Dp(10), Dp(4), Dp(10), Dp(4));
+        upNextCard.AddView(_upNextPreviewText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent)
+        {
+            Gravity = GravityFlags.CenterHorizontal,
+            TopMargin = Dp(6)
+        });
+
+        resting.AddView(upNextCard, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent)
+        {
+            BottomMargin = Dp(10)
+        });
+
+        // 3-column rest action bar with +Ns, Reset, and Skip buttons.
+        var restActions = new AndroidLinearLayout(this) { Orientation = Orientation.Horizontal };
+        _restingActionsRow = restActions;
+
+        _restAddTimeButton = CreateTintedTextAction(
+            FormatAddLabel(addSeconds),
+            $"Add {addSeconds} seconds to rest",
+            Blend(theme.Cyan, theme.ChipWell, theme.IsDark ? 0.16f : 0.14f),
+            Blend(theme.Cyan, theme.Border, 0.65f),
+            theme.Cyan,
+            theme.Shadow,
+            OnAddClicked);
+
+        AndroidButton restResetBtn = CreateTintedIconAction(
+            Resource.Drawable.ic_timer_reset,
+            "Reset rest timer",
+            Blend(theme.Yellow, theme.ChipWell, theme.IsDark ? 0.16f : 0.14f),
+            Blend(theme.Yellow, theme.Border, 0.65f),
+            theme.Yellow,
+            theme.Shadow,
+            OnResetClicked);
+
+        AndroidButton restSkipBtn = CreateTintedIconAction(
+            Resource.Drawable.ic_timer_skip,
+            "Skip rest timer",
+            Blend(theme.Success, theme.ChipWell, theme.IsDark ? 0.16f : 0.14f),
+            Blend(theme.Success, theme.Border, 0.65f),
+            theme.Success,
+            theme.Shadow,
+            OnSkipClicked);
+
+        restActions.AddView(_restAddTimeButton, new LinearLayout.LayoutParams(0, Dp(44), 1f) { RightMargin = Dp(8) });
+        restActions.AddView(restResetBtn, new LinearLayout.LayoutParams(0, Dp(44), 1f) { RightMargin = Dp(8) });
+        restActions.AddView(restSkipBtn, new LinearLayout.LayoutParams(0, Dp(44), 1f));
+        resting.AddView(restActions, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
+
+        body.AddView(resting, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
+
+        // 2) Between-sets section: Set badge + Rest hint + Exercise name + Steppers / Duration chip + Action bar
+        var ready = new AndroidLinearLayout(this) { Orientation = Orientation.Vertical };
+        _betweenSetsSection = ready;
+
+        var readyMetaRow = new AndroidLinearLayout(this) { Orientation = Orientation.Horizontal };
+        readyMetaRow.SetGravity(GravityFlags.CenterVertical);
+
+        _readySetBadge = CreateBadgeText(
+            "SET 1/1",
+            Blend(theme.Cyan, theme.Chip, theme.IsDark ? 0.16f : 0.14f),
+            theme.Cyan,
+            theme.Cyan,
+            shadowColor: theme.Shadow);
+        var readySpacer = new AndroidView(this) { LayoutParameters = new LinearLayout.LayoutParams(0, 1, 1f) };
+        _readyRestHintText = CreateMonoText(10, TypefaceStyle.Bold, theme.Stone, letterSpacing: 0.10f);
+        _readyRestHintText.SetAllCaps(true);
+
+        readyMetaRow.AddView(_readySetBadge);
+        readyMetaRow.AddView(readySpacer);
+        readyMetaRow.AddView(_readyRestHintText);
+        ready.AddView(readyMetaRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
+
+        _readyExerciseText = CreateMonoText(16, TypefaceStyle.Bold, theme.Ink, letterSpacing: 0.01f);
+        _readyExerciseText.SetAllCaps(true);
+        _readyExerciseText.SetMaxLines(2);
+        _readyExerciseText.Ellipsize = TextUtils.TruncateAt.End;
+        ready.AddView(_readyExerciseText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent)
+        {
+            TopMargin = Dp(6),
+            BottomMargin = Dp(8)
+        });
+
+        _durationTargetChip = CreateBadgeText(
+            string.Empty,
+            Blend(theme.Purple, theme.Chip, theme.IsDark ? 0.16f : 0.12f),
+            theme.Purple,
+            theme.Purple,
+            shadowColor: theme.Shadow,
+            fontSizeSp: 12);
+        _durationTargetChip.SetPadding(Dp(10), Dp(6), Dp(10), Dp(6));
+        ready.AddView(_durationTargetChip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent)
+        {
+            BottomMargin = Dp(10)
+        });
+
+        _stepperRow = CreateStepperRow(theme);
+        ready.AddView(_stepperRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent)
+        {
+            BottomMargin = Dp(10)
+        });
+
+        var readyActions = new AndroidLinearLayout(this) { Orientation = Orientation.Horizontal };
+        _readyActionsRow = readyActions;
+
+        _readyAddTimeButton = CreateTintedTextAction(
+            FormatAddLabel(addSeconds),
+            $"Start {addSeconds}s rest",
+            Blend(theme.Cyan, theme.ChipWell, theme.IsDark ? 0.16f : 0.14f),
+            Blend(theme.Cyan, theme.Border, 0.65f),
+            theme.Cyan,
+            theme.Shadow,
+            OnAddClicked);
+
+        AndroidButton readyResetBtn = CreateTintedIconAction(
+            Resource.Drawable.ic_timer_reset,
+            "Restart exercise rest timer",
+            Blend(theme.Yellow, theme.ChipWell, theme.IsDark ? 0.16f : 0.14f),
+            Blend(theme.Yellow, theme.Border, 0.65f),
+            theme.Yellow,
+            theme.Shadow,
+            OnResetClicked);
+
+        AndroidLinearLayout logSetBtn = CreatePrimaryLogSetButton(theme);
+
+        readyActions.AddView(_readyAddTimeButton, new LinearLayout.LayoutParams(Dp(68), Dp(44)) { RightMargin = Dp(8) });
+        readyActions.AddView(readyResetBtn, new LinearLayout.LayoutParams(Dp(46), Dp(44)) { RightMargin = Dp(8) });
+        readyActions.AddView(logSetBtn, new LinearLayout.LayoutParams(0, Dp(44), 1f));
+        ready.AddView(readyActions, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
+
+        body.AddView(ready, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
+
+        // 3) Workout complete section
+        var complete = new AndroidLinearLayout(this) { Orientation = Orientation.Vertical };
+        _completeSection = complete;
+
+        AndroidTextView completeBadge = CreateBadgeText(
+            "ALL SETS LOGGED",
+            Blend(theme.Success, theme.Chip, theme.IsDark ? 0.18f : 0.14f),
+            theme.Success,
+            theme.Success,
+            shadowColor: theme.Shadow,
+            fontSizeSp: 11);
+        completeBadge.SetPadding(Dp(10), Dp(6), Dp(10), Dp(6));
+        complete.AddView(completeBadge, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent)
+        {
+            Gravity = GravityFlags.CenterHorizontal,
+            BottomMargin = Dp(10)
+        });
+
+        AndroidTextButton openSummaryBtn = CreateTintedTextAction(
+            "OPEN SUMMARY",
+            "Open Physiquinator to finish workout",
+            theme.VoltFill,
+            theme.Ink,
+            theme.VoltFg,
+            theme.Shadow,
+            (_, _) => OpenApp());
+        complete.AddView(openSummaryBtn, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, Dp(44)));
+
+        body.AddView(complete, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
+
+        card.AddView(body, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
+        shadowContainer.AddView(card, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MatchParent, FrameLayout.LayoutParams.WrapContent));
+
+        return shadowContainer;
+    }
+
+    private AndroidView BuildCompactView(OverlayTheme theme)
+    {
+        var shadowOffset = Dp(4);
+        var shadowContainer = new FrameLayout(this)
+        {
+            Background = CreatePlateBackground(theme.Chip, theme.Border, theme.Shadow, borderDp: 2, shadowDp: 4)
+        };
+        shadowContainer.SetPadding(Dp(2), Dp(2), shadowOffset + Dp(2), shadowOffset + Dp(2));
+
+        var outer = new AndroidLinearLayout(this) { Orientation = Orientation.Vertical };
+
+        var row = new AndroidLinearLayout(this) { Orientation = Orientation.Horizontal };
+        row.SetGravity(GravityFlags.CenterVertical);
+        row.SetPadding(Dp(10), Dp(7), Dp(8), Dp(7));
+
+        _statusDot = new AndroidView(this)
+        {
+            Background = CreateSquareDotBackground(theme.VoltFill, theme.Ink)
+        };
+        row.AddView(_statusDot, new LinearLayout.LayoutParams(Dp(9), Dp(9))
+        {
+            RightMargin = Dp(8),
+            Gravity = GravityFlags.CenterVertical
+        });
+
+        var textCol = new AndroidLinearLayout(this) { Orientation = Orientation.Vertical };
+        textCol.SetGravity(GravityFlags.CenterVertical);
+
+        _compactPrimaryText = CreateMonoText(18, TypefaceStyle.Bold, theme.TimerNormal, letterSpacing: 0.01f);
+        _compactPrimaryText.SetMaxLines(1);
+        _compactPrimaryText.Ellipsize = TextUtils.TruncateAt.End;
+        textCol.AddView(_compactPrimaryText);
+
+        _compactSubText = CreateMonoText(10, TypefaceStyle.Bold, theme.Stone, letterSpacing: 0.08f);
+        _compactSubText.SetAllCaps(true);
+        _compactSubText.SetMaxLines(1);
+        _compactSubText.Ellipsize = TextUtils.TruncateAt.End;
+        _compactSubText.SetMaxWidth(Dp(156));
+        textCol.AddView(_compactSubText);
+
+        row.AddView(textCol, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent)
+        {
+            RightMargin = Dp(10)
+        });
+
+        _compactQuickActionBtn = new AndroidButton(this);
+        _compactQuickActionBtn.SetScaleType(ImageView.ScaleType.FitCenter);
+        _compactQuickActionBtn.SetPadding(Dp(8), Dp(8), Dp(8), Dp(8));
+        _compactQuickActionBtn.Click += (s, e) =>
+        {
+            try
+            {
+                if (_compactQuickIsLog)
+                    OnLogSetClicked(s, e);
+                else
+                    OnSkipClicked(s, e);
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService compact action failed: {ex}"); }
+        };
+        ApplyCompactQuickStyle(theme, isLog: false);
+        row.AddView(_compactQuickActionBtn, new LinearLayout.LayoutParams(Dp(34), Dp(34)) { RightMargin = Dp(6) });
+
+        AndroidButton expandBtn = CreateHeaderIconButton(Resource.Drawable.ic_overlay_expand, "Expand overlay", theme, OnToggleExpandClicked);
+        AndroidButton hideBtn = CreateHeaderIconButton(Resource.Drawable.ic_overlay_hide, "Hide overlay", theme, OnHideClicked);
+        row.AddView(expandBtn, new LinearLayout.LayoutParams(Dp(34), Dp(34)) { RightMargin = Dp(6) });
+        row.AddView(hideBtn, new LinearLayout.LayoutParams(Dp(34), Dp(34)));
+
+        outer.AddView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent));
+
+        var trackContainer = new FrameLayout(this)
+        {
+            Background = new ColorDrawable(theme.ChipWell)
+        };
+        _compactEdgeTrack = trackContainer;
+        _compactEdgeFill = new AndroidView(this) { Background = new ColorDrawable(theme.VoltFill) };
+        trackContainer.AddView(_compactEdgeFill, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MatchParent));
+        outer.AddView(trackContainer, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, Dp(4)));
+
+        shadowContainer.AddView(outer, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WrapContent, FrameLayout.LayoutParams.WrapContent));
+        return shadowContainer;
+    }
+
+    private void ApplyCompactQuickStyle(OverlayTheme theme, bool isLog)
+    {
+        if (_compactQuickActionBtn == null)
+            return;
+
+        _compactQuickIsLog = isLog;
+        if (isLog)
+        {
+            _compactQuickActionBtn.SetImageResource(Resource.Drawable.ic_timer_check);
+            _compactQuickActionBtn.ContentDescription = "Log completed set";
+            _compactQuickActionBtn.SetColorFilter(theme.VoltFg);
+            _compactQuickActionBtn.Background = CreatePlateBackground(theme.VoltFill, theme.Ink, theme.Shadow, borderDp: 1, shadowDp: 2);
+        }
+        else
+        {
+            _compactQuickActionBtn.SetImageResource(Resource.Drawable.ic_timer_skip);
+            _compactQuickActionBtn.ContentDescription = "Skip rest timer";
+            _compactQuickActionBtn.SetColorFilter(theme.Success);
+            _compactQuickActionBtn.Background = CreatePlateBackground(
+                Blend(theme.Success, theme.ChipWell, theme.IsDark ? 0.16f : 0.14f),
+                Blend(theme.Success, theme.Border, 0.65f),
+                theme.Shadow,
+                borderDp: 1,
+                shadowDp: 2);
+        }
+        _compactQuickActionBtn.SetPadding(Dp(8), Dp(8), Dp(8) + Dp(2), Dp(8) + Dp(2));
+    }
+
+    private AndroidLinearLayout CreateStepperRow(OverlayTheme theme)
+    {
+        var row = new AndroidLinearLayout(this) { Orientation = Orientation.Horizontal };
+        row.SetGravity(GravityFlags.CenterVertical);
+
+        // Weight column
+        var weightCol = new AndroidLinearLayout(this) { Orientation = Orientation.Vertical };
+        _weightHeaderLabel = CreateMonoText(10, TypefaceStyle.Bold, theme.Stone, letterSpacing: 0.10f);
+        _weightHeaderLabel.SetAllCaps(true);
+        _weightHeaderLabel.Text = $"LOAD ({GetUnitSuffix()})";
+        weightCol.AddView(_weightHeaderLabel, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent)
+        {
+            BottomMargin = Dp(4)
+        });
 
         var weightGroup = new AndroidLinearLayout(this) { Orientation = Orientation.Horizontal };
         weightGroup.SetGravity(GravityFlags.CenterVertical);
-        var weightValueWell = new GradientDrawable();
-        weightValueWell.SetColor(colors.ChipWell);
-        weightValueWell.SetStroke(Dp(1), colors.HairlineStrong);
-        weightValueWell.SetCornerRadius(0);
-        _weightValue.Background = weightValueWell;
-        _weightValue.SetPadding(Dp(6), Dp(4), Dp(6), Dp(4));
-        AddStepperElement(weightGroup, weightMinus);
-        weightGroup.AddView(_weightValue, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, Dp(36)) { LeftMargin = Dp(2), RightMargin = Dp(2), Gravity = GravityFlags.CenterVertical });
-        AddStepperElement(weightGroup, weightPlus);
-        AddStepperElement(weightGroup, weightLabel);
+        AndroidTextButton weightMinus = CreateStepperBtn("−", theme, OnWeightMinus);
+        _weightValue = CreateStepperValueView(theme);
+        AndroidTextButton weightPlus = CreateStepperBtn("+", theme, OnWeightPlus);
 
-        // Reps stepper: [-] value reps
-        AndroidTextButton repsMinus = CreateStepperBtn("−", colors, OnRepsMinus);
-        _repsValue = new AndroidTextView(this) { Text = "10", Gravity = GravityFlags.Center };
-        _repsValue.SetTextColor(colors.Ink);
-        _repsValue.SetTypeface(MonoFont(), TypefaceStyle.Bold);
-        _repsValue.SetTextSize(ComplexUnitType.Sp, 15);
-        _repsValue.SetMinWidth(Dp(40));
-        _repsValue.LetterSpacing = 0.02f;
-        AndroidTextButton repsPlus = CreateStepperBtn("+", colors, OnRepsPlus);
-        var repsLabel = new AndroidTextView(this) { Text = "REPS", Gravity = GravityFlags.CenterVertical };
-        repsLabel.SetTextColor(colors.Stone);
-        repsLabel.SetTextSize(ComplexUnitType.Sp, 11);
-        repsLabel.SetTypeface(MonoFont(), TypefaceStyle.Bold);
-        repsLabel.LetterSpacing = 0.12f;
+        weightGroup.AddView(weightMinus, new LinearLayout.LayoutParams(Dp(38), Dp(38)) { RightMargin = Dp(3) });
+        weightGroup.AddView(_weightValue, new LinearLayout.LayoutParams(0, Dp(38), 1f) { RightMargin = Dp(3) });
+        weightGroup.AddView(weightPlus, new LinearLayout.LayoutParams(Dp(38), Dp(38)));
+        weightCol.AddView(weightGroup, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
+
+        // Reps column
+        var repsCol = new AndroidLinearLayout(this) { Orientation = Orientation.Vertical };
+        AndroidTextView repsHeader = CreateMonoText(10, TypefaceStyle.Bold, theme.Stone, letterSpacing: 0.10f);
+        repsHeader.SetAllCaps(true);
+        repsHeader.Text = "REPS";
+        repsCol.AddView(repsHeader, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent)
+        {
+            BottomMargin = Dp(4)
+        });
 
         var repsGroup = new AndroidLinearLayout(this) { Orientation = Orientation.Horizontal };
         repsGroup.SetGravity(GravityFlags.CenterVertical);
-        var repsValueWell = new GradientDrawable();
-        repsValueWell.SetColor(colors.ChipWell);
-        repsValueWell.SetStroke(Dp(1), colors.HairlineStrong);
-        repsValueWell.SetCornerRadius(0);
-        _repsValue.Background = repsValueWell;
-        _repsValue.SetPadding(Dp(6), Dp(4), Dp(6), Dp(4));
-        AddStepperElement(repsGroup, repsMinus);
-        repsGroup.AddView(_repsValue, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, Dp(36)) { LeftMargin = Dp(2), RightMargin = Dp(2), Gravity = GravityFlags.CenterVertical });
-        AddStepperElement(repsGroup, repsPlus);
-        AddStepperElement(repsGroup, repsLabel);
+        AndroidTextButton repsMinus = CreateStepperBtn("−", theme, OnRepsMinus);
+        _repsValue = CreateStepperValueView(theme);
+        AndroidTextButton repsPlus = CreateStepperBtn("+", theme, OnRepsPlus);
 
-        var spacer = new AndroidView(this) { LayoutParameters = new LinearLayout.LayoutParams(0, 1, 1f) };
+        repsGroup.AddView(repsMinus, new LinearLayout.LayoutParams(Dp(38), Dp(38)) { RightMargin = Dp(3) });
+        repsGroup.AddView(_repsValue, new LinearLayout.LayoutParams(0, Dp(38), 1f) { RightMargin = Dp(3) });
+        repsGroup.AddView(repsPlus, new LinearLayout.LayoutParams(Dp(38), Dp(38)));
+        repsCol.AddView(repsGroup, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
 
-        row.AddView(weightGroup, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent));
-        row.AddView(spacer);
-        row.AddView(repsGroup, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent));
+        row.AddView(weightCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WrapContent, 1.15f) { RightMargin = Dp(10) });
+        row.AddView(repsCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WrapContent, 0.95f));
 
         return row;
     }
 
-    /// <summary>Brutalist stepper plate — chip-well with hairline-strong, radius 0, Departure Mono.</summary>
-    private AndroidTextButton CreateStepperBtn(string text,
-        (AndroidColor Chip, AndroidColor ChipWell, AndroidColor Ink, AndroidColor Stone, AndroidColor Hairline, AndroidColor HairlineStrong, AndroidColor Volt, AndroidColor VoltFg, AndroidColor VoltText, AndroidColor Magenta, AndroidColor Error, AndroidColor Cyan, AndroidColor Shadow) colors,
-        Action onClick)
+    private AndroidTextView CreateStepperValueView(OverlayTheme theme)
     {
-        var btn = new AndroidTextButton(this)
-        {
-            Text = text
-        };
-        btn.SetTextColor(colors.Ink);
+        var tv = CreateMonoText(14, TypefaceStyle.Bold, theme.Ink, letterSpacing: 0.02f);
+        tv.Gravity = GravityFlags.Center;
+        tv.SetMaxLines(1);
+        tv.Background = CreateFlatBoxBackground(theme.ChipWell, theme.Border, strokeDp: 1);
+        tv.SetPadding(Dp(4), Dp(2), Dp(4), Dp(2));
+        return tv;
+    }
+
+    private AndroidTextButton CreateStepperBtn(string text, OverlayTheme theme, Action onClick)
+    {
+        var btn = new AndroidTextButton(this) { Text = text };
+        btn.SetTextColor(theme.Ink);
         btn.SetTypeface(MonoFont(), TypefaceStyle.Bold);
-        btn.SetTextSize(ComplexUnitType.Sp, 18);
+        btn.SetTextSize(ComplexUnitType.Sp, 17);
         btn.SetAllCaps(false);
-        btn.SetPadding(0, 0, 0, 0);
+        btn.SetPadding(0, 0, Dp(2), Dp(2));
         btn.SetMinWidth(0);
         btn.SetMinHeight(0);
         btn.SetMinimumWidth(0);
         btn.SetMinimumHeight(0);
         btn.Gravity = GravityFlags.Center;
-        btn.LetterSpacing = 0.04f;
+        btn.Background = CreatePlateBackground(theme.ChipWell, theme.Border, theme.Shadow, borderDp: 1, shadowDp: 2);
 
-        var bg = new GradientDrawable();
-        bg.SetColor(colors.ChipWell);
-        bg.SetStroke(Dp(2), colors.HairlineStrong);
-        bg.SetCornerRadius(0);
-        btn.Background = bg;
-
-        btn.Click += (s, e) =>
+        btn.Click += (_, _) =>
         {
             try { onClick(); }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService stepper failed: {ex}"); }
@@ -653,118 +1005,46 @@ public sealed class RestOverlayService : Service
         return btn;
     }
 
-    private static void AddStepperElement(AndroidLinearLayout row, AndroidView view)
+    private AndroidButton CreateHeaderIconButton(int iconRes, string description, OverlayTheme theme, Action<object?, EventArgs> click)
     {
-        var width = LinearLayout.LayoutParams.WrapContent;
-        var height = DpStatic(row, 36);
-
-        if (view is AndroidTextButton)
+        var button = new AndroidButton(this)
         {
-            width = DpStatic(row, 36);
-            height = DpStatic(row, 36);
-        }
-
-        var lp = new LinearLayout.LayoutParams(width, height)
-        {
-            LeftMargin = DpStatic(row, 2),
-            RightMargin = DpStatic(row, 2),
-            Gravity = GravityFlags.CenterVertical
+            ContentDescription = description
         };
-        row.AddView(view, lp);
-    }
-
-    private void OnWeightMinus()
-    {
-        var min = _currentLogType == ExerciseLogType.BodyweightReps ? -200 : 0;
-        _currentWeightKg = Math.Max(min, _currentWeightKg - 2.5);
-        UpdateStepperDisplay();
-    }
-    private void OnWeightPlus() { _currentWeightKg += 2.5; UpdateStepperDisplay(); }
-    private void OnRepsMinus() { _currentReps = Math.Max(1, _currentReps - 1); UpdateStepperDisplay(); }
-    private void OnRepsPlus() { _currentReps++; UpdateStepperDisplay(); }
-
-    private void UpdateStepperDisplay()
-    {
-        if (_currentLogType == ExerciseLogType.BodyweightReps)
-        {
-            if (IsBodyweightOnly(_currentWeightKg))
-            {
-                _weightValue?.Text = "BW";
-                _weightUnitLabel?.Text = string.Empty;
-            }
-            else
-            {
-                var abs = Math.Abs(_currentWeightKg);
-                var formatted = abs % 1 == 0 ? $"{abs:0}" : $"{abs:0.#}";
-                _weightValue?.Text = _currentWeightKg > 0 ? $"+{formatted}" : $"-{formatted}";
-                _weightUnitLabel?.Text = "KG";
-            }
-        }
-        else
-        {
-            _weightValue?.Text = _currentWeightKg % 1 == 0 ? $"{_currentWeightKg:0}" : $"{_currentWeightKg:0.#}";
-            _weightUnitLabel?.Text = "KG";
-        }
-        _repsValue?.Text = $"{_currentReps}";
-    }
-
-    private static bool IsBodyweightOnly(double weightKg) => Math.Abs(weightKg) < 0.005;
-
-    private static void AddActionBtn(AndroidLinearLayout row, AndroidView button)
-    {
-        var lp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WrapContent,
-            DpStatic(row, 40))
-        {
-            LeftMargin = DpStatic(row, 4),
-            RightMargin = DpStatic(row, 4)
-        };
-        row.AddView(button, lp);
-    }
-
-    private static int DpStatic(AndroidLinearLayout row, int value) =>
-        (int)(value * row.Context!.Resources!.DisplayMetrics!.Density);
-
-    /// <summary>Brutalist close plate — chip-well, hairline-strong, 44dp touch, radius 0.</summary>
-    private AndroidButton CreateCloseButton(
-        (AndroidColor Chip, AndroidColor ChipWell, AndroidColor Ink, AndroidColor Stone, AndroidColor Hairline, AndroidColor HairlineStrong, AndroidColor Volt, AndroidColor VoltFg, AndroidColor VoltText, AndroidColor Magenta, AndroidColor Error, AndroidColor Cyan, AndroidColor Shadow) colors)
-    {
-        var button = new AndroidButton(this);
-        button.SetImageResource(Resource.Drawable.ic_timer_close);
+        button.SetImageResource(iconRes);
         button.SetScaleType(ImageView.ScaleType.FitCenter);
         button.SetAdjustViewBounds(true);
-        button.SetPadding(Dp(10), Dp(10), Dp(10), Dp(10));
-        button.SetColorFilter(colors.Stone);
-
-        var bg = new GradientDrawable();
-        bg.SetColor(colors.ChipWell);
-        bg.SetStroke(Dp(2), colors.HairlineStrong);
-        bg.SetCornerRadius(0);
-        button.Background = bg;
+        button.SetPadding(Dp(7), Dp(7), Dp(7) + Dp(2), Dp(7) + Dp(2));
+        button.SetColorFilter(theme.Ink);
+        button.Background = CreatePlateBackground(theme.Chip, theme.Border, theme.Shadow, borderDp: 1, shadowDp: 2);
 
         button.Click += (s, e) =>
         {
-            try { OnCloseClicked(s, e); }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService close failed: {ex}"); }
+            try { click(s, e); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService header button failed: {ex}"); }
         };
         return button;
     }
 
-    private AndroidButton CreateIconButton(int iconRes, Action<object?, EventArgs> click,
-        (AndroidColor Chip, AndroidColor ChipWell, AndroidColor Ink, AndroidColor Stone, AndroidColor Hairline, AndroidColor HairlineStrong, AndroidColor Volt, AndroidColor VoltFg, AndroidColor VoltText, AndroidColor Magenta, AndroidColor Error, AndroidColor Cyan, AndroidColor Shadow) colors)
+    private AndroidButton CreateTintedIconAction(
+        int iconRes,
+        string description,
+        AndroidColor bgColor,
+        AndroidColor borderColor,
+        AndroidColor iconColor,
+        AndroidColor shadowColor,
+        Action<object?, EventArgs> click)
     {
-        var button = new AndroidButton(this);
+        var button = new AndroidButton(this)
+        {
+            ContentDescription = description
+        };
         button.SetImageResource(iconRes);
         button.SetScaleType(ImageView.ScaleType.FitCenter);
         button.SetAdjustViewBounds(true);
-        button.SetPadding(Dp(10), Dp(10), Dp(10), Dp(10));
-        button.SetColorFilter(colors.Stone);
-
-        var bg = new GradientDrawable();
-        bg.SetColor(colors.ChipWell);
-        bg.SetStroke(Dp(2), colors.HairlineStrong);
-        bg.SetCornerRadius(0);
-        button.Background = bg;
+        button.SetPadding(Dp(10), Dp(10), Dp(10) + Dp(2), Dp(10) + Dp(2));
+        button.SetColorFilter(iconColor);
+        button.Background = CreatePlateBackground(bgColor, borderColor, shadowColor, borderDp: 2, shadowDp: 2);
 
         button.Click += (s, e) =>
         {
@@ -774,71 +1054,188 @@ public sealed class RestOverlayService : Service
         return button;
     }
 
-    // Primary volt plate — the one volt rule: #FAFF00 fill, #10111A ink, hairline-strong ink border, radius 0, hard shadow sm.
-    private AndroidButton CreateLogSetButton(
-        (AndroidColor Chip, AndroidColor ChipWell, AndroidColor Ink, AndroidColor Stone, AndroidColor Hairline, AndroidColor HairlineStrong, AndroidColor Volt, AndroidColor VoltFg, AndroidColor VoltText, AndroidColor Magenta, AndroidColor Error, AndroidColor Cyan, AndroidColor Shadow) colors)
+    private AndroidTextButton CreateTintedTextAction(
+        string text,
+        string description,
+        AndroidColor bgColor,
+        AndroidColor borderColor,
+        AndroidColor textColor,
+        AndroidColor shadowColor,
+        Action<object?, EventArgs> click)
     {
-        var button = new AndroidButton(this);
-        button.SetImageResource(Resource.Drawable.ic_timer_check);
-        button.SetScaleType(ImageView.ScaleType.FitCenter);
-        button.SetAdjustViewBounds(true);
-        button.SetPadding(Dp(10), Dp(10), Dp(10), Dp(10));
-        button.SetColorFilter(colors.VoltFg);
-
-        var bg = new GradientDrawable();
-        bg.SetColor(colors.Volt);
-        bg.SetStroke(Dp(2), colors.VoltFg);
-        bg.SetCornerRadius(0);
-        button.Background = bg;
+        var button = new AndroidTextButton(this)
+        {
+            Text = text,
+            ContentDescription = description
+        };
+        button.SetTextColor(textColor);
+        button.SetTypeface(MonoFont(), TypefaceStyle.Bold);
+        button.SetTextSize(ComplexUnitType.Sp, 12);
+        button.LetterSpacing = 0.08f;
+        button.SetAllCaps(true);
+        button.SetSingleLine(true);
+        button.SetMaxLines(1);
+        button.SetMinWidth(0);
+        button.SetMinimumWidth(0);
+        button.SetMinHeight(0);
+        button.SetMinimumHeight(0);
+        button.Gravity = GravityFlags.Center;
+        button.SetPadding(Dp(8), Dp(4), Dp(8) + Dp(2), Dp(4) + Dp(2));
+        button.Background = CreatePlateBackground(bgColor, borderColor, shadowColor, borderDp: 2, shadowDp: 2);
 
         button.Click += (s, e) =>
+        {
+            try { click(s, e); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService action failed: {ex}"); }
+        };
+        return button;
+    }
+
+    private AndroidLinearLayout CreatePrimaryLogSetButton(OverlayTheme theme)
+    {
+        var container = new AndroidLinearLayout(this)
+        {
+            Orientation = Orientation.Horizontal,
+            ContentDescription = "Log completed set",
+            Clickable = true,
+            Focusable = true,
+            Background = CreatePlateBackground(theme.VoltFill, theme.Ink, theme.Shadow, borderDp: 2, shadowDp: 3)
+        };
+        container.SetGravity(GravityFlags.Center);
+        container.SetPadding(Dp(10), Dp(4), Dp(10) + Dp(3), Dp(4) + Dp(3));
+
+        var icon = new ImageView(this);
+        icon.SetImageResource(Resource.Drawable.ic_timer_check);
+        icon.SetColorFilter(theme.VoltFg);
+        container.AddView(icon, new LinearLayout.LayoutParams(Dp(18), Dp(18)) { RightMargin = Dp(6) });
+
+        AndroidTextView label = CreateMonoText(12, TypefaceStyle.Bold, theme.VoltFg, letterSpacing: 0.08f);
+        label.Text = "LOG SET";
+        label.SetAllCaps(true);
+        container.AddView(label);
+
+        container.Click += (s, e) =>
         {
             try { OnLogSetClicked(s, e); }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService log set failed: {ex}"); }
         };
-        return button;
+        return container;
     }
 
-    private AndroidTextButton CreateAddTimeButton(int seconds,
-        (AndroidColor Chip, AndroidColor ChipWell, AndroidColor Ink, AndroidColor Stone, AndroidColor Hairline, AndroidColor HairlineStrong, AndroidColor Volt, AndroidColor VoltFg, AndroidColor VoltText, AndroidColor Magenta, AndroidColor Error, AndroidColor Cyan, AndroidColor Shadow) colors)
+    private AndroidTextView CreateMonoText(float sp, TypefaceStyle style, AndroidColor color, float letterSpacing = 0f)
     {
-        var label = seconds < 60 ? $"+{seconds}s" : $"+{seconds / 60}:{seconds % 60:D2}";
-
-        var button = new AndroidTextButton(this)
-        {
-            Text = label
-        };
-        button.SetTextColor(colors.Ink);
-        button.SetTypeface(MonoFont(), TypefaceStyle.Bold);
-        button.SetTextSize(ComplexUnitType.Sp, 11);
-        button.LetterSpacing = 0.08f;
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.Lollipop)
-            button.SetAllCaps(true);
-        button.SetSingleLine(true);
-        button.SetMaxLines(1);
-        button.SetMinWidth(Dp(56));
-        button.SetPadding(Dp(12), Dp(8), Dp(12), Dp(8));
-        button.SetMinHeight(Dp(44));
-
-        var bg = new GradientDrawable();
-        bg.SetColor(colors.ChipWell);
-        bg.SetStroke(Dp(2), colors.HairlineStrong);
-        bg.SetCornerRadius(0);
-        button.Background = bg;
-
-        button.Click += (s, e) =>
-        {
-            try { OnAddClicked(s, e); }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService add time failed: {ex}"); }
-        };
-        return button;
+        var tv = new AndroidTextView(this);
+        tv.SetTextColor(color);
+        tv.SetTypeface(MonoFont(), style);
+        tv.SetTextSize(ComplexUnitType.Sp, sp);
+        tv.LetterSpacing = letterSpacing;
+        return tv;
     }
 
-    private void OnCloseClicked(object? sender, EventArgs e)
+    private AndroidTextView CreateBadgeText(
+        string text,
+        AndroidColor bgColor,
+        AndroidColor textColor,
+        AndroidColor borderColor,
+        AndroidColor shadowColor,
+        float fontSizeSp = 10)
     {
-        // Dismiss the bubble. It comes back after the app is reopened.
+        var tv = CreateMonoText(fontSizeSp, TypefaceStyle.Bold, textColor, letterSpacing: 0.10f);
+        tv.Text = text;
+        tv.SetAllCaps(true);
+        tv.SetMaxLines(1);
+        tv.Gravity = GravityFlags.Center;
+        tv.SetPadding(Dp(8), Dp(3), Dp(8) + Dp(2), Dp(3) + Dp(2));
+        tv.Background = CreatePlateBackground(bgColor, borderColor, shadowColor, borderDp: 1, shadowDp: 2);
+        return tv;
+    }
+
+    private void OnWeightMinus()
+    {
+        _userEditedCurrentSet = true;
+        WeightUnit unit = GetWeightUnit();
+        var step = unit == WeightUnit.Pounds ? 5.0 : 2.5;
+        var display = ExerciseWeightFormatter.ToDisplay(_currentWeightKg, unit);
+        var minDisplay = _currentLogType == ExerciseLogType.BodyweightReps
+            ? (unit == WeightUnit.Pounds ? -440.0 : -200.0)
+            : 0.0;
+        var nextDisplay = Math.Max(minDisplay, Math.Round((display - step) / step) * step);
+        _currentWeightKg = ExerciseWeightFormatter.ToKg(nextDisplay, unit);
+        UpdateStepperDisplay();
+    }
+
+    private void OnWeightPlus()
+    {
+        _userEditedCurrentSet = true;
+        WeightUnit unit = GetWeightUnit();
+        var step = unit == WeightUnit.Pounds ? 5.0 : 2.5;
+        var display = ExerciseWeightFormatter.ToDisplay(_currentWeightKg, unit);
+        var nextDisplay = Math.Round((display + step) / step) * step;
+        _currentWeightKg = ExerciseWeightFormatter.ToKg(nextDisplay, unit);
+        UpdateStepperDisplay();
+    }
+
+    private void OnRepsMinus()
+    {
+        _userEditedCurrentSet = true;
+        _currentReps = Math.Max(1, _currentReps - 1);
+        UpdateStepperDisplay();
+    }
+
+    private void OnRepsPlus()
+    {
+        _userEditedCurrentSet = true;
+        _currentReps++;
+        UpdateStepperDisplay();
+    }
+
+    private void UpdateStepperDisplay()
+    {
+        WeightUnit unit = GetWeightUnit();
+        var unitSuffix = GetUnitSuffix(unit);
+        _weightHeaderLabel?.Text = _currentLogType == ExerciseLogType.BodyweightReps && IsBodyweightOnly(_currentWeightKg)
+            ? "LOAD (BW)"
+            : $"LOAD ({unitSuffix})";
+
+        if (_currentLogType == ExerciseLogType.BodyweightReps)
+        {
+            if (IsBodyweightOnly(_currentWeightKg))
+            {
+                _weightValue?.Text = "BW";
+            }
+            else
+            {
+                var abs = Math.Abs(_currentWeightKg);
+                var formatted = ExerciseWeightFormatter.FormatWeight(abs, unit);
+                _weightValue?.Text = _currentWeightKg > 0 ? $"+{formatted}" : $"-{formatted}";
+            }
+        }
+        else
+        {
+            _weightValue?.Text = ExerciseWeightFormatter.FormatWeight(_currentWeightKg, unit);
+        }
+
+        _repsValue?.Text = $"{_currentReps}";
+    }
+
+    private static bool IsBodyweightOnly(double weightKg) =>
+        ExerciseWeightFormatter.IsBodyweightOnly(weightKg);
+
+    private void OnToggleExpandClicked(object? sender, EventArgs e)
+    {
+        _isExpanded = !_isExpanded;
+        SaveExpandedPreference(_isExpanded);
+        RebuildOverlay();
+    }
+
+    private void OnOpenAppClicked(object? sender, EventArgs e) => OpenApp();
+
+    private void OnHideClicked(object? sender, EventArgs e)
+    {
         _dismissed = true;
+        IsOverlayHidden = true;
         RemoveOverlayView();
+        RefreshOngoingNotification();
     }
 
     private static void OnAddClicked(object? sender, EventArgs e)
@@ -853,11 +1250,9 @@ public sealed class RestOverlayService : Service
         {
             session.AddRestSeconds(addSeconds);
         }
-        else
+        else if (addSeconds > 0)
         {
-            // Between sets: start a fresh rest of exactly the add-time amount
-            if (addSeconds > 0)
-                session.StartRest(addSeconds);
+            session.StartRest(addSeconds);
         }
     }
 
@@ -898,10 +1293,7 @@ public sealed class RestOverlayService : Service
     private static void OnSkipClicked(object? sender, EventArgs e)
     {
         WorkoutSessionService? session = ResolveSession();
-        if (session == null)
-            return;
-
-        session.SkipRest();
+        session?.SkipRest();
     }
 
     private static void OnResetClicked(object? sender, EventArgs e)
@@ -910,8 +1302,6 @@ public sealed class RestOverlayService : Service
         if (session == null)
             return;
 
-        // Always restart the countdown with the exercise's default rest
-        // interval, even when the current rest was started or changed by +Ns.
         var baseRest = GetExerciseRestSeconds(session);
         if (baseRest > 0)
             session.StartRest(baseRest);
@@ -921,12 +1311,33 @@ public sealed class RestOverlayService : Service
     {
         WorkoutPlan? plan = session.CurrentPlan;
         if (plan == null) return 0;
-        var idx = session.GetFirstUncompletedExerciseIndex();
+        var idx = session.GetUpNextExerciseIndex();
         if (idx < 0 || idx >= plan.Exercises.Count) return 0;
         return plan.Exercises[idx].RestIntervalSeconds;
     }
 
-    /// <summary>Opens the app when the bubble body is tapped (allowed: the app holds the overlay permission).</summary>
+    private void RefreshOngoingNotification()
+    {
+        try
+        {
+            WorkoutSessionService? session = ResolveSession();
+            if (session?.CurrentPlan == null)
+                return;
+
+            var nm = GetSystemService(NotificationService) as NotificationManager;
+            if (nm == null)
+                return;
+
+            var addSeconds = ResolveSettings()?.AddTimeSeconds ?? RestAlertSettingsService.DefaultAddTimeSeconds;
+            Notification notification = AndroidRestNotificationService.BuildWorkoutNotification(this, ReadSessionState(), addSeconds);
+            nm.Notify(AndroidRestNotificationService.OngoingRestNotificationId, notification);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"RestOverlayService notification refresh failed: {ex}");
+        }
+    }
+
     private void OpenApp()
     {
         try
@@ -952,218 +1363,396 @@ public sealed class RestOverlayService : Service
         WorkoutSessionService? session = ResolveSession();
         if (session == null || session.CurrentPlan == null)
         {
-            IsRunning = false;
-            StopSelf();
+            StopForegroundAndSelf();
             return;
         }
 
         if (_overlayView == null)
             return;
 
+        var currentThemeId = ResolveEffectiveThemeId(this);
+        if (!string.Equals(_builtThemeId, currentThemeId, StringComparison.Ordinal) || _builtExpanded != _isExpanded)
+        {
+            RebuildOverlay();
+            return;
+        }
+
         WorkoutPlan plan = session.CurrentPlan;
         var exerciseIndex = session.GetUpNextExerciseIndex();
         string? nextExerciseName = null;
         int? nextSetIndex = null;
         int? nextSetTotal = null;
+        int warmupCount = 0;
+        int restIntervalSeconds = 0;
         ExerciseLogType logType = ExerciseLogType.WeightAndReps;
 
         if (exerciseIndex >= 0 && exerciseIndex < plan.Exercises.Count)
         {
             ExercisePlan exercise = plan.Exercises[exerciseIndex];
             nextExerciseName = exercise.Name;
-            nextSetTotal = exercise.SetCount;
+            nextSetTotal = exercise.TotalSetCount;
+            warmupCount = exercise.WarmupSetCount;
+            restIntervalSeconds = exercise.RestIntervalSeconds;
             logType = exercise.LogType;
             var defaultWeight = exercise.DefaultWeightKg ?? 0;
             var defaultReps = exercise.DefaultReps ?? 10;
             var setIndex = session.GetFirstUncompletedSetIndex(exerciseIndex);
             nextSetIndex = setIndex >= 0 ? setIndex + 1 : null;
 
-            // Reset weight and reps when exercise or set changes - ensures that
-            // when an exercise is done and the logging inputs are shown for the
-            // next exercise or next set, the inputs are seeded from that set's
-            // exercise defaults rather than carrying stale values from the
-            // previous set or exercise.
             if (exerciseIndex != _trackedExerciseIndex || setIndex != _trackedSetIndex)
             {
                 _trackedExerciseIndex = exerciseIndex;
                 _trackedSetIndex = setIndex;
+                _userEditedCurrentSet = false;
                 _currentWeightKg = defaultWeight;
                 _currentReps = defaultReps;
                 _currentLogType = logType;
                 UpdateStepperDisplay();
+                _ = SeedFromHistoryAsync(plan, exercise, exerciseIndex, setIndex);
             }
         }
         else
         {
+            _trackedExerciseIndex = -1;
             _trackedSetIndex = -1;
+            _userEditedCurrentSet = false;
         }
 
-        UpdateOverlayUi(session, nextExerciseName, nextSetIndex, nextSetTotal, logType);
-    }
-
-    private string BuildUpcomingDetail(ExerciseLogType logType, int? nextSetIndex, int? nextSetTotal)
-    {
-        if (nextSetIndex == null || nextSetTotal == null)
-            return string.Empty;
-
-        string weightPart;
-        if (logType == ExerciseLogType.Duration)
-        {
-            var timePart = $"{_currentReps}S";
-            if (IsBodyweightOnly(_currentWeightKg))
-            {
-                weightPart = timePart;
-            }
-            else
-            {
-                var absTime = Math.Abs(_currentWeightKg);
-                var dw = absTime % 1 == 0 ? $"{absTime:0}" : $"{absTime:0.#}";
-                weightPart = _currentWeightKg > 0 ? $"BW + {dw} KG · {timePart}" : $"BW - {dw} KG · {timePart}";
-            }
-        }
-        else if (logType == ExerciseLogType.BodyweightReps)
-        {
-            if (IsBodyweightOnly(_currentWeightKg))
-            {
-                weightPart = $"BW × {_currentReps}";
-            }
-            else
-            {
-                var abs = Math.Abs(_currentWeightKg);
-                var w = abs % 1 == 0 ? $"{abs:0}" : $"{abs:0.#}";
-                weightPart = _currentWeightKg > 0 ? $"BW + {w} KG × {_currentReps}" : $"BW - {w} KG × {_currentReps}";
-            }
-        }
+        OverlayTheme theme = ResolveTheme(this);
+        if (_isExpanded)
+            UpdateExpandedUi(session, theme, nextExerciseName, nextSetIndex, nextSetTotal, warmupCount, restIntervalSeconds, logType);
         else
-        {
-            var w = _currentWeightKg % 1 == 0 ? $"{_currentWeightKg:0}" : $"{_currentWeightKg:0.#}";
-            weightPart = $"{w} KG × {_currentReps}";
-        }
-
-        return $"{weightPart} · SET {nextSetIndex}/{nextSetTotal}";
+            UpdateCompactUi(session, theme, nextExerciseName, nextSetIndex, nextSetTotal, warmupCount);
     }
 
-    /// <summary>Renders the brutalist field-terminal overlay — volt timer, hairline plates, 0 radius, hard shadow.</summary>
-    private void UpdateOverlayUi(
+    private async Task SeedFromHistoryAsync(WorkoutPlan plan, ExercisePlan exercise, int exerciseIndex, int setIndex)
+    {
+        if (setIndex < 0)
+            return;
+
+        try
+        {
+            if (IPlatformApplication.Current?.Services.GetService(typeof(WorkoutHistoryRepository)) is not WorkoutHistoryRepository history)
+                return;
+
+            WorkoutSessionLogEntity? open = await history.GetInProgressSessionForPlanAsync(plan.Id);
+            double? seededWeight = null;
+            int? seededReps = null;
+
+            IReadOnlyDictionary<string, IReadOnlyDictionary<int, LastSetMetrics>> lastCompleted =
+                await history.GetLastCompletedSessionSetMetricsByExerciseAsync(plan, open?.Id);
+            if (lastCompleted.TryGetValue(exercise.Name, out IReadOnlyDictionary<int, LastSetMetrics>? bySet)
+                && bySet.TryGetValue(setIndex, out LastSetMetrics? historyMetrics))
+            {
+                seededWeight = historyMetrics.WeightKg;
+                seededReps = historyMetrics.Reps;
+            }
+            else if (open != null)
+            {
+                IReadOnlyList<WorkoutSetLogEntity> openSets = await history.GetSetsForSessionAsync(open.Id);
+                WorkoutSetLogEntity? lastSameExercise = openSets.LastOrDefault(s => s.ExerciseIndex == exerciseIndex);
+                if (lastSameExercise != null)
+                {
+                    seededWeight = lastSameExercise.WeightKg;
+                    seededReps = lastSameExercise.Reps;
+                }
+            }
+
+            if (seededWeight == null && seededReps == null)
+                return;
+
+            _handler?.Post(() =>
+            {
+                if (_stopping || _userEditedCurrentSet || _trackedExerciseIndex != exerciseIndex || _trackedSetIndex != setIndex)
+                    return;
+
+                if (seededWeight.HasValue)
+                    _currentWeightKg = seededWeight.Value;
+                if (seededReps.HasValue)
+                    _currentReps = Math.Max(1, seededReps.Value);
+
+                UpdateStepperDisplay();
+                try { UpdateTicker(); } catch { }
+            });
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"RestOverlayService history seed failed: {ex}");
+        }
+    }
+
+    private void UpdateExpandedUi(
         WorkoutSessionService session,
+        OverlayTheme theme,
         string? nextExerciseName,
         int? nextSetIndex,
         int? nextSetTotal,
+        int warmupCount,
+        int restIntervalSeconds,
         ExerciseLogType logType)
     {
-        var colors = GetThemeColors();
-
-        // Header detail is the upcoming exercise's weight/rep/set — visible whenever an exercise is queued
-        var detail = string.Empty;
-        if (nextExerciseName != null)
-            detail = BuildUpcomingDetail(logType, nextSetIndex, nextSetTotal);
-
-        if (_detailText != null)
-        {
-            _detailText.Text = detail;
-            SetVisible(_detailText, !string.IsNullOrEmpty(detail));
-        }
-        // Legacy setInfo is now folded into detail; keep hidden to avoid double readout
-        if (_setInfoText != null)
-        {
-            _setInfoText.Text = string.Empty;
-            SetVisible(_setInfoText, false);
-        }
+        var isWarmup = nextSetIndex.HasValue && nextSetIndex.Value <= warmupCount;
+        var setLabel = nextSetIndex.HasValue && nextSetTotal.HasValue
+            ? (isWarmup ? $"WARM-UP {nextSetIndex}/{nextSetTotal}" : $"SET {nextSetIndex}/{nextSetTotal}")
+            : string.Empty;
 
         if (session.IsResting)
         {
             var remaining = session.RestSecondsRemaining;
+            AndroidColor timerColor = GetTimerColor(theme, remaining);
 
-            _headerText!.Text = (nextExerciseName ?? string.Empty).ToUpperInvariant();
-            _timerText!.Text = FormatTimer(remaining);
-            SetVisible(_timerText, true);
+            _statusDot?.Background = CreateSquareDotBackground(remaining <= 10 ? timerColor : theme.VoltFill, theme.Ink);
+            _kickerText?.Text = "REST INTERVAL";
 
-            if (remaining <= 5)
-                _timerText.SetTextColor(colors.Error);
-            else if (remaining <= 10)
-                _timerText.SetTextColor(colors.Magenta);
+            SetVisible(_restingSection, true);
+            SetVisible(_betweenSetsSection, false);
+            SetVisible(_completeSection, false);
+
+            if (_timerText != null)
+            {
+                _timerText.Text = FormatTimer(remaining);
+                _timerText.SetTextColor(timerColor);
+            }
+
+            UpdateEdgeTrack(_edgeTrack, _edgeFill, session, remaining, theme);
+
+            if (_upNextBadge != null)
+            {
+                _upNextBadge.Text = isWarmup ? "WARM-UP" : "UP NEXT";
+                _upNextBadge.SetTextColor(isWarmup ? theme.Yellow : theme.VoltFg);
+                _upNextBadge.Background = isWarmup
+                    ? CreatePlateBackground(Blend(theme.Yellow, theme.Chip, theme.IsDark ? 0.16f : 0.14f), theme.Yellow, theme.Shadow, borderDp: 1, shadowDp: 2)
+                    : CreatePlateBackground(theme.VoltFill, theme.Ink, theme.Shadow, borderDp: 1, shadowDp: 2);
+            }
+
+            if (_upNextSetBadge != null)
+            {
+                _upNextSetBadge.Text = setLabel;
+                SetVisible(_upNextSetBadge, !string.IsNullOrEmpty(setLabel));
+            }
+
+            _upNextExerciseText?.Text = (nextExerciseName ?? "WORKOUT COMPLETE").ToUpperInvariant();
+
+            if (_upNextPreviewText != null)
+            {
+                var preview = nextExerciseName != null ? BuildUpcomingPreview(logType) : string.Empty;
+                _upNextPreviewText.Text = preview;
+                SetVisible(_upNextPreviewText, !string.IsNullOrEmpty(preview));
+            }
+        }
+        else if (nextExerciseName != null)
+        {
+            _statusDot?.Background = CreateSquareDotBackground(isWarmup ? theme.Yellow : theme.VoltFill, theme.Ink);
+            _kickerText?.Text = isWarmup ? "WARM-UP · READY" : "READY · NEXT SET";
+
+            SetVisible(_restingSection, false);
+            SetVisible(_betweenSetsSection, true);
+            SetVisible(_completeSection, false);
+
+            if (_readySetBadge != null)
+            {
+                _readySetBadge.Text = setLabel;
+                SetVisible(_readySetBadge, !string.IsNullOrEmpty(setLabel));
+                AndroidColor badgeAccent = isWarmup ? theme.Yellow : theme.Cyan;
+                _readySetBadge.SetTextColor(badgeAccent);
+                _readySetBadge.Background = CreatePlateBackground(
+                    Blend(badgeAccent, theme.Chip, theme.IsDark ? 0.16f : 0.14f),
+                    badgeAccent,
+                    theme.Shadow,
+                    borderDp: 1,
+                    shadowDp: 2);
+            }
+
+            _readyRestHintText?.Text = restIntervalSeconds > 0 ? $"REST {restIntervalSeconds}S" : "NO REST";
+
+            _readyExerciseText?.Text = nextExerciseName.ToUpperInvariant();
+
+            var showSteppers = logType != ExerciseLogType.Duration;
+            SetVisible(_stepperRow, showSteppers);
+            if (!showSteppers && _durationTargetChip != null)
+            {
+                _durationTargetChip.Text = $"TARGET · {BuildUpcomingPreview(logType)}";
+                SetVisible(_durationTargetChip, true);
+            }
             else
-                _timerText.SetTextColor(colors.VoltText);
+            {
+                SetVisible(_durationTargetChip, false);
+            }
 
-            UpdateEdgeTrack(session, remaining, colors);
-
-            SetVisible(_edgeTrack, true);
-            SetVisible(_stepperRow, false);
-            SetVisible(_logSetButton, false);
-            SetVisible(_addTimeButton, true);
-            SetVisible(_resetButton, true);
-            SetVisible(_skipButton, true);
+            if (showSteppers)
+                UpdateStepperDisplay();
         }
         else
         {
-            SetVisible(_timerText, false);
-            SetVisible(_edgeTrack, false);
-
-            if (nextExerciseName != null)
-            {
-                _headerText!.Text = nextExerciseName.ToUpperInvariant();
-
-                var showSteppers = logType != ExerciseLogType.Duration;
-                SetVisible(_stepperRow, showSteppers);
-                SetVisible(_logSetButton, true);
-                SetVisible(_addTimeButton, true);
-                SetVisible(_resetButton, true);
-                SetVisible(_skipButton, false);
-            }
-            else
-            {
-                _headerText!.Text = "WORKOUT COMPLETE";
-                if (_detailText != null)
-                {
-                    _detailText.Text = string.Empty;
-                    SetVisible(_detailText, false);
-                }
-                SetVisible(_stepperRow, false);
-                SetVisible(_logSetButton, false);
-                SetVisible(_addTimeButton, false);
-                SetVisible(_resetButton, false);
-                SetVisible(_skipButton, false);
-            }
+            _statusDot?.Background = CreateSquareDotBackground(theme.Success, theme.Ink);
+            _kickerText?.Text = "WORKOUT COMPLETE";
+            SetVisible(_restingSection, false);
+            SetVisible(_betweenSetsSection, false);
+            SetVisible(_completeSection, true);
         }
     }
 
-    private void UpdateEdgeTrack(WorkoutSessionService session, int remaining, (AndroidColor Chip, AndroidColor ChipWell, AndroidColor Ink, AndroidColor Stone, AndroidColor Hairline, AndroidColor HairlineStrong, AndroidColor Volt, AndroidColor VoltFg, AndroidColor VoltText, AndroidColor Magenta, AndroidColor Error, AndroidColor Cyan, AndroidColor Shadow) colors)
+    private void UpdateCompactUi(
+        WorkoutSessionService session,
+        OverlayTheme theme,
+        string? nextExerciseName,
+        int? nextSetIndex,
+        int? nextSetTotal,
+        int warmupCount)
     {
-        if (_edgeTrack == null || _edgeFill == null)
+        var isWarmup = nextSetIndex.HasValue && nextSetIndex.Value <= warmupCount;
+
+        if (session.IsResting)
+        {
+            var remaining = session.RestSecondsRemaining;
+            AndroidColor timerColor = GetTimerColor(theme, remaining);
+
+            _statusDot?.Background = CreateSquareDotBackground(remaining <= 10 ? timerColor : theme.VoltFill, theme.Ink);
+
+            if (_compactPrimaryText != null)
+            {
+                _compactPrimaryText.Text = FormatTimer(remaining);
+                _compactPrimaryText.SetTextSize(ComplexUnitType.Sp, 21);
+                _compactPrimaryText.SetTextColor(timerColor);
+            }
+
+            if (_compactSubText != null)
+            {
+                var setPart = nextSetIndex.HasValue && nextSetTotal.HasValue
+                    ? (isWarmup ? $"W{nextSetIndex}/{nextSetTotal}" : $"{nextSetIndex}/{nextSetTotal}")
+                    : string.Empty;
+                var namePart = (nextExerciseName ?? string.Empty).ToUpperInvariant();
+                _compactSubText.Text = string.IsNullOrEmpty(namePart)
+                    ? "RESTING"
+                    : (string.IsNullOrEmpty(setPart) ? namePart : $"{setPart} · {namePart}");
+                SetVisible(_compactSubText, true);
+            }
+
+            SetVisible(_compactQuickActionBtn, true);
+            if (_compactQuickIsLog)
+                ApplyCompactQuickStyle(theme, isLog: false);
+
+            SetVisible(_compactEdgeTrack, true);
+            UpdateEdgeTrack(_compactEdgeTrack, _compactEdgeFill, session, remaining, theme);
+        }
+        else if (nextExerciseName != null)
+        {
+            _statusDot?.Background = CreateSquareDotBackground(isWarmup ? theme.Yellow : theme.VoltFill, theme.Ink);
+
+            if (_compactPrimaryText != null)
+            {
+                _compactPrimaryText.Text = nextSetIndex.HasValue && nextSetTotal.HasValue
+                    ? (isWarmup ? $"W{nextSetIndex}/{nextSetTotal}" : $"SET {nextSetIndex}/{nextSetTotal}")
+                    : "READY";
+                _compactPrimaryText.SetTextSize(ComplexUnitType.Sp, 14);
+                _compactPrimaryText.SetTextColor(theme.Ink);
+            }
+
+            if (_compactSubText != null)
+            {
+                _compactSubText.Text = nextExerciseName.ToUpperInvariant();
+                SetVisible(_compactSubText, true);
+            }
+
+            SetVisible(_compactQuickActionBtn, true);
+            if (!_compactQuickIsLog)
+                ApplyCompactQuickStyle(theme, isLog: true);
+
+            SetVisible(_compactEdgeTrack, false);
+        }
+        else
+        {
+            _statusDot?.Background = CreateSquareDotBackground(theme.Success, theme.Ink);
+
+            if (_compactPrimaryText != null)
+            {
+                _compactPrimaryText.Text = "DONE";
+                _compactPrimaryText.SetTextSize(ComplexUnitType.Sp, 15);
+                _compactPrimaryText.SetTextColor(theme.Success);
+            }
+
+            if (_compactSubText != null)
+            {
+                _compactSubText.Text = "WORKOUT COMPLETE";
+                SetVisible(_compactSubText, true);
+            }
+
+            SetVisible(_compactQuickActionBtn, false);
+            SetVisible(_compactEdgeTrack, false);
+        }
+    }
+
+    private string BuildUpcomingPreview(ExerciseLogType logType)
+    {
+        WeightUnit unit = GetWeightUnit();
+        var unitSuffix = GetUnitSuffix(unit);
+
+        if (logType == ExerciseLogType.Duration)
+        {
+            var timePart = $"{_currentReps}S";
+            if (IsBodyweightOnly(_currentWeightKg))
+                return timePart;
+
+            var formatted = ExerciseWeightFormatter.FormatWeight(Math.Abs(_currentWeightKg), unit);
+            return _currentWeightKg > 0 ? $"+{formatted} {unitSuffix} · {timePart}" : $"-{formatted} {unitSuffix} · {timePart}";
+        }
+
+        if (logType == ExerciseLogType.BodyweightReps)
+        {
+            if (IsBodyweightOnly(_currentWeightKg))
+                return $"BW × {_currentReps}";
+
+            var formatted = ExerciseWeightFormatter.FormatWeight(Math.Abs(_currentWeightKg), unit);
+            return _currentWeightKg > 0 ? $"BW +{formatted} {unitSuffix} × {_currentReps}" : $"BW -{formatted} {unitSuffix} × {_currentReps}";
+        }
+
+        return $"{ExerciseWeightFormatter.FormatWeight(_currentWeightKg, unit)} {unitSuffix} × {_currentReps}";
+    }
+
+    private static AndroidColor GetTimerColor(OverlayTheme theme, int remaining)
+    {
+        if (remaining <= 5) return theme.Error;
+        if (remaining <= 10) return theme.Magenta;
+        return theme.TimerNormal;
+    }
+
+    private void UpdateEdgeTrack(AndroidView? track, AndroidView? fillView, WorkoutSessionService session, int remaining, OverlayTheme theme)
+    {
+        if (track == null || fillView == null)
             return;
 
-        var total = GetExerciseRestSeconds(session);
+        var total = session.ActiveRestDurationSeconds;
+        if (total <= 0) total = GetExerciseRestSeconds(session);
         if (total <= 0) total = Math.Max(remaining, 60);
-        var fraction = total > 0 ? (float)remaining / total : 0f;
-        fraction = Math.Clamp(fraction, 0f, 1f);
 
-        // Urgency colors mirror .rest-timer-edge-fill
-        AndroidColor fill = colors.Volt;
-        if (remaining <= 5) fill = colors.Error;
-        else if (remaining <= 10) fill = colors.Magenta;
-        _edgeFill.Background = new ColorDrawable(fill);
+        var fraction = Math.Clamp((float)remaining / total, 0f, 1f);
 
-        // Width is set after layout — post a layout update
-        _edgeTrack.Post(() =>
+        AndroidColor fillColor = theme.IsDark ? theme.Yellow : theme.VoltFill;
+        if (remaining <= 5) fillColor = theme.Error;
+        else if (remaining <= 10) fillColor = theme.Magenta;
+        fillView.Background = new ColorDrawable(fillColor);
+
+        track.Post(() =>
         {
-            var w = _edgeTrack.Width;
+            var w = track.Width;
             if (w <= 0) return;
             var fillW = (int)(w * fraction);
-            var lp = (FrameLayout.LayoutParams)_edgeFill.LayoutParameters!;
-            lp.Width = Math.Max(Dp(2), fillW);
-            _edgeFill.LayoutParameters = lp;
+            if (fillView.LayoutParameters is FrameLayout.LayoutParams lp)
+            {
+                lp.Width = remaining > 0 ? Math.Max(Dp(2), fillW) : 0;
+                fillView.LayoutParameters = lp;
+            }
         });
     }
 
-    private static void SetVisible(AndroidView? button, bool visible)
+    private static void SetVisible(AndroidView? view, bool visible)
     {
-        if (button == null)
+        if (view == null)
             return;
 
-        button.Visibility = visible ? ViewStates.Visible : ViewStates.Gone;
+        view.Visibility = visible ? ViewStates.Visible : ViewStates.Gone;
     }
 
-    /// <summary>Formats the timer like the in-app rest timer: MM:SS at or above 60 seconds, plain seconds below 60 seconds.</summary>
     private static string FormatTimer(int totalSeconds)
     {
         if (totalSeconds >= 60)
@@ -1175,6 +1764,30 @@ public sealed class RestOverlayService : Service
         return $"{totalSeconds}";
     }
 
+    private static string FormatAddLabel(int addSeconds)
+    {
+        if (addSeconds < 60)
+            return $"+{addSeconds}S";
+
+        var m = addSeconds / 60;
+        var s = addSeconds % 60;
+        return $"+{m}:{s:D2}";
+    }
+
+    private static WeightUnit GetWeightUnit()
+    {
+        try
+        {
+            if (IPlatformApplication.Current?.Services.GetService(typeof(WeightUnitService)) is WeightUnitService unitService)
+                return unitService.Current;
+        }
+        catch { }
+        return WeightUnit.Kilograms;
+    }
+
+    private static string GetUnitSuffix(WeightUnit? unit = null) =>
+        (unit ?? GetWeightUnit()) == WeightUnit.Pounds ? "LB" : "KG";
+
     private static WorkoutSessionService? ResolveSession() =>
         IPlatformApplication.Current?.Services.GetService(typeof(WorkoutSessionService)) as WorkoutSessionService;
 
@@ -1183,6 +1796,27 @@ public sealed class RestOverlayService : Service
 
     private static RestAlertSettingsService? ResolveSettings() =>
         IPlatformApplication.Current?.Services.GetService(typeof(RestAlertSettingsService)) as RestAlertSettingsService;
+
+    private static bool ReadExpandedPreference()
+    {
+        try
+        {
+            if (IPlatformApplication.Current?.Services.GetService(typeof(IAppPreferences)) is IAppPreferences prefs)
+                return prefs.Get(ExpandedPrefKey, true);
+        }
+        catch { }
+        return true;
+    }
+
+    private static void SaveExpandedPreference(bool expanded)
+    {
+        try
+        {
+            if (IPlatformApplication.Current?.Services.GetService(typeof(IAppPreferences)) is IAppPreferences prefs)
+                prefs.Set(ExpandedPrefKey, expanded);
+        }
+        catch { }
+    }
 
     private static WorkoutTimerState ReadState(Intent intent)
     {
@@ -1219,7 +1853,7 @@ public sealed class RestOverlayService : Service
         {
             ExercisePlan exercise = plan.Exercises[exerciseIndex];
             nextExercise = exercise.Name;
-            nextSetTotal = exercise.SetCount;
+            nextSetTotal = exercise.TotalSetCount;
             var setIndex = session.GetFirstUncompletedSetIndex(exerciseIndex);
             nextSetIndex = setIndex >= 0 ? setIndex + 1 : null;
         }
@@ -1257,60 +1891,158 @@ public sealed class RestOverlayService : Service
         }
     }
 
+    private int ScreenHeight
+    {
+        get
+        {
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.R && _windowManager != null)
+                return _windowManager.CurrentWindowMetrics.Bounds.Height();
+
+            using DisplayMetrics metrics = Resources!.DisplayMetrics!;
+            return metrics.HeightPixels;
+        }
+    }
+
+    private int MeasureViewHeight(AndroidView view, int widthPx, MeasureSpecMode widthMode)
+    {
+        view.Measure(
+            AndroidView.MeasureSpec.MakeMeasureSpec(Math.Max(1, widthPx), widthMode),
+            AndroidView.MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
+        return view.MeasuredHeight;
+    }
+
+    private int ClampY(int y, int viewHeight)
+    {
+        var minY = StatusBarHeight + Dp(4);
+        var maxY = Math.Max(minY, ScreenHeight - Math.Max(Dp(48), viewHeight) - Dp(24));
+        return Math.Clamp(y, minY, maxY);
+    }
+
     /// <summary>
-    /// Resolves the effective theme by reading the user's preference from
-    /// <see cref="IAppPreferences"/> and falling back to the OS theme when
-    /// set to "system". Returns <c>true</c> if dark mode is active.
+    /// Resolves the effective theme ID from <see cref="IAppPreferences"/>.
+    /// The result matches <see cref="ThemeService"/> and
+    /// <see cref="DesignTokens"/> across all 15 themes.
     /// </summary>
-    private static bool IsDarkTheme()
+    internal static string ResolveEffectiveThemeId(Context context)
     {
         try
         {
-            if (IPlatformApplication.Current?.Services.GetService(typeof(IAppPreferences)) is not IAppPreferences preferences)
-                return true; // dark is the safe default
+            if (IPlatformApplication.Current?.Services.GetService(typeof(IAppPreferences)) is IAppPreferences preferences)
+            {
+                var profileSuffix = IPlatformApplication.Current?.Services.GetService(typeof(UserProfileService)) is UserProfileService profileService
+                    ? $"_{profileService.GetActiveProfile().Id}"
+                    : string.Empty;
 
-            var profileSuffix = IPlatformApplication.Current?.Services.GetService(typeof(UserProfileService)) is UserProfileService profileService
-                ? $"_{profileService.GetActiveProfile().Id}"
-                : string.Empty;
+                var key = $"{PreferenceKeys.ThemePreference}{profileSuffix}";
+                var preference = preferences.Get(key, string.Empty);
 
-            var key = $"{PreferenceKeys.ThemePreference}{profileSuffix}";
-            var preference = preferences.Get(key, string.Empty);
+                if (string.IsNullOrEmpty(preference))
+                    preference = preferences.Get(PreferenceKeys.ThemePreference, string.Empty);
 
-            // Fall back to the unsuffixed key (written by JS localStorage fallback)
-            if (string.IsNullOrEmpty(preference))
-                preference = preferences.Get(PreferenceKeys.ThemePreference, string.Empty);
+                if (ThemePreference.IsValidPreference(preference) && preference != ThemePreference.System)
+                    return preference;
+            }
 
-            if (ThemePreference.IsValidPreference(preference) && preference != ThemePreference.System)
-                return ThemePreference.IsDarkTheme(preference);
+            AppTheme? requested = Microsoft.Maui.Controls.Application.Current?.RequestedTheme;
+            if (requested == AppTheme.Light)
+                return ThemePreference.TokyoNightLight;
+            if (requested == AppTheme.Dark)
+                return ThemePreference.TokyoNight;
 
-            // "system" or unknown: check OS theme
-            return (Microsoft.Maui.Controls.Application.Current?.RequestedTheme) != AppTheme.Light;
+            global::Android.Content.Res.UiMode uiMode = context.Resources?.Configuration?.UiMode ?? global::Android.Content.Res.UiMode.NightUndefined;
+            if ((uiMode & global::Android.Content.Res.UiMode.NightMask) == global::Android.Content.Res.UiMode.NightNo)
+                return ThemePreference.TokyoNightLight;
         }
         catch
         {
-            return true;
+            // Default below
         }
+
+        return ThemePreference.TokyoNight;
     }
 
-    private (AndroidColor Chip, AndroidColor ChipWell, AndroidColor Ink, AndroidColor Stone, AndroidColor Hairline, AndroidColor HairlineStrong, AndroidColor Volt, AndroidColor VoltFg, AndroidColor VoltText, AndroidColor Magenta, AndroidColor Error, AndroidColor Cyan, AndroidColor Shadow) GetThemeColors()
+    private static OverlayTheme ResolveTheme(Context context)
     {
-        if (IsDarkTheme())
-            return (DarkChip, DarkChipWell, DarkInk, DarkStone, DarkHairline, DarkHairlineStrong, DarkVolt, DarkVoltFg, DarkVolt, DarkMagenta, DarkMagenta, DarkCyan, DarkShadow);
-        return (LightChip, LightChipWell, LightInk, LightStone, LightHairline, LightHairlineStrong, LightVoltFill, LightVoltFg, LightVoltText, LightMagenta, LightError, LightCyan, LightShadow);
+        var themeId = ResolveEffectiveThemeId(context);
+        DesignTokens.ThemePalette p = DesignTokens.Resolve(themeId);
+        var isDark = ThemePreference.IsDarkTheme(themeId);
+
+        AndroidColor ink = AndroidColor.ParseColor(p.Ink);
+        AndroidColor hairlineStrong = AndroidColor.ParseColor(p.HairlineStrong);
+        AndroidColor yellow = AndroidColor.ParseColor(p.Yellow);
+
+        return new OverlayTheme(
+            ThemeId: themeId,
+            IsDark: isDark,
+            Paper: AndroidColor.ParseColor(p.Paper),
+            Chip: AndroidColor.ParseColor(p.Chip),
+            ChipWell: AndroidColor.ParseColor(p.Chip2),
+            Ink: ink,
+            Stone: AndroidColor.ParseColor(p.Stone),
+            Hairline: AndroidColor.ParseColor(p.Hairline),
+            HairlineStrong: hairlineStrong,
+            Border: isDark ? hairlineStrong : ink,
+            Shadow: isDark ? AndroidColor.Black : AndroidColor.ParseColor("#1B1E33"),
+            VoltFill: AndroidColor.ParseColor(p.VoltFill),
+            VoltFg: AndroidColor.ParseColor(p.VoltFg),
+            TimerNormal: isDark ? yellow : ink,
+            Yellow: yellow,
+            Cyan: AndroidColor.ParseColor(p.Cyan),
+            Purple: AndroidColor.ParseColor(p.Purple),
+            Success: AndroidColor.ParseColor(p.Success),
+            Magenta: AndroidColor.ParseColor(p.Magenta),
+            Error: AndroidColor.ParseColor(p.Error));
     }
 
-    // Hard offset shadow plate: LayerDrawable[0]=shadow, [1]=chip plate with hairline-strong stroke. Radius 0, zero blur.
-    private Drawable CreatePlateBackground(AndroidColor chip, AndroidColor hairlineStrong, AndroidColor shadow)
+    private static AndroidColor Blend(AndroidColor fg, AndroidColor bg, float fgWeight)
+    {
+        var t = Math.Clamp(fgWeight, 0f, 1f);
+        var r = (int)Math.Round((fg.R * t) + (bg.R * (1f - t)));
+        var g = (int)Math.Round((fg.G * t) + (bg.G * (1f - t)));
+        var b = (int)Math.Round((fg.B * t) + (bg.B * (1f - t)));
+        return AndroidColor.Rgb(r, g, b);
+    }
+
+    private Drawable CreatePlateBackground(AndroidColor fill, AndroidColor border, AndroidColor shadow, int borderDp, int shadowDp)
     {
         var plate = new GradientDrawable();
-        plate.SetColor(chip);
-        plate.SetStroke(Dp(2), hairlineStrong);
+        plate.SetColor(fill);
+        plate.SetStroke(Dp(borderDp), border);
         plate.SetCornerRadius(0);
 
         var shadowDrawable = new ColorDrawable(shadow);
-        var ld = new LayerDrawable(new Drawable[] { shadowDrawable, plate });
-        ld.SetLayerInset(1, 0, 0, Dp(5), Dp(5));
+        var ld = new LayerDrawable([shadowDrawable, plate]);
+        var sPx = Dp(shadowDp);
+        ld.SetLayerInset(0, sPx, sPx, 0, 0);
+        ld.SetLayerInset(1, 0, 0, sPx, sPx);
         return ld;
+    }
+
+    private Drawable CreateFlatBoxBackground(AndroidColor fill, AndroidColor border, int strokeDp)
+    {
+        var box = new GradientDrawable();
+        box.SetColor(fill);
+        box.SetStroke(Dp(strokeDp), border);
+        box.SetCornerRadius(0);
+        return box;
+    }
+
+    private Drawable CreateHeaderBarBackground(OverlayTheme theme)
+    {
+        var borderStrip = new ColorDrawable(theme.Border);
+        var fill = new ColorDrawable(theme.ChipWell);
+        var ld = new LayerDrawable([borderStrip, fill]);
+        ld.SetLayerInset(1, 0, 0, 0, Dp(2));
+        return ld;
+    }
+
+    private Drawable CreateSquareDotBackground(AndroidColor fill, AndroidColor border)
+    {
+        var dot = new GradientDrawable();
+        dot.SetColor(fill);
+        dot.SetStroke(Dp(1), border);
+        dot.SetCornerRadius(0);
+        return dot;
     }
 
     private sealed class OverlayDragListener(RestOverlayService service) : Java.Lang.Object, AndroidView.IOnTouchListener
@@ -1345,8 +2077,11 @@ public sealed class RestOverlayService : Service
 
                     _moved = true;
                     WindowManagerLayoutParams lp = _service._layoutParams;
-                    lp.X = _downLpX + (int)dx;
-                    lp.Y = _downLpY + (int)dy;
+                    var margin = _service.Dp(12);
+                    var viewWidth = v.Width > 0 ? v.Width : _service.Dp(200);
+                    var maxX = Math.Max(margin, _service.ScreenWidth - viewWidth - margin);
+                    lp.X = Math.Clamp(_downLpX + (int)dx, margin, maxX);
+                    lp.Y = _service.ClampY(_downLpY + (int)dy, v.Height);
                     _service._windowManager.UpdateViewLayout(v, lp);
                     return true;
 
@@ -1354,27 +2089,38 @@ public sealed class RestOverlayService : Service
                 case MotionEventActions.Cancel:
                     if (_moved && e.Action == MotionEventActions.Up)
                     {
-                        // Snap floating bubble towards the nearest screen edge (left or right)
                         WindowManagerLayoutParams lpSnap = _service._layoutParams;
                         var screenWidth = _service.ScreenWidth;
-                        var bubbleWidth = lpSnap.Width;
+                        var bubbleWidth = v.Width > 0 ? v.Width : lpSnap.Width;
                         var currentCenterX = lpSnap.X + (bubbleWidth / 2);
-                        var margin = _service.Dp(12);
+                        var marginSnap = _service.Dp(12);
 
                         if (currentCenterX < screenWidth / 2)
                         {
-                            lpSnap.X = margin;
+                            _service._snappedRight = false;
+                            lpSnap.X = marginSnap;
                         }
                         else
                         {
-                            lpSnap.X = Math.Max(margin, screenWidth - bubbleWidth - margin);
+                            _service._snappedRight = true;
+                            lpSnap.X = Math.Max(marginSnap, screenWidth - bubbleWidth - marginSnap);
                         }
+                        lpSnap.Y = _service.ClampY(lpSnap.Y, v.Height);
+                        _service._savedY = lpSnap.Y;
                         _service._windowManager.UpdateViewLayout(v, lpSnap);
                     }
                     else if (!_moved && e.Action == MotionEventActions.Up)
                     {
-                        // A tap (no drag) on the bubble body opens the app.
-                        _service.OpenApp();
+                        if (_service._isExpanded)
+                        {
+                            _service.OpenApp();
+                        }
+                        else
+                        {
+                            _service._isExpanded = true;
+                            SaveExpandedPreference(true);
+                            _service.RebuildOverlay();
+                        }
                     }
                     return true;
 

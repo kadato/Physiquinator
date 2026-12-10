@@ -229,6 +229,12 @@ public sealed class AndroidRestNotificationService(
             "Log set",
             BuildActionIntent(context, RestTimerActionReceiver.ActionLogSet, 9405)).Build();
 
+    private static Notification.Action BuildShowOverlayAction(Context context) =>
+        new Notification.Action.Builder(
+            Icon.CreateWithResource(context, Resource.Drawable.ic_overlay_expand),
+            "Show overlay",
+            BuildActionIntent(context, RestTimerActionReceiver.ActionShowOverlay, 9406)).Build();
+
 #pragma warning disable CA1422 // Pre-API-26 fallback is intentional (minSdk 24). Guarded by SDK checks
     internal static Notification BuildWorkoutNotification(Context context, WorkoutTimerState state, int addTimeSeconds)
     {
@@ -262,6 +268,11 @@ public sealed class AndroidRestNotificationService(
         else if (state.NextExerciseName != null)
         {
             builder.AddAction(BuildLogSetAction(context));
+        }
+
+        if (RestOverlayService.IsOverlayHidden && Settings.CanDrawOverlays(context))
+        {
+            builder.AddAction(BuildShowOverlayAction(context));
         }
 
         return builder.Build();

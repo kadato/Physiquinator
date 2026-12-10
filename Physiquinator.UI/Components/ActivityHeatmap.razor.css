@@ -46,7 +46,7 @@
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--pl-stone);
+    color: var(--pl-ink-2);
     line-height: var(--heatmap-cell-size, 26px);
     text-align: end;
     height: var(--heatmap-cell-size, 26px);

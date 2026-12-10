@@ -24,7 +24,18 @@
                               aria-label="@(string.Format("Superset group {0}", Exercise.SupersetGroupId))">@Exercise.SupersetGroupId</span>
                     }
                 </span>
-                <span class="plan-exercise-row__summary mud-text-secondary">@Summary</span>
+                <span class="plan-exercise-row__summary" aria-label="@Summary">
+                    @foreach (var item in SummaryItems)
+                    {
+                        <span class="plan-exercise-row__metric @MetricModifierClass(item.Kind)">
+                            <span class="plan-exercise-row__metric-value">@item.Value</span>
+                            @if (!string.IsNullOrEmpty(item.Unit))
+                            {
+                                <span class="plan-exercise-row__metric-unit">@item.Unit</span>
+                            }
+                        </span>
+                    }
+                </span>
             </span>
             <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Class="plan-exercise-row__chevron" />
         </button>
@@ -83,27 +94,59 @@
 
     private string Summary => FormatSummary(Exercise, WeightUnit.Current);
 
-    internal static string FormatSummary(ExercisePlan exercise, WeightUnit unit)
+    private IReadOnlyList<SummaryItem> SummaryItems => BuildSummaryItems(Exercise, WeightUnit.Current);
+
+    public enum SummaryItemKind
     {
-        var parts = new List<string>
+        Sets,
+        Warmup,
+        Reps,
+        Bodyweight,
+        Weight,
+        Rest
+    }
+
+    public readonly record struct SummaryItem(SummaryItemKind Kind, string Value, string? Unit = null)
+    {
+        public string Text => string.IsNullOrEmpty(Unit) ? Value : string.Format("{0} {1}", Value, Unit);
+    }
+
+    private static string MetricModifierClass(SummaryItemKind kind) => kind switch
+    {
+        SummaryItemKind.Warmup => "plan-exercise-row__metric--warmup",
+        SummaryItemKind.Weight => "plan-exercise-row__metric--weight",
+        SummaryItemKind.Rest => "plan-exercise-row__metric--rest",
+        _ => string.Empty
+    };
+
+    public static IReadOnlyList<SummaryItem> BuildSummaryItems(ExercisePlan exercise, WeightUnit unit)
+    {
+        var items = new List<SummaryItem>
         {
-            string.Format("{0} sets", exercise.TotalSetCount)
+            new(SummaryItemKind.Sets,
+                exercise.TotalSetCount.ToString(),
+                exercise.TotalSetCount == 1 ? "set" : "sets")
         };
 
         if (exercise.WarmupSetCount > 0)
-            parts.Add(string.Format("{0} warm-up", exercise.WarmupSetCount));
+            items.Add(new(SummaryItemKind.Warmup, exercise.WarmupSetCount.ToString(), "warm-up"));
 
-        parts.Add(string.Format("{0}s rest", exercise.RestIntervalSeconds));
-
-        if (exercise.DefaultReps.HasValue)
+        if (exercise.DefaultReps is { } defaultReps)
         {
-            parts.Add(exercise.LogType == ExerciseLogType.Duration
-                ? string.Format("{0}s", exercise.DefaultReps)
-                : string.Format("{0} reps", exercise.DefaultReps));
+            if (exercise.LogType == ExerciseLogType.Duration)
+            {
+                items.Add(new(SummaryItemKind.Reps, string.Format("{0}s", defaultReps)));
+            }
+            else
+            {
+                items.Add(new(SummaryItemKind.Reps,
+                    defaultReps.ToString(),
+                    defaultReps == 1 ? "rep" : "reps"));
+            }
         }
 
         if (exercise.LogType == ExerciseLogType.BodyweightReps && exercise.BodyweightPercent.HasValue)
-            parts.Add(string.Format("{0} bodyweight", ExerciseCatalog.FormatShare(exercise.BodyweightPercent)));
+            items.Add(new(SummaryItemKind.Bodyweight, ExerciseCatalog.FormatShare(exercise.BodyweightPercent), "bw"));
 
         if (exercise.DefaultWeightKg is { } weight && !ExerciseWeightFormatter.IsBodyweightOnly(weight))
         {
@@ -112,17 +155,22 @@
             {
                 case ExerciseLogType.BodyweightReps:
                     var sign = weight > 0 ? "+" : "-";
-                    parts.Add(string.Format("{0}{1} {2}", sign, ExerciseWeightFormatter.FormatWeight(Math.Abs(weight), unit), unitSuffix));
+                    items.Add(new(SummaryItemKind.Weight, string.Format("{0}{1}", sign, ExerciseWeightFormatter.FormatWeight(Math.Abs(weight), unit)), unitSuffix));
                     break;
                 case ExerciseLogType.Duration:
-                    parts.Add(string.Format("{0} added", ExerciseWeightFormatter.FormatWeightWithUnit(weight, unit)));
+                    items.Add(new(SummaryItemKind.Weight, ExerciseWeightFormatter.FormatWeight(weight, unit), string.Format("{0} added", unitSuffix)));
                     break;
                 default:
-                    parts.Add(ExerciseWeightFormatter.FormatWeightWithUnit(weight, unit));
+                    items.Add(new(SummaryItemKind.Weight, ExerciseWeightFormatter.FormatWeight(weight, unit), unitSuffix));
                     break;
             }
         }
 
-        return string.Join(" · ", parts);
+        items.Add(new(SummaryItemKind.Rest, string.Format("{0}s", exercise.RestIntervalSeconds), "rest"));
+
+        return items;
     }
+
+    public static string FormatSummary(ExercisePlan exercise, WeightUnit unit) =>
+        string.Join(" · ", BuildSummaryItems(exercise, unit).Select(i => i.Text));
 }

@@ -1,7 +1,7 @@
 @inject NavigationManager Navigation
 
 <div class="@($"page-header mb-3 {Class}".Trim())">
-    <div class="page-header__title-group d-inline-flex align-center gap-2">
+    <div class="page-header__title-group">
         @if (ShowBackButton)
         {
             <button type="button" class="page-header__back-btn" aria-label="@("Go back")" @onclick="HandleBack">
@@ -10,7 +10,7 @@
         }
         <MudText Typo="Typo.h1" Class="@($"page-header__title {TitleClass}".Trim())">@Title</MudText>
     </div>
-    <div class="page-header__actions d-flex align-center gap-1">
+    <div class="page-header__actions">
         @ChildContent
         <a class="app-github-link"
            href="https://github.com/kadato/Physiquinator"

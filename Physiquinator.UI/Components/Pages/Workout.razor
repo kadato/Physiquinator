@@ -80,18 +80,7 @@ else
                     </div>
                     <div class="workout-rest-takeover__next"
                           aria-label="Up next exercise.">
-                        <div class="workout-rest-takeover__next-head">
-                            <span class="workout-rest-takeover__next-kicker">UP NEXT</span>
-                            @if (NextPendingSet.Exercise != null)
-                            {
-                                <span class="workout-rest-takeover__next-set">SET @(NextPendingSet.SetIndex + 1)/@(NextPendingSet.Exercise.TotalSetCount)</span>
-                            }
-                        </div>
-                        <span class="workout-rest-takeover__next-name">@NextExerciseName</span>
-                        @if (!string.IsNullOrEmpty(NextSetPreview))
-                        {
-                            <span class="workout-rest-takeover__next-preview">@NextSetPreview</span>
-                        }
+                        @RenderUpNextBody(NextPendingSet.Exercise, NextExerciseName, NextPendingSet.SetIndex, NextSetPreview)
                     </div>
                 </div>
             }
@@ -296,15 +285,7 @@ else
                          @onclick="FocusNext"
                          @onkeydown="@(e => { if (e.Key == "Enter" || e.Key == " ") FocusNext(); })"
                          aria-label="@(string.Format("Next exercise: {0}. Tap to jump.", NextExerciseInfo.Exercise.Name))">
-                        <div class="workout-rest-takeover__next-head">
-                            <span class="workout-rest-takeover__next-kicker">UP NEXT</span>
-                            <span class="workout-rest-takeover__next-set">SET @(NextExerciseInfo.SetIndex + 1)/@(NextExerciseInfo.Exercise.TotalSetCount)</span>
-                        </div>
-                        <span class="workout-rest-takeover__next-name">@NextExerciseInfo.Exercise.Name</span>
-                        @if (!string.IsNullOrEmpty(NextExerciseInfo.Preview))
-                        {
-                            <span class="workout-rest-takeover__next-preview">@NextExerciseInfo.Preview</span>
-                        }
+                        @RenderUpNextBody(NextExerciseInfo.Exercise, NextExerciseInfo.Exercise.Name, NextExerciseInfo.SetIndex, NextExerciseInfo.Preview)
                     </div>
                 }
             }
@@ -429,9 +410,7 @@ else
     private DateTime _sessionStartedAtUtc;
     private System.Threading.Timer? _elapsedTimer;
 
-    private sealed class SetInputsDictionary : Dictionary<(int, int), (double? Weight, int? Reps)> { }
-
-    private readonly SetInputsDictionary _setInputs = new();
+    private readonly WorkoutSetInputTracker _setInputs = new();
     private readonly Dictionary<(int, int), (double? Weight, int? Reps)> _sessionSets = new();
     private readonly HashSet<(int, int)> _skippedSets = [];
     private int _activeExerciseIndex = -1;
@@ -536,7 +515,7 @@ else
     private ExercisePlan? FocusedExercise => ActiveExerciseIndex >= 0 && SessionService.CurrentPlan != null && ActiveExerciseIndex < SessionService.CurrentPlan.Exercises.Count ? SessionService.CurrentPlan.Exercises[ActiveExerciseIndex] : null;
     private int FocusedTotalSets => FocusedExercise?.TotalSetCount ?? 0;
     private int FocusedActiveSetIndex => _activeSetIndices.GetValueOrDefault(ActiveExerciseIndex, 0);
-    private (double? Weight, int? Reps) FocusedInputs => _setInputs.GetValueOrDefault((ActiveExerciseIndex, FocusedActiveSetIndex), (FocusedExercise?.DefaultWeightKg ?? 0.0, FocusedExercise?.DefaultReps ?? DefaultReps));
+    private (double? Weight, int? Reps) FocusedInputs => _setInputs.GetOrDefault(ActiveExerciseIndex, FocusedActiveSetIndex, (FocusedExercise?.DefaultWeightKg ?? 0.0, FocusedExercise?.DefaultReps ?? DefaultReps));
     private double FocusedDefaultWeight => FocusedInputs.Weight ?? FocusedExercise?.DefaultWeightKg ?? 0.0;
     private int FocusedDefaultReps => FocusedInputs.Reps ?? FocusedExercise?.DefaultReps ?? DefaultReps;
     private bool IsFocusedWarmup => FocusedExercise != null && FocusedActiveSetIndex < FocusedExercise.WarmupSetCount;
@@ -588,7 +567,7 @@ else
             if (FocusedActiveSetIndex + 1 < FocusedTotalSets)
             {
                 var nextSetIdx = FocusedActiveSetIndex + 1;
-                var inputs = _setInputs.GetValueOrDefault((ActiveExerciseIndex, nextSetIdx), (FocusedExercise.DefaultWeightKg ?? 0, FocusedExercise.DefaultReps ?? DefaultReps));
+                var inputs = _setInputs.GetOrDefault(ActiveExerciseIndex, nextSetIdx, (FocusedExercise.DefaultWeightKg ?? 0, FocusedExercise.DefaultReps ?? DefaultReps));
                 return (FocusedExercise, ActiveExerciseIndex, nextSetIdx, FormatLogPreview(FocusedExercise, inputs));
             }
 
@@ -598,7 +577,7 @@ else
             var next = UpcomingExercises[pos + 1];
             var ex = next.Exercise;
             var setIdx = _activeSetIndices.GetValueOrDefault(next.ExerciseIndex, 0);
-            var nextInputs = _setInputs.GetValueOrDefault((next.ExerciseIndex, setIdx), (ex.DefaultWeightKg ?? 0, ex.DefaultReps ?? DefaultReps));
+            var nextInputs = _setInputs.GetOrDefault(next.ExerciseIndex, setIdx, (ex.DefaultWeightKg ?? 0, ex.DefaultReps ?? DefaultReps));
             return (ex, next.ExerciseIndex, setIdx, FormatLogPreview(ex, nextInputs));
         }
     }
@@ -628,7 +607,7 @@ else
             var (ex, si) = NextPendingSet;
             if (ex == null || si < 0) return "";
             var exIdx = SessionService.CurrentPlan!.Exercises.IndexOf(ex);
-            var inputs = _setInputs.GetValueOrDefault((exIdx, si), (ex.DefaultWeightKg ?? 0, ex.DefaultReps ?? DefaultReps));
+            var inputs = _setInputs.GetOrDefault(exIdx, si, (ex.DefaultWeightKg ?? 0, ex.DefaultReps ?? DefaultReps));
             return FormatLogPreview(ex, inputs);
         }
     }
@@ -675,6 +654,36 @@ else
         }
         return $"{(w?.ToString("0.##", CultureInfo.InvariantCulture) ?? "0")} {unit} × {r}";
     }
+
+    private static string FormatUpNextRest(int restIntervalSeconds) =>
+        restIntervalSeconds > 0 ? $"REST {restIntervalSeconds}S" : "NO REST";
+
+    private static RenderFragment RenderUpNextBody(ExercisePlan? exercise, string name, int setIndex, string preview) => @<text>
+        <div class="workout-rest-takeover__next-head">
+            <span class="workout-rest-takeover__next-kicker">UP NEXT</span>
+            @if (exercise != null)
+            {
+                <span class="workout-rest-takeover__next-set">SET @(setIndex + 1)/@(exercise.TotalSetCount)</span>
+            }
+        </div>
+        <span class="workout-rest-takeover__next-name">@name</span>
+        @if (!string.IsNullOrEmpty(preview) || exercise != null)
+        {
+            <div class="workout-rest-takeover__next-meta">
+                @if (!string.IsNullOrEmpty(preview))
+                {
+                    <span class="workout-rest-takeover__next-preview">@preview</span>
+                }
+                @if (exercise != null)
+                {
+                    <span class="workout-rest-takeover__next-rest">
+                        <MudIcon Icon="@Icons.Material.Filled.Timer" Class="workout-rest-takeover__next-rest-icon" aria-hidden="true" />
+                        <span>@FormatUpNextRest(exercise.RestIntervalSeconds)</span>
+                    </span>
+                }
+            </div>
+        }
+    </text>;
 
     private string FormatLoggedAmount(ExercisePlan exercise, double weightKg, int reps)
     {
@@ -936,50 +945,34 @@ else
         WorkoutPlan plan,
         IReadOnlyList<WorkoutSetLogEntity>? loggedSets = null)
     {
-        _setInputs.Clear();
         _sessionSets.Clear();
         _skippedSets.Clear();
         _activeSetIndices.Clear();
         int firstUncompletedExIdx = -1;
 
-        IReadOnlyDictionary<string, IReadOnlyDictionary<int, LastSetMetrics>> lastSessionMetrics =
-            await HistoryRepository.GetLastSessionSetMetricsByExerciseAsync(plan.Id, _historySessionId);
+        IReadOnlyDictionary<string, IReadOnlyDictionary<int, LastSetMetrics>> lastCompletedMetrics =
+            await HistoryRepository.GetLastCompletedSessionSetMetricsByExerciseAsync(plan, _historySessionId);
+
+        IReadOnlyList<WorkoutSetLogEntity>? currentSets = _historySessionId != null
+            ? (loggedSets ?? await HistoryRepository.GetSetsForSessionAsync(_historySessionId))
+            : null;
+
+        if (currentSets != null)
+        {
+            foreach (var set in currentSets)
+                _sessionSets[(set.ExerciseIndex, set.SetIndex)] = (set.WeightKg, set.Reps);
+        }
+
+        _setInputs.Initialize(plan, lastCompletedMetrics, currentSets, DefaultReps, SessionService.IsSetCompleted);
 
         for (int e = 0; e < plan.Exercises.Count; e++)
         {
-            var exercise = plan.Exercises[e];
-            lastSessionMetrics.TryGetValue(exercise.Name, out var setMetrics);
-
-            for (int s = 0; s < exercise.TotalSetCount; s++)
-            {
-                LastSetMetrics? m = setMetrics != null && setMetrics.TryGetValue(s, out var sm) ? sm : null;
-                var initialWeight = m?.WeightKg ?? exercise.DefaultWeightKg ?? 0;
-                var initialReps = m?.Reps ?? exercise.DefaultReps ?? DefaultReps;
-                _setInputs[(e, s)] = (initialWeight, initialReps);
-            }
-
             var firstUncompletedSetIdx = SessionService.GetFirstUncompletedSetIndex(e);
             _activeSetIndices[e] = firstUncompletedSetIdx == -1 ? 0 : firstUncompletedSetIdx;
 
             if (!SessionService.IsExerciseDone(e) && firstUncompletedExIdx == -1)
             {
                 firstUncompletedExIdx = e;
-            }
-        }
-
-        if (_historySessionId != null)
-        {
-            var currentSets = loggedSets ?? await HistoryRepository.GetSetsForSessionAsync(_historySessionId);
-            foreach (var set in currentSets)
-            {
-                _setInputs[(set.ExerciseIndex, set.SetIndex)] = (set.WeightKg ?? 0, set.Reps ?? 0);
-                _sessionSets[(set.ExerciseIndex, set.SetIndex)] = (set.WeightKg, set.Reps);
-            }
-
-            for (int e = 0; e < plan.Exercises.Count; e++)
-            {
-                var firstUncompletedSetIdx = SessionService.GetFirstUncompletedSetIndex(e);
-                _activeSetIndices[e] = firstUncompletedSetIdx == -1 ? 0 : firstUncompletedSetIdx;
             }
         }
 
@@ -1013,11 +1006,11 @@ else
 
         _sessionSets.Clear();
         foreach (WorkoutSetLogEntity set in sets)
-        {
-            var key = (set.ExerciseIndex, set.SetIndex);
-            _sessionSets[key] = (set.WeightKg, set.Reps);
-            _setInputs[key] = (set.WeightKg ?? 0, set.Reps ?? 0);
-        }
+            _sessionSets[(set.ExerciseIndex, set.SetIndex)] = (set.WeightKg, set.Reps);
+
+        var plan = SessionService.CurrentPlan;
+        if (plan != null)
+            _setInputs.ApplyLoggedSets(plan, sets, SessionService.IsSetCompleted);
 
         return true;
     }
@@ -1199,7 +1192,7 @@ else
             var setIdx = SessionService.GetFirstUncompletedSetIndex(nextIdx);
             if (setIdx == -1)
                 setIdx = _activeSetIndices.GetValueOrDefault(nextIdx, 0);
-            var inputs = _setInputs.GetValueOrDefault((nextIdx, setIdx), (ex.DefaultWeightKg ?? 0, ex.DefaultReps ?? DefaultReps));
+            var inputs = _setInputs.GetOrDefault(nextIdx, setIdx, (ex.DefaultWeightKg ?? 0, ex.DefaultReps ?? DefaultReps));
             return (ex, nextIdx, setIdx, FormatLogPreview(ex, inputs));
         }
     }
@@ -1234,7 +1227,7 @@ else
             mapping[i] = newIndex;
         }
 
-        RemapSetDictionary(_setInputs, mapping);
+        _setInputs.RemapExerciseIndexes(mapping);
         RemapSetDictionary(_sessionSets, mapping);
 
         var skipped = _skippedSets.Select(k => (mapping.GetValueOrDefault(k.Item1, k.Item1), k.Item2)).ToList();
@@ -1289,17 +1282,13 @@ else
     private void HandleWeightStepperChanged((int ExerciseIndex, int SetIndex, double? Weight) input)
     {
         var (exIdx, setIdx, weight) = input;
-        var key = (exIdx, setIdx);
-        var current = _setInputs.GetValueOrDefault(key, (null, null));
-        _setInputs[key] = (weight, current.Reps);
+        _setInputs.SetWeight(exIdx, setIdx, weight);
     }
 
     private void HandleRepsStepperChanged((int ExerciseIndex, int SetIndex, int? Reps) input)
     {
         var (exIdx, setIdx, reps) = input;
-        var key = (exIdx, setIdx);
-        var current = _setInputs.GetValueOrDefault(key, (null, null));
-        _setInputs[key] = (current.Weight, reps);
+        _setInputs.SetReps(exIdx, setIdx, reps);
     }
 
     private void DismissTimesUp()
@@ -1337,6 +1326,26 @@ else
         {
             Logger.LogError(ex, "History update set log error");
             Snackbar.Add("Could not save the set. Check device storage.", Severity.Error);
+        }
+
+        var plan = SessionService.CurrentPlan;
+        if (plan != null && exerciseIndex >= 0 && exerciseIndex < plan.Exercises.Count)
+        {
+            var latestLoggedSetIndex = _sessionSets.Keys
+                .Where(k => k.Item1 == exerciseIndex)
+                .Select(k => k.Item2)
+                .DefaultIfEmpty(-1)
+                .Max();
+            if (setIndex == latestLoggedSetIndex)
+            {
+                var ex = plan.Exercises[exerciseIndex];
+                _setInputs.SeedUncompletedSets(
+                    exerciseIndex,
+                    ex.TotalSetCount,
+                    values.Weight ?? ex.DefaultWeightKg ?? 0.0,
+                    values.Reps ?? ex.DefaultReps ?? DefaultReps,
+                    SessionService.IsSetCompleted);
+            }
         }
 
         await SafeStateHasChangedAsync();
@@ -1396,7 +1405,7 @@ else
             await TimerInterop.UnlockAudioAsync();
 
             var inputKey = (exerciseIndex, setIndex);
-            var inputs = _setInputs.GetValueOrDefault(inputKey, (null, null));
+            var inputs = _setInputs.GetOrDefault(exerciseIndex, setIndex, (null, null));
 
             var finalWeight = inputs.Weight ?? exercise.DefaultWeightKg ?? 0.0;
             var finalReps = Math.Max(1, inputs.Reps ?? exercise.DefaultReps ?? DefaultReps);
@@ -1422,7 +1431,13 @@ else
             }
 
             _sessionSets[inputKey] = (finalWeight, finalReps);
-            _setInputs[inputKey] = (finalWeight, finalReps);
+            _setInputs.RecordLoggedSet(
+                exerciseIndex,
+                setIndex,
+                exercise.TotalSetCount,
+                finalWeight,
+                finalReps,
+                SessionService.IsSetCompleted);
 
             ShowUndoToast(string.Format("Logged {0}", FormatLoggedAmount(exercise, finalWeight, finalReps)));
 

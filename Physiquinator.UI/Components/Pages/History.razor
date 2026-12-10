@@ -64,28 +64,30 @@
             </div>
 
             <MudPaper Class="pa-3 bodyweight-panel history-top-grid__right" Elevation="0">
-            <div class="bodyweight-panel__header">
-                <div class="bodyweight-panel__left">
+                <div class="bodyweight-panel__header">
                     <MudText Typo="Typo.h2" Class="bodyweight-panel__title">@("Bodyweight")</MudText>
-                    @if (_latestBodyweight is { } latest)
+                    @if (_latestBodyweight != null)
                     {
-                        <span class="bodyweight-panel__latest-text">
-                            @ExerciseWeightFormatter.FormatWeightWithUnit(latest.BodyweightKg, WeightUnitService.Current) · @UiDateFormats.DateOnlyCompact(latest.DateOnly)
-                        </span>
+                        <button type="button"
+                                class="bodyweight-panel__details-link"
+                                @onclick="OpenBodyweightProgress">
+                            <MudIcon Icon="@Icons.Material.Filled.ShowChart" Size="Size.Small" />
+                            <span>@("Details")</span>
+                        </button>
                     }
                 </div>
-                @if (_latestBodyweight != null)
-                {
-                    <button type="button"
-                            class="bodyweight-panel__details-link"
-                            @onclick="OpenBodyweightProgress">
-                        <MudIcon Icon="@Icons.Material.Filled.ShowChart" Size="Size.Small" />
-                        <span>@("Details")</span>
-                    </button>
-                }
-            </div>
 
-            <div class="bodyweight-log-row">
+                @if (_latestBodyweight is { } latest)
+                {
+                    <div class="bodyweight-panel__latest-row">
+                        <span class="bodyweight-panel__latest-label">@("Latest")</span>
+                        <span class="bodyweight-panel__latest-value">
+                            @ExerciseWeightFormatter.FormatWeightWithUnit(latest.BodyweightKg, WeightUnitService.Current) · @UiDateFormats.DateOnlyCompact(latest.DateOnly)
+                        </span>
+                    </div>
+                }
+
+                <div class="bodyweight-log-row">
                 <SetMetricStepper Value="@BodyweightInputDisplay"
                                   ValueChanged="OnBodyweightInputChanged"
                                   Label="@("Bodyweight")"

@@ -21,6 +21,18 @@ public static class JsSafeInvoker
         return result;
     }
 
+    public sealed class ClipboardReadResult
+    {
+        public bool Ok { get; set; }
+        public string Text { get; set; } = string.Empty;
+    }
+
+    public static async Task<(bool Ok, string Text)> TryReadClipboardTextAsync(IJSRuntime js)
+    {
+        ClipboardReadResult? result = await InvokeSafeAsync<ClipboardReadResult>(js, "physiquinatorHelpers.readText");
+        return result is { Ok: true } ? (true, result.Text ?? string.Empty) : (false, string.Empty);
+    }
+
     public static async Task ScrollToBottomAsync(IJSRuntime js, ElementReference element, string helper = "physiquinatorHelpers.scrollToBottom") => await InvokeVoidSafeAsync(js, helper, element);
 
     public static async Task ScrollAiToBottomAsync(IJSRuntime js) =>

@@ -13,6 +13,7 @@
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject TimeProvider Time
 @inject ILogger<AiChatView> ChatLogger
 @implements IDisposable
 
@@ -245,15 +246,15 @@
 	{
 		<div class="ai-bridge-container">
 			<div class="ai-bridge-wizard" role="tablist">
-				<button type="button" role="tab" aria-selected="@(_bridgeStep == BridgeStep.Generate ? "true" : "false")" class="ai-bridge-step @(_bridgeStep >= BridgeStep.Generate ? "active" : "")" @onclick="() => _bridgeStep = BridgeStep.Generate">
+				<button type="button" role="tab" aria-selected="@(_bridgeStep == BridgeStep.Generate ? "true" : "false")" class="ai-bridge-step @GetStepClass(BridgeStep.Generate)" @onclick="() => SetBridgeStep(BridgeStep.Generate)">
 					<span class="ai-bridge-step-badge">1</span> Generate
 				</button>
 				<span class="ai-bridge-step-line" aria-hidden="true"></span>
-				<button type="button" role="tab" aria-selected="@(_bridgeStep == BridgeStep.Paste ? "true" : "false")" class="ai-bridge-step @(_bridgeStep >= BridgeStep.Paste ? "active" : "")" @onclick="() => _bridgeStep = BridgeStep.Paste">
+				<button type="button" role="tab" aria-selected="@(_bridgeStep == BridgeStep.Paste ? "true" : "false")" class="ai-bridge-step @GetStepClass(BridgeStep.Paste)" @onclick="() => SetBridgeStep(BridgeStep.Paste)">
 					<span class="ai-bridge-step-badge">2</span> Paste
 				</button>
 				<span class="ai-bridge-step-line" aria-hidden="true"></span>
-				<button type="button" role="tab" aria-selected="@(_bridgeStep == BridgeStep.Review ? "true" : "false")" class="ai-bridge-step @(_bridgeStep >= BridgeStep.Review ? "active" : "")" @onclick="() => _bridgeStep = BridgeStep.Review" disabled="@(_parsedActions.Count == 0)">
+				<button type="button" role="tab" aria-selected="@(_bridgeStep == BridgeStep.Review ? "true" : "false")" class="ai-bridge-step @GetStepClass(BridgeStep.Review)" @onclick="() => SetBridgeStep(BridgeStep.Review)" disabled="@(_parsedActions.Count == 0)">
 					<span class="ai-bridge-step-badge">3</span> Review
 				</button>
 			</div>
@@ -262,17 +263,17 @@
 			{
 			<div class="ai-bridge-card">
 				<div class="ai-bridge-card__header">
-					<div class="ai-bridge-step-badge">1</div>
 					<div>
 						<MudText Typo="Typo.subtitle2" Class="font-weight-bold">@("Copy prompt for Gemini or ChatGPT")</MudText>
-						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("Copies your plans, history summary, and the action list for the AI. Paste it into Gemini or ChatGPT, then paste the reply back here.")</MudText>
+						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("Copies your plans, history, and action list. Paste it into Gemini or ChatGPT, then bring the reply back.")</MudText>
 					</div>
 				</div>
 
 				<div class="ai-bridge-field mt-2">
 					<span class="ai-bridge-label" id="ai-bridge-goal-label">@("Goal for the AI")</span>
 					<MudTextField T="string"
-								  @bind-Value="_promptGoal"
+								  Value="_promptGoal"
+								  ValueChanged="OnPromptGoalChanged"
 								  Placeholder="@("What should the AI do? For example build a 3-day push pull legs routine, analyze volume, or log weight")"
 								  Variant="Variant.Outlined"
 								  Margin="Margin.Dense"
@@ -281,24 +282,25 @@
 				</div>
 
 				<div class="ai-bridge-presets mt-2">
-					<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => SetGoalPreset("Create a 3-day Full Body workout routine focusing on compound lifts."))">
+					<button type="button" class="ai-bridge-preset-btn" @onclick="@(() => SetGoalPreset("Create a 3-day Full Body workout routine focusing on compound lifts."))">
 						@("3-Day Full Body")
-					</MudChip>
-					<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => SetGoalPreset("Design a 4-day Upper / Lower hypertrophy split with 90s rest timers."))">
-						@("Upper / Lower Split")
-					</MudChip>
-					<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => SetGoalPreset("Analyze my workout plans and calculate progressive overload weight recommendations."))">
+					</button>
+					<button type="button" class="ai-bridge-preset-btn" @onclick="@(() => SetGoalPreset("Design a 4-day upper and lower hypertrophy split with 90s rest timers."))">
+						@("Upper and Lower Split")
+					</button>
+					<button type="button" class="ai-bridge-preset-btn" @onclick="@(() => SetGoalPreset("Analyze my workout plans and recent exercise progression, then update target weights for progressive overload."))">
 						@("Progressive Overload")
-					</MudChip>
-					<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => SetGoalPreset("Create a deload version of my existing routine."))">
+					</button>
+					<button type="button" class="ai-bridge-preset-btn" @onclick="@(() => SetGoalPreset("Create a deload version of my existing routine."))">
 						@("Deload Plan")
-					</MudChip>
+					</button>
 				</div>
 
 				<div class="ai-bridge-options mt-2">
-					<MudCheckBox @bind-Value="_includePlans" Label="@("Workout plans")" Dense="true" Size="Size.Small" Color="Color.Primary" />
-					<MudCheckBox @bind-Value="_includeBodyweight" Label="@("Recent bodyweight")" Dense="true" Size="Size.Small" Color="Color.Primary" />
-					<MudCheckBox @bind-Value="_includeStats" Label="@("History stats")" Dense="true" Size="Size.Small" Color="Color.Primary" />
+					<MudCheckBox T="bool" Value="_includePlans" ValueChanged="OnIncludePlansChanged" Label="@("Workout plans")" Dense="true" Size="Size.Small" Color="Color.Primary" />
+					<MudCheckBox T="bool" Value="_includeBodyweight" ValueChanged="OnIncludeBodyweightChanged" Label="@("Recent bodyweight")" Dense="true" Size="Size.Small" Color="Color.Primary" />
+					<MudCheckBox T="bool" Value="_includeStats" ValueChanged="OnIncludeStatsChanged" Label="@("History stats")" Dense="true" Size="Size.Small" Color="Color.Primary" />
+					<MudCheckBox T="bool" Value="_includeExerciseProgression" ValueChanged="OnIncludeProgressionChanged" Label="@("Exercise progression")" Dense="true" Size="Size.Small" Color="Color.Primary" />
 				</div>
 
 				@if (_includeStats)
@@ -313,7 +315,23 @@
 					</div>
 				}
 
-				<div class="d-flex justify-space-between align-center gap-2 mt-2">
+				@if (_promptMetadata is not null && !string.IsNullOrWhiteSpace(_generatedPromptPreview))
+				{
+					<div class="ai-bridge-meta-strip mt-2" role="status">
+						<span>@($"{_promptMetadata.PlanCount} plans")</span>
+						<span aria-hidden="true">·</span>
+						<span>@($"{_promptMetadata.BodyweightLogCount} weights")</span>
+						@if (_promptMetadata.ExerciseProgressionCount > 0)
+						{
+							<span aria-hidden="true">·</span>
+							<span>@($"{_promptMetadata.ExerciseProgressionCount} lifts")</span>
+						}
+						<span aria-hidden="true">·</span>
+						<span>@($"~{_promptMetadata.EstimatedTokens} tokens")</span>
+					</div>
+				}
+
+				<div class="d-flex justify-space-between align-center gap-2 mt-2 flex-wrap">
 					<MudButton Variant="@(string.IsNullOrWhiteSpace(_generatedPromptPreview) ? Variant.Filled : Variant.Outlined)"
 							   Color="@(string.IsNullOrWhiteSpace(_generatedPromptPreview) ? Color.Primary : Color.Default)"
 							   StartIcon="@Icons.Material.Filled.ContentCopy"
@@ -327,7 +345,7 @@
 						}
 						else
 						{
-							<span>@("Copy prompt")</span>
+							<span>@(string.IsNullOrWhiteSpace(_generatedPromptPreview) ? "Copy prompt" : "Copy again")</span>
 						}
 					</MudButton>
 
@@ -336,7 +354,7 @@
 						<MudButton Variant="Variant.Outlined"
 								   Color="Color.Default"
 								   Class="ai-bridge-action-btn"
-								   OnClick="@(() => _showPromptPreview = !_showPromptPreview)">
+								   OnClick="TogglePromptPreview">
 							@(_showPromptPreview ? "Hide Prompt" : "Preview Prompt")
 						</MudButton>
 					}
@@ -349,18 +367,21 @@
 					</div>
 				}
 
-				<div class="d-flex justify-space-between align-center gap-2 mt-3">
-					<MudButton Variant="Variant.Outlined"
-							   Color="Color.Default"
+				<div class="d-flex justify-space-between align-center gap-2 mt-3 flex-wrap">
+					<div class="ai-bridge-launch-links">
+						<a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer" class="ai-bridge-ext-link">
+							<MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" />
+							<span>@("Gemini")</span>
+						</a>
+						<a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" class="ai-bridge-ext-link">
+							<MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" />
+							<span>@("ChatGPT")</span>
+						</a>
+					</div>
+					<MudButton Variant="@(string.IsNullOrWhiteSpace(_generatedPromptPreview) ? Variant.Outlined : Variant.Filled)"
+							   Color="@(string.IsNullOrWhiteSpace(_generatedPromptPreview) ? Color.Default : Color.Primary)"
 							   Class="ai-bridge-action-btn"
-							   Disabled="true">
-						@("Back")
-					</MudButton>
-					<MudButton Variant="Variant.Filled"
-							   Color="Color.Primary"
-							   Class="ai-bridge-action-btn"
-							   Disabled="@(string.IsNullOrWhiteSpace(_generatedPromptPreview))"
-							   OnClick="@(() => _bridgeStep = BridgeStep.Paste)">
+							   OnClick="() => SetBridgeStep(BridgeStep.Paste)">
 						@("Next: Paste")
 					</MudButton>
 				</div>
@@ -371,29 +392,57 @@
 			{
 			<div class="ai-bridge-card">
 				<div class="ai-bridge-card__header">
-					<div class="ai-bridge-step-badge">2</div>
 					<div>
 						<MudText Typo="Typo.subtitle2" Class="font-weight-bold">@("Paste AI response")</MudText>
-						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("Paste the reply from Gemini or ChatGPT here. The app reads it and lists the actions to apply.")</MudText>
+						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("Paste the reply from Gemini or ChatGPT here. The app reads the advice and actions.")</MudText>
 					</div>
+				</div>
+
+				<div class="d-flex align-center gap-2 mt-2 flex-wrap">
+					<MudButton Variant="Variant.Outlined"
+							   Color="Color.Default"
+							   StartIcon="@Icons.Material.Filled.ContentPaste"
+							   Class="ai-bridge-action-btn"
+							   OnClick="PasteFromClipboardAndInspectAsync">
+						@("Paste and Review")
+					</MudButton>
+					@if (!string.IsNullOrWhiteSpace(_pastedResponse))
+					{
+						<MudButton Variant="Variant.Outlined"
+								   Color="Color.Default"
+								   StartIcon="@Icons.Material.Filled.Clear"
+								   Class="ai-bridge-action-btn"
+								   OnClick="ClearPastedResponse">
+							@("Clear")
+						</MudButton>
+					}
 				</div>
 
 				<div class="ai-bridge-field mt-2">
 					<span class="ai-bridge-label" id="ai-bridge-response-label">@("AI response")</span>
 					<MudTextField T="string"
-								  @bind-Value="_pastedResponse"
-								  Placeholder="@("Paste the full response from Gemini or ChatGPT here (including the JSON action block)...")"
+								  Value="_pastedResponse"
+								  ValueChanged="OnPastedResponseChanged"
+								  Placeholder="@("Paste the full response from Gemini or ChatGPT here, including the JSON action block...")"
 								  Variant="Variant.Outlined"
 								  Margin="Margin.Dense"
 								  aria-label="@("AI response")"
 								  Lines="5" />
 				</div>
 
-				<div class="d-flex justify-space-between align-center gap-2 mt-2">
+				@if (_liveDetectionSummary is not null)
+				{
+					<div class="ai-bridge-detect-bar @(_liveDetectionHasValid ? "ai-bridge-detect-bar--ok" : "ai-bridge-detect-bar--warn")" role="status">
+						<MudIcon Icon="@(_liveDetectionHasValid ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Warning)" Size="Size.Small" />
+						<span>@_liveDetectionSummary</span>
+					</div>
+				}
+
+				<div class="d-flex justify-space-between align-center gap-2 mt-2 flex-wrap">
 					<MudButton Variant="Variant.Outlined"
 							   Color="Color.Default"
 							   Class="ai-bridge-action-btn"
-							   OnClick="@(() => _bridgeStep = BridgeStep.Generate)">
+							   OnClick="() => SetBridgeStep(BridgeStep.Generate)">
 						@("Back")
 					</MudButton>
 					<MudButton Variant="Variant.Filled"
@@ -410,9 +459,21 @@
 				{
 					<div class="ai-bridge-empty mt-3">
 						<MudIcon Icon="@Icons.Material.Filled.Info" Color="Color.Info" Size="Size.Small" />
-						<MudText Typo="Typo.caption" Class="mud-text-secondary">
-							@("No structured actions found in the pasted text. Make sure the AI included the ```json { \"actions\": [...] } ``` block.")
-						</MudText>
+						<div class="d-flex flex-column gap-2 flex-grow-1">
+							<MudText Typo="Typo.caption" Class="mud-text-secondary">
+								@("No structured actions found in the pasted text. Make sure the AI included the ```json { \"actions\": [...] } ``` block.")
+							</MudText>
+							<div>
+								<MudButton Variant="Variant.Outlined"
+										   Color="Color.Default"
+										   Size="Size.Small"
+										   StartIcon="@Icons.Material.Filled.Build"
+										   Class="ai-bridge-action-btn"
+										   OnClick="CopyRepairPromptAsync">
+									@("Copy fix prompt")
+								</MudButton>
+							</div>
+						</div>
 					</div>
 				}
 			</div>
@@ -422,15 +483,33 @@
 			{
 			<div class="ai-bridge-card">
 				<div class="ai-bridge-card__header">
-					<div class="ai-bridge-step-badge">3</div>
 					<div>
 						<MudText Typo="Typo.subtitle2" Class="font-weight-bold">@("Review and apply")</MudText>
-						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("Review each action and its diff before applying. Destructive actions are highlighted.")</MudText>
+						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("Select which actions to apply and inspect diffs. Destructive actions require confirmation.")</MudText>
 					</div>
 				</div>
 
+				@if (!string.IsNullOrWhiteSpace(_proseMarkdown))
+				{
+					<details class="ai-bridge-prose mt-2" open>
+						<summary class="ai-bridge-prose__summary">
+							<span>@("AI COACHING NOTES")</span>
+							<MudIcon Icon="@Icons.Material.Filled.Notes" Size="Size.Small" />
+						</summary>
+						<div class="ai-bridge-prose__body ai-rendered-markdown">
+							@((MarkupString)AiMarkdownFormatter.ToHtml(_proseMarkdown))
+						</div>
+					</details>
+				}
+
 				@if (_parsedActions.Count > 0)
 				{
+					var selectedValidCount = GetSelectedValidActions().Count;
+					var validCount = _parsedActions.Count(a => a.IsValid);
+					var invalidCount = _parsedActions.Count(a => !a.IsValid);
+					var destructiveCount = _parsedActions.Count(a => a.IsDestructive);
+					var hasParsingError = _parsedActions.Any(a => string.Equals(a.ToolName, "parsing_error", StringComparison.Ordinal));
+
 					<div class="ai-bridge-summary mt-3">
 						<div class="ai-bridge-summary__header">
 							<div class="ai-bridge-summary__title-wrap">
@@ -438,11 +517,6 @@
 								<h3 class="ai-bridge-summary__title">ACTION SUMMARY</h3>
 							</div>
 							<div class="ai-bridge-summary__status-chips">
-								@{
-									var validCount = _parsedActions.Count(a => a.IsValid);
-									var invalidCount = _parsedActions.Count(a => !a.IsValid);
-									var destructiveCount = _parsedActions.Count(a => a.IsDestructive);
-								}
 								<span class="ai-bridge-stat-chip ai-bridge-stat-chip--ready">
 									<MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" />
 									@validCount READY
@@ -474,30 +548,70 @@
 						</div>
 					</div>
 
+					@if (hasParsingError)
+					{
+						<div class="mt-2">
+							<MudButton Variant="Variant.Outlined"
+									   Color="Color.Default"
+									   StartIcon="@Icons.Material.Filled.Build"
+									   Class="ai-bridge-action-btn"
+									   OnClick="CopyRepairPromptAsync">
+								@("Copy fix prompt")
+							</MudButton>
+						</div>
+					}
+
 					<div class="ai-bridge-actions-list mt-3">
 						@for (var i = 0; i < _parsedActions.Count; i++)
 						{
-							var action = _parsedActions[i];
-							var index = i + 1;
-							var diff = i < _bridgeDiffs.Count ? _bridgeDiffs[i] : null;
-							<div class="ai-bridge-action-card @GetActionCardClass(action)">
+							var actionIndex = i;
+							var action = _parsedActions[actionIndex];
+							var diff = actionIndex < _bridgeDiffs.Count ? _bridgeDiffs[actionIndex] : null;
+							var isSelected = _selectedActionIndexes.Contains(actionIndex);
+							var isEditing = _editingActionIndex == actionIndex;
+							<div class="ai-bridge-action-card @GetActionCardClass(action, isSelected)">
 								<div class="ai-bridge-action-card__head">
 									<div class="ai-bridge-action-card__head-left">
-										<span class="ai-bridge-action-card__tag">/@index.ToString("D2")</span>
+										@if (action.IsValid)
+										{
+											<MudCheckBox T="bool"
+														 Value="@isSelected"
+														 ValueChanged="@(v => ToggleActionSelection(actionIndex, v))"
+														 Dense="true"
+														 Size="Size.Small"
+														 Color="Color.Primary"
+														 aria-label="@($"Select {action.HumanSummary}")" />
+										}
 										<span class="ai-bridge-action-card__tool">@FormatToolName(action.ToolName)</span>
 									</div>
 									<div class="ai-bridge-action-card__head-right">
 										@if (action.IsDestructive)
 										{
-											<span class="ai-bridge-action-card__pill ai-bridge-action-card__pill--warn">DESTRUCTIVE</span>
+											<span class="ai-bridge-action-card__pill ai-bridge-action-card__pill--warn">
+												<MudIcon Icon="@Icons.Material.Filled.Warning" Size="Size.Small" />
+												<span>DESTRUCTIVE</span>
+											</span>
 										}
 										else if (!action.IsValid)
 										{
-											<span class="ai-bridge-action-card__pill ai-bridge-action-card__pill--err">INVALID</span>
+											<span class="ai-bridge-action-card__pill ai-bridge-action-card__pill--err">
+												<MudIcon Icon="@Icons.Material.Filled.Error" Size="Size.Small" />
+												<span>INVALID</span>
+											</span>
+										}
+										else if (action.IsReadOnly)
+										{
+											<span class="ai-bridge-action-card__pill ai-bridge-action-card__pill--info">
+												<MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" />
+												<span>READ-ONLY</span>
+											</span>
 										}
 										else
 										{
-											<span class="ai-bridge-action-card__pill ai-bridge-action-card__pill--ok">VALIDATED</span>
+											<span class="ai-bridge-action-card__pill ai-bridge-action-card__pill--ok">
+												<MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" />
+												<span>VALIDATED</span>
+											</span>
 										}
 									</div>
 								</div>
@@ -520,11 +634,11 @@
 											@if (diff.Added.Count > 0)
 											{
 												<div class="ai-bridge-diff__row">
-													<span class="ai-bridge-diff__label ai-bridge-diff__added">Added</span>
+													<span class="ai-bridge-diff__label ai-bridge-diff__added">+ Added</span>
 													<ul class="ai-bridge-diff__list">
 														@foreach (var item in diff.Added)
 														{
-															<li class="ai-bridge-diff__added">@item</li>
+															<li class="ai-bridge-diff__added"><span class="ai-bridge-diff__prefix" aria-hidden="true">+</span> @item</li>
 														}
 													</ul>
 												</div>
@@ -532,11 +646,11 @@
 											@if (diff.Removed.Count > 0)
 											{
 												<div class="ai-bridge-diff__row">
-													<span class="ai-bridge-diff__label ai-bridge-diff__removed">Removed</span>
+													<span class="ai-bridge-diff__label ai-bridge-diff__removed">- Removed</span>
 													<ul class="ai-bridge-diff__list">
 														@foreach (var item in diff.Removed)
 														{
-															<li class="ai-bridge-diff__removed">@item</li>
+															<li class="ai-bridge-diff__removed"><span class="ai-bridge-diff__prefix" aria-hidden="true">-</span> @item</li>
 														}
 													</ul>
 												</div>
@@ -544,11 +658,11 @@
 											@if (diff.Modified.Count > 0)
 											{
 												<div class="ai-bridge-diff__row">
-													<span class="ai-bridge-diff__label ai-bridge-diff__modified">Modified</span>
+													<span class="ai-bridge-diff__label ai-bridge-diff__modified">~ Modified</span>
 													<ul class="ai-bridge-diff__list">
 														@foreach (var item in diff.Modified)
 														{
-															<li class="ai-bridge-diff__modified">@item</li>
+															<li class="ai-bridge-diff__modified"><span class="ai-bridge-diff__prefix" aria-hidden="true">~</span> @item</li>
 														}
 													</ul>
 												</div>
@@ -558,10 +672,36 @@
 								</div>
 								<details class="ai-bridge-action-card__details">
 									<summary class="ai-bridge-action-card__summary">
-										<span>Inspect JSON payload</span>
+										<span>Inspect / edit JSON payload</span>
 										<MudIcon Icon="@Icons.Material.Filled.Code" Size="Size.Small" />
 									</summary>
-									<pre class="ai-bridge-action-card__code">@FormatJson(action.ArgumentsJson)</pre>
+									@if (isEditing)
+									{
+										<div class="ai-bridge-action-card__editor ai-bridge-field">
+											<MudTextField T="string"
+														  @bind-Value="_editingActionJson"
+														  Variant="Variant.Outlined"
+														  Margin="Margin.Dense"
+														  Lines="5"
+														  aria-label="@("Action JSON arguments")" />
+											<div class="d-flex justify-end gap-2 mt-2">
+												<MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small" OnClick="CancelEditActionJson">@("Cancel")</MudButton>
+												<MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => SaveEditedActionJsonAsync(actionIndex))">@("Save JSON")</MudButton>
+											</div>
+										</div>
+									}
+									else
+									{
+										<pre class="ai-bridge-action-card__code">@FormatJson(action.ArgumentsJson)</pre>
+										@if (!string.Equals(action.ToolName, "parsing_error", StringComparison.Ordinal))
+										{
+											<div class="d-flex justify-end pa-2">
+												<MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small" StartIcon="@Icons.Material.Filled.Edit" OnClick="@(() => BeginEditActionJson(actionIndex))">
+													@("Edit JSON")
+												</MudButton>
+											</div>
+										}
+									}
 								</details>
 							</div>
 						}
@@ -571,10 +711,10 @@
 						<MudButton Variant="Variant.Outlined"
 								   Color="Color.Default"
 								   Class="ai-bridge-action-btn"
-								   OnClick="@(() => _bridgeStep = BridgeStep.Paste)">
+								   OnClick="() => SetBridgeStep(BridgeStep.Paste)">
 							@("Back")
 						</MudButton>
-						<div class="d-flex gap-2 align-center">
+						<div class="d-flex gap-2 align-center flex-wrap">
 							<MudButton Variant="Variant.Outlined"
 									   Color="Color.Default"
 									   Class="ai-bridge-action-btn"
@@ -585,16 +725,20 @@
 									   Color="Color.Primary"
 									   StartIcon="@Icons.Material.Filled.CheckCircle"
 									   Class="ai-bridge-action-btn"
-									   Disabled="@(_isExecutingActions || !_parsedActions.Any(a => a.IsValid))"
+									   Disabled="@(_isExecutingActions || _hasApplied || selectedValidCount == 0)"
 									   OnClick="ApplyActionsAsync">
 								@if (_isExecutingActions)
 								{
 									<MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-1" />
 									<span>@("Applying...")</span>
 								}
+								else if (_hasApplied)
+								{
+									<span>@("Applied")</span>
+								}
 								else
 								{
-									<span>@(string.Format("Apply {0} actions", _parsedActions.Count(a => a.IsValid)))</span>
+									<span>@(selectedValidCount == 1 ? "Apply 1 action" : $"Apply {selectedValidCount} actions")</span>
 								}
 							</MudButton>
 						</div>
@@ -608,8 +752,9 @@
 							@("No structured actions found in the pasted text. Make sure the AI included the ```json { \"actions\": [...] } ``` block.")
 						</MudText>
 					</div>
-					<div class="d-flex justify-space-between align-center gap-2 mt-3">
-						<MudButton Variant="Variant.Outlined" Color="Color.Default" Class="ai-bridge-action-btn" OnClick="@(() => _bridgeStep = BridgeStep.Paste)">@("Back")</MudButton>
+					<div class="d-flex justify-space-between align-center gap-2 mt-3 flex-wrap">
+						<MudButton Variant="Variant.Outlined" Color="Color.Default" Class="ai-bridge-action-btn" OnClick="() => SetBridgeStep(BridgeStep.Paste)">@("Back")</MudButton>
+						<MudButton Variant="Variant.Outlined" Color="Color.Default" Class="ai-bridge-action-btn" OnClick="CopyRepairPromptAsync">@("Copy fix prompt")</MudButton>
 						<MudButton Variant="Variant.Outlined" Color="Color.Default" Class="ai-bridge-action-btn" OnClick="ResetBridge">@("Start over")</MudButton>
 					</div>
 				}
@@ -623,14 +768,53 @@
 						@foreach (var res in _executionResults)
 						{
 							<div class="ai-bridge-result-item @(res.Success ? "ai-bridge-result-item--success" : "ai-bridge-result-item--error")">
-								<MudIcon Icon="@(res.Success ? Icons.Material.Filled.Check : Icons.Material.Filled.Close)"
-										 Color="@(res.Success ? Color.Success : Color.Error)"
-										 Size="Size.Small" />
-								<MudText Typo="Typo.body2">@res.Message</MudText>
+								<div class="ai-bridge-result-item__row">
+									<MudIcon Icon="@(res.Success ? Icons.Material.Filled.Check : Icons.Material.Filled.Close)"
+											 Color="@(res.Success ? Color.Success : Color.Error)"
+											 Size="Size.Small" />
+									<MudText Typo="Typo.body2">@res.Message</MudText>
+								</div>
+								@if (res.IsReadOnly && !string.IsNullOrWhiteSpace(res.RawJsonResult) && res.RawJsonResult != "{}")
+								{
+									<details class="ai-bridge-result-item__raw">
+										<summary>@("View returned data")</summary>
+										<pre class="ai-bridge-action-card__code">@FormatJson(res.RawJsonResult)</pre>
+									</details>
+								}
 							</div>
 						}
-						<div class="d-flex justify-end mt-2">
-							<MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small" OnClick="ResetBridge">@("Start over")</MudButton>
+						<div class="d-flex justify-space-between align-center gap-2 mt-3 flex-wrap">
+							<div class="d-flex gap-2 flex-wrap">
+								<MudButton Variant="Variant.Outlined"
+										   Color="Color.Default"
+										   Size="Size.Small"
+										   StartIcon="@Icons.Material.Filled.ContentCopy"
+										   Class="ai-bridge-action-btn"
+										   OnClick="CopyFollowUpPromptAsync">
+									@("Copy follow-up")
+								</MudButton>
+								@if (_executionResults.Any(r => r.Success && IsPlanMutationTool(r.ToolName)))
+								{
+									<MudButton Variant="Variant.Outlined"
+											   Color="Color.Default"
+											   Size="Size.Small"
+											   Class="ai-bridge-action-btn"
+											   OnClick="@(() => Navigation.NavigateTo(AppRoutes.Home))">
+										@("View Plans")
+									</MudButton>
+								}
+								@if (_executionResults.Any(r => r.Success && IsBodyweightMutationTool(r.ToolName)))
+								{
+									<MudButton Variant="Variant.Outlined"
+											   Color="Color.Default"
+											   Size="Size.Small"
+											   Class="ai-bridge-action-btn"
+											   OnClick="@(() => Navigation.NavigateTo(AppRoutes.Bodyweight))">
+										@("View Weight")
+									</MudButton>
+								}
+							</div>
+							<MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small" Class="ai-bridge-action-btn" OnClick="ResetBridge">@("New request")</MudButton>
 						</div>
 					</div>
 				}
@@ -655,13 +839,22 @@
 	private bool _includePlans = true;
 	private bool _includeBodyweight = true;
 	private bool _includeStats = true;
+	private bool _includeExerciseProgression = false;
 	private AiBridgeHistoryRange _historyRange = AiBridgeHistoryRange.AllTime;
 	private bool _isGeneratingPrompt = false;
 	private string _generatedPromptPreview = string.Empty;
+	private AiBridgePromptResult? _promptMetadata;
 	private bool _showPromptPreview = false;
 	private string _pastedResponse = string.Empty;
+	private string _proseMarkdown = string.Empty;
+	private string? _liveDetectionSummary;
+	private bool _liveDetectionHasValid;
 	private bool _hasInspected = false;
+	private bool _hasApplied = false;
 	private List<AiBridgeAction> _parsedActions = [];
+	private HashSet<int> _selectedActionIndexes = [];
+	private int? _editingActionIndex;
+	private string _editingActionJson = string.Empty;
 	private List<AiBridgeActionExecutionResult> _executionResults = [];
 	private bool _isExecutingActions = false;
 	private BridgeStep _bridgeStep = BridgeStep.Generate;
@@ -724,9 +917,61 @@
 	private static string FormatTime(DateTime timestamp) =>
 		timestamp.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture);
 
-	protected override void OnInitialized()
+	protected override async Task OnInitializedAsync()
 	{
 		AiAssistant.OnMessagesChanged += HandleMessagesChanged;
+		RestoreDraftState();
+		if (_parsedActions.Count > 0)
+		{
+			await BuildDiffsAsync();
+		}
+	}
+
+	private void RestoreDraftState()
+	{
+		var draft = BridgeService.Draft;
+		_activeTab = draft.ActiveTab;
+		_bridgeStep = Enum.IsDefined(typeof(BridgeStep), draft.Step) ? (BridgeStep)draft.Step : BridgeStep.Generate;
+		_promptGoal = draft.PromptGoal;
+		_includePlans = draft.IncludeWorkoutPlans;
+		_includeBodyweight = draft.IncludeRecentBodyweight;
+		_includeStats = draft.IncludeHistoryStats;
+		_includeExerciseProgression = draft.IncludeExerciseProgression;
+		_historyRange = draft.HistoryRange;
+		_generatedPromptPreview = draft.GeneratedPrompt;
+		_promptMetadata = draft.PromptMetadata;
+		_showPromptPreview = draft.ShowPromptPreview;
+		_pastedResponse = draft.PastedResponse;
+		_proseMarkdown = draft.ProseMarkdown;
+		_hasInspected = draft.HasInspected;
+		_hasApplied = draft.HasApplied;
+		_parsedActions = [.. draft.ParsedActions];
+		_selectedActionIndexes = [.. draft.SelectedActionIndexes];
+		_executionResults = [.. draft.ExecutionResults];
+		UpdateLiveDetection(_pastedResponse);
+	}
+
+	private void SyncDraftState()
+	{
+		var draft = BridgeService.Draft;
+		draft.ActiveTab = _activeTab;
+		draft.Step = (int)_bridgeStep;
+		draft.PromptGoal = _promptGoal;
+		draft.IncludeWorkoutPlans = _includePlans;
+		draft.IncludeRecentBodyweight = _includeBodyweight;
+		draft.IncludeHistoryStats = _includeStats;
+		draft.IncludeExerciseProgression = _includeExerciseProgression;
+		draft.HistoryRange = _historyRange;
+		draft.GeneratedPrompt = _generatedPromptPreview;
+		draft.PromptMetadata = _promptMetadata;
+		draft.ShowPromptPreview = _showPromptPreview;
+		draft.PastedResponse = _pastedResponse;
+		draft.ProseMarkdown = _proseMarkdown;
+		draft.HasInspected = _hasInspected;
+		draft.HasApplied = _hasApplied;
+		draft.ParsedActions = [.. _parsedActions];
+		draft.SelectedActionIndexes = [.. _selectedActionIndexes];
+		draft.ExecutionResults = [.. _executionResults];
 	}
 
 	private void SetTab(int tabIndex)
@@ -734,12 +979,72 @@
 		if (tabIndex == 0 && _activeTab != 0)
 			_pendingScrollToBottom = true;
 		_activeTab = tabIndex;
+		SyncDraftState();
 		StateHasChanged();
 	}
 
-	private void SetGoalPreset(string goal) => _promptGoal = goal;
+	private void SetBridgeStep(BridgeStep step)
+	{
+		if (step == BridgeStep.Review && _parsedActions.Count == 0) return;
+		_bridgeStep = step;
+		SyncDraftState();
+	}
 
-	private void OnHistoryRangeChanged(AiBridgeHistoryRange value) => _historyRange = value;
+	private string GetStepClass(BridgeStep step)
+	{
+		if (_bridgeStep == step) return "active";
+		return _bridgeStep > step ? "completed" : string.Empty;
+	}
+
+	private void OnPromptGoalChanged(string value)
+	{
+		_promptGoal = value ?? string.Empty;
+		SyncDraftState();
+	}
+
+	private void SetGoalPreset(string goal)
+	{
+		_promptGoal = goal;
+		if (goal.Contains("progression", StringComparison.OrdinalIgnoreCase))
+			_includeExerciseProgression = true;
+		SyncDraftState();
+	}
+
+	private void OnIncludePlansChanged(bool value)
+	{
+		_includePlans = value;
+		SyncDraftState();
+	}
+
+	private void OnIncludeBodyweightChanged(bool value)
+	{
+		_includeBodyweight = value;
+		SyncDraftState();
+	}
+
+	private void OnIncludeStatsChanged(bool value)
+	{
+		_includeStats = value;
+		SyncDraftState();
+	}
+
+	private void OnIncludeProgressionChanged(bool value)
+	{
+		_includeExerciseProgression = value;
+		SyncDraftState();
+	}
+
+	private void OnHistoryRangeChanged(AiBridgeHistoryRange value)
+	{
+		_historyRange = value;
+		SyncDraftState();
+	}
+
+	private void TogglePromptPreview()
+	{
+		_showPromptPreview = !_showPromptPreview;
+		SyncDraftState();
+	}
 
 	private async Task GenerateAndCopyPromptAsync()
 	{
@@ -751,15 +1056,18 @@
 				IncludeWorkoutPlans = _includePlans,
 				IncludeRecentBodyweight = _includeBodyweight,
 				IncludeHistoryStats = _includeStats,
+				IncludeExerciseProgression = _includeExerciseProgression,
 				HistoryRange = _historyRange
 			};
-			var prompt = await BridgeService.GeneratePromptAsync(_promptGoal, options);
-			_generatedPromptPreview = prompt;
-			await CopyTextAsync(prompt, "Prompt copied to clipboard! Paste it into Gemini or ChatGPT.");
+			AiBridgePromptResult result = await BridgeService.GeneratePromptWithStatsAsync(_promptGoal, options);
+			_generatedPromptPreview = result.Prompt;
+			_promptMetadata = result;
+			await CopyTextAsync(result.Prompt, "Prompt copied to clipboard! Paste it into Gemini or ChatGPT.");
 			if (!string.IsNullOrWhiteSpace(_generatedPromptPreview))
 			{
 				_bridgeStep = BridgeStep.Paste;
 			}
+			SyncDraftState();
 		}
 		catch (Exception ex)
 		{
@@ -771,32 +1079,193 @@
 		}
 	}
 
+	private void OnPastedResponseChanged(string value)
+	{
+		_pastedResponse = value ?? string.Empty;
+		_hasInspected = false;
+		UpdateLiveDetection(_pastedResponse);
+		SyncDraftState();
+	}
+
+	private void ClearPastedResponse()
+	{
+		_pastedResponse = string.Empty;
+		_proseMarkdown = string.Empty;
+		_liveDetectionSummary = null;
+		_liveDetectionHasValid = false;
+		_hasInspected = false;
+		_hasApplied = false;
+		_parsedActions = [];
+		_selectedActionIndexes = [];
+		_bridgeDiffs = [];
+		_executionResults = [];
+		_editingActionIndex = null;
+		SyncDraftState();
+	}
+
+	private void UpdateLiveDetection(string text)
+	{
+		if (string.IsNullOrWhiteSpace(text))
+		{
+			_liveDetectionSummary = null;
+			_liveDetectionHasValid = false;
+			return;
+		}
+
+		AiBridgeParseResult preview = BridgeService.ParseResponseWithMetadata(text);
+		if (!preview.HasJsonBlock || preview.Actions.Count == 0)
+		{
+			_liveDetectionSummary = "No JSON actions block detected yet.";
+			_liveDetectionHasValid = false;
+			return;
+		}
+
+		var validCount = preview.Actions.Count(a => a.IsValid);
+		var invalidCount = preview.Actions.Count - validCount;
+		_liveDetectionHasValid = validCount > 0;
+		var noun = validCount == 1 ? "action" : "actions";
+		var invalidNoun = invalidCount == 1 ? "action" : "actions";
+		_liveDetectionSummary = invalidCount > 0
+			? $"Detected {validCount} valid {noun} and {invalidCount} invalid {invalidNoun}."
+			: $"Detected {validCount} valid {noun} ready to review.";
+	}
+
+	private async Task PasteFromClipboardAndInspectAsync()
+	{
+		var (ok, text) = await Physiquinator.UI.Services.JsSafeInvoker.TryReadClipboardTextAsync(JS);
+		if (!ok)
+		{
+			Snackbar.Add("Clipboard access blocked. Long-press inside the response box and tap Paste.", Severity.Info);
+			return;
+		}
+		if (string.IsNullOrWhiteSpace(text))
+		{
+			Snackbar.Add("Clipboard is empty.", Severity.Warning);
+			return;
+		}
+
+		_pastedResponse = text;
+		UpdateLiveDetection(_pastedResponse);
+		await InspectPastedActions();
+	}
+
 	private async Task InspectPastedActions()
 	{
 		_hasInspected = true;
+		_hasApplied = false;
+		_editingActionIndex = null;
 		_executionResults.Clear();
 		_bridgeDiffs.Clear();
-		_parsedActions = [.. BridgeService.ParseResponse(_pastedResponse)];
+
+		AiBridgeParseResult parsed = BridgeService.ParseResponseWithMetadata(_pastedResponse);
+		_proseMarkdown = parsed.ProseMarkdown;
+		_parsedActions = [.. parsed.Actions];
+		_selectedActionIndexes = _parsedActions
+			.Select((a, idx) => (a, idx))
+			.Where(x => x.a.IsValid)
+			.Select(x => x.idx)
+			.ToHashSet();
+
 		if (_parsedActions.Count == 0)
 		{
-			Snackbar.Add("No actions found in that response.", Severity.Warning);
+			if (!string.IsNullOrWhiteSpace(_proseMarkdown))
+			{
+				_bridgeStep = BridgeStep.Review;
+				Snackbar.Add("No JSON actions found. Showing AI notes.", Severity.Info);
+			}
+			else
+			{
+				Snackbar.Add("No actions found in that response.", Severity.Warning);
+			}
 		}
 		else
 		{
-				await BuildDiffsAsync();
+			await BuildDiffsAsync();
 			_bridgeStep = BridgeStep.Review;
-			Snackbar.Add($"Found {_parsedActions.Count(a => a.IsValid)} valid actions. Ready to apply.", Severity.Info);
+			Snackbar.Add($"Found {_parsedActions.Count(a => a.IsValid)} valid actions. Ready to review.", Severity.Info);
 		}
+		SyncDraftState();
+	}
+
+	private Task CopyRepairPromptAsync()
+	{
+		var prompt = BridgeService.BuildRepairPrompt(_pastedResponse);
+		return CopyTextAsync(prompt, "Fix prompt copied! Paste it back into Gemini or ChatGPT.");
+	}
+
+	private Task CopyFollowUpPromptAsync()
+	{
+		var prompt = AiClipboardBridgeService.BuildFollowUpPrompt(_executionResults);
+		return CopyTextAsync(prompt, "Follow-up prompt copied! Paste it into Gemini or ChatGPT.");
+	}
+
+	private void ToggleActionSelection(int index, bool selected)
+	{
+		if (selected)
+			_selectedActionIndexes.Add(index);
+		else
+			_selectedActionIndexes.Remove(index);
+		_hasApplied = false;
+		SyncDraftState();
+	}
+
+	private List<AiBridgeAction> GetSelectedValidActions() =>
+		_parsedActions
+			.Where((a, idx) => a.IsValid && _selectedActionIndexes.Contains(idx))
+			.ToList();
+
+	private void BeginEditActionJson(int index)
+	{
+		if (index < 0 || index >= _parsedActions.Count) return;
+		_editingActionIndex = index;
+		_editingActionJson = FormatJson(_parsedActions[index].ArgumentsJson);
+	}
+
+	private void CancelEditActionJson()
+	{
+		_editingActionIndex = null;
+		_editingActionJson = string.Empty;
+	}
+
+	private async Task SaveEditedActionJsonAsync(int index)
+	{
+		if (index < 0 || index >= _parsedActions.Count) return;
+		var current = _parsedActions[index];
+		AiBridgeAction rebuilt = BridgeService.BuildActionFromArguments(current.ToolName, _editingActionJson);
+		_parsedActions[index] = rebuilt;
+		if (rebuilt.IsValid)
+			_selectedActionIndexes.Add(index);
+		else
+			_selectedActionIndexes.Remove(index);
+
+		if (index < _bridgeDiffs.Count)
+			_bridgeDiffs[index] = await BuildDiffForActionAsync(rebuilt);
+
+		_editingActionIndex = null;
+		_editingActionJson = string.Empty;
+		_hasApplied = false;
+		SyncDraftState();
 	}
 
 	private void ResetBridge()
 	{
+		BridgeService.ResetDraft();
+		_generatedPromptPreview = string.Empty;
+		_promptMetadata = null;
+		_showPromptPreview = false;
 		_pastedResponse = string.Empty;
+		_proseMarkdown = string.Empty;
+		_liveDetectionSummary = null;
+		_liveDetectionHasValid = false;
 		_parsedActions = [];
+		_selectedActionIndexes = [];
 		_bridgeDiffs = [];
 		_executionResults = [];
+		_editingActionIndex = null;
 		_hasInspected = false;
+		_hasApplied = false;
 		_bridgeStep = BridgeStep.Generate;
+		SyncDraftState();
 	}
 
 	private async Task BuildDiffsAsync()
@@ -819,53 +1288,64 @@
 
 		foreach (var action in _parsedActions)
 		{
-			if (!action.IsValid)
-			{
-				diffs.Add(new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []));
-				continue;
-			}
-
-			try
-			{
-				var tool = action.ToolName.ToLowerInvariant();
-				if (tool == "create_workout_plan")
-				{
-					var diff = BuildCreatePlanDiff(action);
-					diffs.Add(diff);
-				}
-				else if (tool == "update_workout_plan")
-				{
-					var diff = await BuildUpdatePlanDiffAsync(action);
-					diffs.Add(diff);
-				}
-				else if (tool == "log_bodyweight" || tool == "log_bodyweight_entry")
-				{
-					var diff = await BuildBodyweightDiffAsync(action, GetBodyweightLogsAsync);
-					diffs.Add(diff);
-				}
-				else if (tool == "delete_workout_plan")
-				{
-					var diff = await BuildDeletePlanDiffAsync(action);
-					diffs.Add(diff);
-				}
-				else if (tool == "delete_bodyweight_entry")
-				{
-					var diff = await BuildDeleteBodyweightDiffAsync(action, GetBodyweightLogsAsync);
-					diffs.Add(diff);
-				}
-				else
-				{
-					diffs.Add(new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []));
-				}
-			}
-			catch (Exception ex)
-			{
-				ChatLogger.LogDebug(ex, "AI bridge diff build failed.");
-				diffs.Add(new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []));
-			}
+			diffs.Add(await BuildDiffForActionAsync(action, GetBodyweightLogsAsync));
 		}
 
 		_bridgeDiffs = diffs;
+	}
+
+	private async Task<AiBridgeDiff> BuildDiffForActionAsync(
+		AiBridgeAction action,
+		Func<Task<IReadOnlyList<BodyweightLogEntity>>>? getBodyweightLogs = null)
+	{
+		if (!action.IsValid)
+			return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []);
+
+		getBodyweightLogs ??= async () =>
+		{
+			try { return await HistoryRepo.GetBodyweightLogsAsync(50); }
+			catch { return []; }
+		};
+
+		try
+		{
+			var tool = action.ToolName.ToLowerInvariant();
+			return tool switch
+			{
+				"create_workout_plan" => BuildCreatePlanDiff(action),
+				"update_workout_plan" => await BuildUpdatePlanDiffAsync(action),
+				"log_bodyweight" or "log_bodyweight_entry" => await BuildBodyweightDiffAsync(action, getBodyweightLogs),
+				"delete_workout_plan" => await BuildDeletePlanDiffAsync(action),
+				"delete_bodyweight_entry" => await BuildDeleteBodyweightDiffAsync(action, getBodyweightLogs),
+				"update_workout_schedule" => BuildScheduleDiff(action),
+				_ => new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], [])
+			};
+		}
+		catch (Exception ex)
+		{
+			ChatLogger.LogDebug(ex, "AI bridge diff build failed.");
+			return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []);
+		}
+	}
+
+	private static AiBridgeDiff BuildScheduleDiff(AiBridgeAction action)
+	{
+		try
+		{
+			using var doc = JsonDocument.Parse(action.ArgumentsJson);
+			if (doc.RootElement.TryGetProperty("days", out var daysProp) && daysProp.ValueKind == JsonValueKind.Array)
+			{
+				var days = daysProp.EnumerateArray()
+					.Where(d => d.ValueKind == JsonValueKind.String)
+					.Select(d => d.GetString())
+					.Where(s => !string.IsNullOrWhiteSpace(s))
+					.Select(s => s!)
+					.ToList();
+				return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], [$"Training days: {string.Join(", ", days)}"]);
+			}
+		}
+		catch { /* fallback */ }
+		return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []);
 	}
 
 	private AiBridgeDiff BuildCreatePlanDiff(AiBridgeAction action)
@@ -1019,7 +1499,7 @@
 			string? dateStr = null;
 			if (root.TryGetProperty("date", out var d) && d.ValueKind == JsonValueKind.String) dateStr = d.GetString();
 
-			var displayDate = string.IsNullOrWhiteSpace(dateStr) ? DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd") : dateStr!;
+			var displayDate = string.IsNullOrWhiteSpace(dateStr) ? DateOnly.FromDateTime(Time.GetLocalNow().LocalDateTime).ToString("yyyy-MM-dd") : dateStr!;
 			var summary = weight.HasValue ? $"Log {weight.Value:0.##} kg for {displayDate}" : action.HumanSummary;
 
 			if (weight.HasValue && !string.IsNullOrWhiteSpace(dateStr))
@@ -1184,10 +1664,11 @@
 
 	private async Task ApplyActionsAsync()
 	{
-		if (_parsedActions.Count == 0 || _isExecutingActions) return;
+		var selectedActions = GetSelectedValidActions();
+		if (selectedActions.Count == 0 || _isExecutingActions || _hasApplied) return;
 
-		var destructiveActions = _parsedActions
-			.Where(a => a.IsValid && (a.IsDestructive || AiToolRegistry.RequiresConfirmation(a.ToolName, a.ArgumentsJson)))
+		var destructiveActions = selectedActions
+			.Where(a => a.IsDestructive || AiToolRegistry.RequiresConfirmation(a.ToolName, a.ArgumentsJson))
 			.ToList();
 		if (destructiveActions.Count > 0)
 		{
@@ -1204,12 +1685,18 @@
 		_isExecutingActions = true;
 		try
 		{
-			_executionResults = await BridgeService.ExecuteActionsAsync(_parsedActions);
+			_executionResults = await BridgeService.ExecuteActionsAsync(selectedActions);
 			var successCount = _executionResults.Count(r => r.Success);
 			if (successCount > 0)
+			{
+				_hasApplied = true;
 				Snackbar.Add($"Successfully applied {successCount} changes to Physiquinator!", Severity.Success);
+			}
 			else
-				Snackbar.Add("Could not apply that action.", Severity.Error);
+			{
+				Snackbar.Add("Could not apply those actions.", Severity.Error);
+			}
+			SyncDraftState();
 		}
 		catch (Exception ex)
 		{
@@ -1220,6 +1707,12 @@
 			_isExecutingActions = false;
 		}
 	}
+
+	private static bool IsPlanMutationTool(string toolName) =>
+		toolName is "create_workout_plan" or "update_workout_plan" or "delete_workout_plan" or "generate_deload_plan";
+
+	private static bool IsBodyweightMutationTool(string toolName) =>
+		toolName is "log_bodyweight" or "log_bodyweight_entry" or "delete_bodyweight_entry";
 
 	private void HandleMessagesChanged()
 	{
@@ -1387,7 +1880,9 @@
 		"delete_workout_plan" => "Delete Plan",
 		"log_bodyweight" or "log_bodyweight_entry" => "Log Weight",
 		"delete_bodyweight_entry" => "Delete Weight",
-		"log_completed_workout" => "Log Workout",
+		"update_workout_schedule" => "Update Schedule",
+		"generate_deload_plan" => "Deload Plan",
+		"calculate_progressive_overload" => "Progressive Overload",
 		_ => string.Join(" ", toolName.Split('_').Select(s => s.Length > 0 ? char.ToUpper(s[0]) + s[1..] : s))
 	};
 
@@ -1405,11 +1900,21 @@
 		}
 	}
 
-	private static string GetActionCardClass(AiBridgeAction action)
+	private static string GetActionCardClass(AiBridgeAction action, bool isSelected)
 	{
-		if (!action.IsValid) return "ai-bridge-action-card--invalid";
-		if (action.IsDestructive) return "ai-bridge-action-card--warn";
-		return "ai-bridge-action-card--valid";
+		string stateClass;
+		if (!action.IsValid)
+			stateClass = "ai-bridge-action-card--invalid";
+		else if (action.IsDestructive)
+			stateClass = "ai-bridge-action-card--warn";
+		else if (action.IsReadOnly)
+			stateClass = "ai-bridge-action-card--info";
+		else
+			stateClass = "ai-bridge-action-card--valid";
+
+		return action.IsValid && !isSelected
+			? $"{stateClass} ai-bridge-action-card--skipped"
+			: stateClass;
 	}
 
 	private void GoBack()

@@ -41,6 +41,15 @@
             return Promise.resolve(fallbackCopy(text));
         },
 
+        readText: function () {
+            if (navigator.clipboard && navigator.clipboard.readText) {
+                return navigator.clipboard.readText().then(
+                    function (text) { return { ok: true, text: text || '' }; },
+                    function () { return { ok: false, text: '' }; });
+            }
+            return Promise.resolve({ ok: false, text: '' });
+        },
+
         // Named entry points for work Blazor used to do through eval().
         // Calling eval is blocked by the Content-Security-Policy, so every
         // dynamic snippet needs a real function here instead.

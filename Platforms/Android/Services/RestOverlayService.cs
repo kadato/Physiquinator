@@ -87,6 +87,8 @@ public sealed class RestOverlayService : Service
     private AndroidTextView? _upNextSetBadge;
     private AndroidTextView? _upNextExerciseText;
     private AndroidTextView? _upNextPreviewText;
+    private AndroidTextView? _upNextRestText;
+    private AndroidView? _upNextMetaSpacer;
     private AndroidView? _betweenSetsSection;
     private AndroidTextView? _readySetBadge;
     private AndroidTextView? _readyRestHintText;
@@ -416,6 +418,8 @@ public sealed class RestOverlayService : Service
         _upNextSetBadge = null;
         _upNextExerciseText = null;
         _upNextPreviewText = null;
+        _upNextRestText = null;
+        _upNextMetaSpacer = null;
         _betweenSetsSection = null;
         _readySetBadge = null;
         _readyRestHintText = null;
@@ -642,6 +646,11 @@ public sealed class RestOverlayService : Service
             TopMargin = Dp(6)
         });
 
+        // Meta row mirrors the in-app Up Next: preview pill paired with the
+        // next exercise's rest interval pill.
+        var upNextMetaRow = new AndroidLinearLayout(this) { Orientation = Orientation.Horizontal };
+        upNextMetaRow.SetGravity(GravityFlags.CenterHorizontal | GravityFlags.CenterVertical);
+
         _upNextPreviewText = CreateBadgeText(
             string.Empty,
             theme.FillPurple,
@@ -650,9 +659,23 @@ public sealed class RestOverlayService : Service
             shadowColor: theme.Shadow,
             fontSizeSp: 11);
         _upNextPreviewText.SetPadding(Dp(10), Dp(4), Dp(10), Dp(4));
-        upNextCard.AddView(_upNextPreviewText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent)
+        upNextMetaRow.AddView(_upNextPreviewText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent));
+
+        _upNextMetaSpacer = new AndroidView(this) { LayoutParameters = new LinearLayout.LayoutParams(Dp(8), 1) };
+        upNextMetaRow.AddView(_upNextMetaSpacer);
+
+        _upNextRestText = CreateBadgeText(
+            "REST 120S",
+            theme.ChipWell,
+            theme.Ink,
+            theme.HairlineStrong,
+            shadowColor: theme.Shadow,
+            fontSizeSp: 11);
+        _upNextRestText.SetPadding(Dp(10), Dp(4), Dp(10), Dp(4));
+        upNextMetaRow.AddView(_upNextRestText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent));
+
+        upNextCard.AddView(upNextMetaRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent)
         {
-            Gravity = GravityFlags.CenterHorizontal,
             TopMargin = Dp(6)
         });
 
@@ -923,7 +946,7 @@ public sealed class RestOverlayService : Service
                 borderDp: 1,
                 shadowDp: 2);
         }
-        _compactQuickActionBtn.SetPadding(Dp(8), Dp(8), Dp(8) + Dp(2), Dp(8) + Dp(2));
+        _compactQuickActionBtn.SetPadding(Dp(7), Dp(7), Dp(7) + Dp(2), Dp(7) + Dp(2));
     }
 
     private AndroidLinearLayout CreateStepperRow(OverlayTheme theme)
@@ -1540,12 +1563,23 @@ public sealed class RestOverlayService : Service
 
             _upNextExerciseText?.Text = (nextExerciseName ?? "DONE").ToUpperInvariant();
 
+            var preview = nextExerciseName != null ? BuildUpcomingPreview(logType) : string.Empty;
+            var showPreview = !string.IsNullOrEmpty(preview);
+            var showRest = nextExerciseName != null;
+
             if (_upNextPreviewText != null)
             {
-                var preview = nextExerciseName != null ? BuildUpcomingPreview(logType) : string.Empty;
                 _upNextPreviewText.Text = preview;
-                SetVisible(_upNextPreviewText, !string.IsNullOrEmpty(preview));
+                SetVisible(_upNextPreviewText, showPreview);
             }
+
+            if (_upNextRestText != null)
+            {
+                _upNextRestText.Text = restIntervalSeconds > 0 ? $"REST {restIntervalSeconds}S" : "NO REST";
+                SetVisible(_upNextRestText, showRest);
+            }
+
+            SetVisible(_upNextMetaSpacer, showPreview && showRest);
         }
         else if (nextExerciseName != null)
         {

@@ -84,6 +84,7 @@ public static class MauiProgram
 #endif
         builder.Services.AddSingleton<IVibrationService, MauiVibrationService>();
         builder.Services.AddSingleton<IFileTransferService, FileTransferService>();
+        builder.Services.AddSingleton<IBackupSyncDestination, LocalFolderBackupSyncDestination>();
 
         builder.Services.AddSingleton(_ =>
         {

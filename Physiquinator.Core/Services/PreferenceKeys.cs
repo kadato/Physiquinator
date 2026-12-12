@@ -20,6 +20,9 @@ public static class PreferenceKeys
     public const string WorkoutScheduleDays = "physiquinator-workout-schedule-days";
     public const string AutoUpdateCheckEnabled = "auto_update_check_enabled";
     public const string AutoUpdateCheckUtc = "auto_update_check_utc";
+    public const string AutoLocalBackupEnabled = "auto_local_backup_enabled";
+    public const string AutoLocalBackupUtc = "auto_local_backup_utc";
+    public const string AutoLocalBackupHash = "auto_local_backup_hash";
 
     public const string AiEnabled = "physiquinator_ai_enabled";
     public const string AiProvider = "physiquinator_ai_provider";

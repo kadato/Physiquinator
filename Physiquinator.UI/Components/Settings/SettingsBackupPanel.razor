@@ -4,11 +4,13 @@
 @inject WorkoutPlanService PlanService
 @inject WorkoutHistoryService HistoryService
 @inject BackupRestoreService BackupRestore
+@inject LocalAutoBackupService AutoBackup
 @inject WorkoutStatsService StatsService
 @inject IFileTransferService FileTransfer
 @inject IDialogService DialogService
 @inject UiFeedbackService UiFeedback
 @inject TimeProvider TimeProvider
+@implements IDisposable
 
 <MudExpansionPanel Class="settings-panel" Expanded="true">
     <TitleContent>
@@ -28,33 +30,67 @@
                     <span>@("All data is stored locally on this device.")</span>
                 </div>
             </MudAlert>
+            @if (AutoBackup.IsSupported)
+            {
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                    <div>
+                        <MudText Typo="Typo.body2">
+                            @("Automatic backup")
+                        </MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                            @("Your chosen device folder")
+                        </MudText>
+                    </div>
+                    <MudSwitch T="bool"
+                               Value="AutoBackup.IsEnabled"
+                               ValueChanged="OnAutoBackupToggled"
+                               Color="Color.Primary"
+                               aria-label="Automatic backup" />
+                </div>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
+                    @GetAutoBackupStatusText()
+                </MudText>
+                <div class="settings-btn-group">
+                    <MudButton Variant="Variant.Outlined"
+                               Disabled="_autoBackupBusy"
+                               OnClick="BackupToLocalNowAsync"
+                               StartIcon="@Icons.Material.Filled.Save">
+                        @("Back up now")
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               Disabled="_autoBackupBusy"
+                               OnClick="RestoreFromLocalNowAsync"
+                               StartIcon="@Icons.Material.Filled.Restore">
+                        @("Restore local")
+                    </MudButton>
+                </div>
+
+                <MudDivider Class="my-4" />
+            }
             <span class="section-plate-tag">@("All data backup")</span>
             <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                @("Export plans, workout history, bodyweight logs, schedule, and settings into a single backup file.")
+                @("Export plans, history, bodyweight, schedule, and settings.")
             </MudText>
             <div class="settings-btn-group">
                 <MudButton Variant="Variant.Outlined"
                            OnClick="ExportAllData"
                            StartIcon="@Icons.Material.Filled.Upload">
-                    @("Export all data")
+                    @("Export all")
                 </MudButton>
                 <MudButton Variant="Variant.Outlined" OnClick="ImportAllData" StartIcon="@Icons.Material.Filled.Download">
-                    @("Import all data")
+                    @("Import all")
                 </MudButton>
             </div>
 
             <MudDivider Class="my-4" />
 
             <span class="section-plate-tag">@("Workout plans")</span>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                @("Export or import workout plans as JSON.")
-            </MudText>
             <div class="settings-btn-group">
                 <MudButton Variant="Variant.Outlined"
                            Disabled="@(_planCount == 0)"
                            OnClick="ExportAllPlans"
                            StartIcon="@Icons.Material.Filled.Upload">
-                    @("Export all plans")
+                    @("Export plans")
                 </MudButton>
                 <MudButton Variant="Variant.Outlined" OnClick="ImportPlans" StartIcon="@Icons.Material.Filled.Download">
                     @("Import plans")
@@ -93,11 +129,75 @@
 @code {
     private int _planCount;
     private int _historySessionCount;
+    private bool _autoBackupBusy;
 
     protected override async Task OnInitializedAsync()
     {
+        AutoBackup.Changed += OnAutoBackupChanged;
         await RefreshPlanCountAsync();
         await RefreshHistoryCountAsync();
+    }
+
+    public void Dispose() => AutoBackup.Changed -= OnAutoBackupChanged;
+
+    private void OnAutoBackupChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnAutoBackupToggled(bool enabled) => AutoBackup.SetEnabled(enabled);
+
+    private string GetAutoBackupStatusText()
+    {
+        if (!string.IsNullOrWhiteSpace(AutoBackup.LastError))
+            return $"Last backup error: {AutoBackup.LastError}";
+
+        return AutoBackup.LastBackupUtc is { } utc
+            ? $"Last backed up: {utc.ToLocalTime():g}"
+            : "Not backed up yet. Backs up when you leave or open the app.";
+    }
+
+    private async Task BackupToLocalNowAsync()
+    {
+        _autoBackupBusy = true;
+        try
+        {
+            var ok = await AutoBackup.BackupNowAsync();
+            if (ok)
+                UiFeedback.Success($"Saved to {AutoBackup.DisplayLocation}");
+            else
+                UiFeedback.Error("Could not save the backup. Try again.");
+        }
+        finally
+        {
+            _autoBackupBusy = false;
+        }
+    }
+
+    private async Task RestoreFromLocalNowAsync()
+    {
+        _autoBackupBusy = true;
+        try
+        {
+            var result = await AutoBackup.RestoreFromLocalBackupAsync();
+            if (result is null)
+            {
+                UiFeedback.Info($"No backup file found at {AutoBackup.DisplayLocation}");
+                return;
+            }
+
+            await RefreshPlanCountAsync();
+            await RefreshHistoryCountAsync();
+            UiFeedback.Success(
+                string.Format("Restored {0} plans, {1} workouts, {2} sets, {3} schedule entries, {4} settings.",
+                    result.PlansImported, result.SessionsImported, result.SetsImported,
+                    result.SchedulesImported, result.PreferencesImported));
+        }
+        catch (Exception)
+        {
+            UiFeedback.Error("Could not restore the backup. Try again.");
+        }
+        finally
+        {
+            _autoBackupBusy = false;
+        }
     }
 
     private async Task RefreshPlanCountAsync()

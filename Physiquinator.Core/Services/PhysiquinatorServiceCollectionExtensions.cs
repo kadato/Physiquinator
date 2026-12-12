@@ -70,6 +70,8 @@ public static class PhysiquinatorServiceCollectionExtensions
         AddStatefulService<DemoDataSeeder>();
         services.AddScoped<AppDataResetService>();
         AddStatefulService<BackupRestoreService>();
+        services.TryAddSingleton<IBackupSyncDestination, NoopBackupSyncDestination>();
+        AddStatefulService<LocalAutoBackupService>();
         services.AddScoped<ThemeService>();
         services.AddScoped<IThemeInitialization>(sp => sp.GetRequiredService<ThemeService>());
         services.AddScoped<AppInitializationService>();

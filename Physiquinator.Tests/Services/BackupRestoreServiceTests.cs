@@ -191,7 +191,7 @@ public sealed class BackupRestoreServiceTests : IAsyncLifetime
 
         Assert.True(result.PreferencesImported >= 3);
         Assert.Equal("dark", _prefs.Get(themeKey, "system"));
-        Assert.Equal("False", _prefs.Get(PreferenceKeys.RestAlertsEnabled, "True"));
+        Assert.False(_prefs.Get(PreferenceKeys.RestAlertsEnabled, true));
         Assert.Equal("gpt-4o", _prefs.Get(PreferenceKeys.AiModelName, string.Empty));
     }
 
@@ -309,6 +309,47 @@ public sealed class BackupRestoreServiceTests : IAsyncLifetime
         Assert.Single(bw);
         Assert.Equal(75.0, bw[0].BodyweightKg);
     }
+
+    [Fact]
+    public async Task ExportAllData_ThenImportAllData_TypeStrictPreferences_DoesNotThrowCastException()
+    {
+        var strictPrefs = new TypeStrictPreferences();
+        var dbPathProvider = new LambdaDatabasePathProvider(_ => ":memory:");
+        var profileService = new UserProfileService(_db, new WorkoutSessionService(TimeProvider.System), strictPrefs, dbPathProvider, TimeProvider.System);
+        var scheduleService = new WorkoutScheduleService(strictPrefs, profileService, _db);
+        var sut = new BackupRestoreService(
+            strictPrefs,
+            profileService,
+            _planService,
+            _historyService,
+            scheduleService,
+            _db,
+            _planRepo);
+
+        strictPrefs.Set(PreferenceKeys.RestAlertsEnabled, false);
+        strictPrefs.Set(PreferenceKeys.RestNotifSoundVibration, true);
+        strictPrefs.Set(PreferenceKeys.AutoUpdateCheckEnabled, false);
+        strictPrefs.Set(PreferenceKeys.AiEnabled, true);
+        strictPrefs.Set(PreferenceKeys.AiModelName, "gpt-4o");
+
+        var json = await sut.ExportAllDataAsync();
+
+        // Wipe and re-import into the same type-strict store.
+        strictPrefs.Set(PreferenceKeys.RestAlertsEnabled, true);
+        strictPrefs.Set(PreferenceKeys.RestNotifSoundVibration, false);
+        strictPrefs.Set(PreferenceKeys.AutoUpdateCheckEnabled, true);
+        strictPrefs.Set(PreferenceKeys.AiEnabled, false);
+        strictPrefs.Set(PreferenceKeys.AiModelName, "other");
+
+        var result = await sut.ImportAllDataAsync(json);
+
+        Assert.Equal(5, result.PreferencesImported);
+        Assert.False(strictPrefs.Get(PreferenceKeys.RestAlertsEnabled, true));
+        Assert.True(strictPrefs.Get(PreferenceKeys.RestNotifSoundVibration, false));
+        Assert.False(strictPrefs.Get(PreferenceKeys.AutoUpdateCheckEnabled, true));
+        Assert.True(strictPrefs.Get(PreferenceKeys.AiEnabled, false));
+        Assert.Equal("gpt-4o", strictPrefs.Get(PreferenceKeys.AiModelName, string.Empty));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -318,4 +359,35 @@ public sealed class BackupRestoreServiceTests : IAsyncLifetime
 file sealed class LambdaDatabasePathProvider(Func<Guid, string> getPath) : IDatabasePathProvider
 {
     public string GetDatabasePath(Guid profileId) => getPath(profileId);
+}
+
+/// <summary>
+/// Simulates Android SharedPreferences type strictness: reading a key with the
+/// wrong overload throws <see cref="InvalidCastException"/>.
+/// </summary>
+file sealed class TypeStrictPreferences : IAppPreferences
+{
+    private readonly Dictionary<string, object> _store = [];
+
+    public string Get(string key, string defaultValue)
+    {
+        if (!_store.TryGetValue(key, out var val))
+            return defaultValue;
+        return val is string s
+            ? s
+            : throw new InvalidCastException($"Key '{key}' is {val.GetType().Name}, cannot cast to String.");
+    }
+
+    public bool Get(string key, bool defaultValue)
+    {
+        if (!_store.TryGetValue(key, out var val))
+            return defaultValue;
+        return val is bool b
+            ? b
+            : throw new InvalidCastException($"Key '{key}' is {val.GetType().Name}, cannot cast to Boolean.");
+    }
+
+    public void Set(string key, string value) => _store[key] = value;
+
+    public void Set(string key, bool value) => _store[key] = value;
 }

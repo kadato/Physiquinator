@@ -62,7 +62,18 @@ public sealed class AppPreferences : IAppPreferences
         {
             return _inMemoryPrefs.TryGetValue(key, out var val) ? val : defaultValue;
         }
+#if ANDROID
+        try
+        {
+            return Microsoft.Maui.Storage.Preferences.Default.Get(key, defaultValue);
+        }
+        catch (Java.Lang.ClassCastException)
+        {
+            return Microsoft.Maui.Storage.Preferences.Default.Get(key, false) ? "true" : "false";
+        }
+#else
         return Microsoft.Maui.Storage.Preferences.Default.Get(key, defaultValue);
+#endif
     }
 
     public bool Get(string key, bool defaultValue)
@@ -75,7 +86,19 @@ public sealed class AppPreferences : IAppPreferences
             }
             return _inMemoryPrefs.TryGetValue(key, out var val) && bool.TryParse(val, out var b) ? b : defaultValue;
         }
+#if ANDROID
+        try
+        {
+            return Microsoft.Maui.Storage.Preferences.Default.Get(key, defaultValue);
+        }
+        catch (Java.Lang.ClassCastException)
+        {
+            var raw = Microsoft.Maui.Storage.Preferences.Default.Get(key, string.Empty);
+            return bool.TryParse(raw, out var parsed) ? parsed : defaultValue;
+        }
+#else
         return Microsoft.Maui.Storage.Preferences.Default.Get(key, defaultValue);
+#endif
     }
 
     public void Set(string key, string value)

@@ -79,6 +79,19 @@ public sealed class BackupRestoreService(
     ];
 
     /// <summary>
+    /// Keys stored as booleans via <see cref="IAppPreferences.Set(string, bool)"/>.
+    /// Android SharedPreferences throws <c>ClassCastException</c> if read or written
+    /// with the string overload, so export/import must dispatch on type.
+    /// </summary>
+    private static readonly HashSet<string> s_booleanKeys =
+    [
+        PreferenceKeys.RestAlertsEnabled,
+        PreferenceKeys.AutoUpdateCheckEnabled,
+        PreferenceKeys.AiEnabled,
+        PreferenceKeys.RestNotifSoundVibration,
+    ];
+
+    /// <summary>
     /// Keys stored per profile. The rest are app-scoped and use the bare key.
     /// </summary>
     private static readonly HashSet<string> s_profileSpecificKeys =
@@ -147,18 +160,35 @@ public sealed class BackupRestoreService(
         foreach (var baseKey in KnownPreferenceBaseKeys)
         {
             var key = KeyFor(baseKey, activeId);
-            var value = preferences.Get(key, "\0");
-            if (value == "\0" && key != baseKey && activeId == UserProfileService.DemoProfileId)
+            var isBoolean = s_booleanKeys.Contains(baseKey);
+            var value = TryReadPreference(key, isBoolean);
+            if (value is null && key != baseKey && activeId == UserProfileService.DemoProfileId)
             {
                 // Older builds stored a few profile keys without the demo suffix.
-                value = preferences.Get(baseKey, "\0");
+                value = TryReadPreference(baseKey, isBoolean);
             }
 
-            if (value != "\0")
+            if (value is not null)
                 result[baseKey] = value;
         }
 
         return result;
+    }
+
+    private string? TryReadPreference(string key, bool isBoolean)
+    {
+        if (isBoolean)
+        {
+            var ifTrue = preferences.Get(key, true);
+            var ifFalse = preferences.Get(key, false);
+            if (ifTrue != ifFalse)
+                return null;
+
+            return ifTrue ? "true" : "false";
+        }
+
+        var value = preferences.Get(key, "\0");
+        return value == "\0" ? null : value;
     }
 
     // ---------------------------------------------------------------------------
@@ -309,7 +339,12 @@ public sealed class BackupRestoreService(
         {
             if (!knownSet.Contains(baseKey)) continue; // forward-compat: ignore unknown keys
 
-            preferences.Set(KeyFor(baseKey, activeId), value);
+            var storageKey = KeyFor(baseKey, activeId);
+            if (s_booleanKeys.Contains(baseKey) && bool.TryParse(value, out var boolValue))
+                preferences.Set(storageKey, boolValue);
+            else
+                preferences.Set(storageKey, value);
+
             count++;
         }
 

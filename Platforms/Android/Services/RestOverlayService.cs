@@ -132,6 +132,7 @@ public sealed class RestOverlayService : Service
         AndroidColor HairlineStrong,
         AndroidColor Border,
         AndroidColor Shadow,
+        AndroidColor Bevel,
         AndroidColor VoltFill,
         AndroidColor VoltFg,
         AndroidColor TimerNormal,
@@ -140,7 +141,13 @@ public sealed class RestOverlayService : Service
         AndroidColor Purple,
         AndroidColor Success,
         AndroidColor Magenta,
-        AndroidColor Error);
+        AndroidColor Error,
+        AndroidColor FillBlue,
+        AndroidColor FillCyan,
+        AndroidColor FillPurple,
+        AndroidColor FillGreen,
+        AndroidColor FillAmber,
+        AndroidColor OnFill);
 
     public override void OnCreate()
     {
@@ -531,13 +538,13 @@ public sealed class RestOverlayService : Service
         var shadowOffset = Dp(5);
         var shadowContainer = new FrameLayout(this)
         {
-            Background = CreatePlateBackground(theme.Chip, theme.Border, theme.Shadow, borderDp: 2, shadowDp: 5)
+            Background = CreatePlateBackground(theme.Chip, theme.Border, theme.Shadow, borderDp: 2, shadowDp: 5, bevel: theme.Bevel)
         };
         shadowContainer.SetPadding(Dp(2), Dp(2), shadowOffset + Dp(2), shadowOffset + Dp(2));
 
         var card = new AndroidLinearLayout(this) { Orientation = Orientation.Vertical };
 
-        // Header bar. ChipWell strip with a square status dot, a kicker, and the Open, Collapse, and Hide buttons.
+        // Header bar: solid FillBlue title band matching dialogs, with square status dot, kicker, and machined icon buttons.
         var headerBar = new AndroidLinearLayout(this)
         {
             Orientation = Orientation.Horizontal,
@@ -548,7 +555,7 @@ public sealed class RestOverlayService : Service
 
         _statusDot = new AndroidView(this)
         {
-            Background = CreateSquareDotBackground(theme.VoltFill, theme.Ink)
+            Background = CreateSquareDotBackground(theme.VoltFill, theme.Border)
         };
         headerBar.AddView(_statusDot, new LinearLayout.LayoutParams(Dp(10), Dp(10))
         {
@@ -556,7 +563,7 @@ public sealed class RestOverlayService : Service
             Gravity = GravityFlags.CenterVertical
         });
 
-        _kickerText = CreateMonoText(11, TypefaceStyle.Bold, theme.Ink, letterSpacing: 0.10f);
+        _kickerText = CreateMonoText(11, TypefaceStyle.Bold, theme.OnFill, letterSpacing: 0.10f);
         _kickerText.SetAllCaps(true);
         _kickerText.SetMaxLines(1);
         _kickerText.Ellipsize = TextUtils.TruncateAt.End;
@@ -604,20 +611,20 @@ public sealed class RestOverlayService : Service
         var upNextCard = new AndroidLinearLayout(this)
         {
             Orientation = Orientation.Vertical,
-            Background = CreateFlatBoxBackground(theme.ChipWell, theme.HairlineStrong, strokeDp: 2)
+            Background = CreateFlatBoxBackground(theme.ChipWell, theme.Border, strokeDp: 2)
         };
         upNextCard.SetPadding(Dp(10), Dp(8), Dp(10), Dp(10));
 
         var upNextTopRow = new AndroidLinearLayout(this) { Orientation = Orientation.Horizontal };
         upNextTopRow.SetGravity(GravityFlags.CenterVertical);
 
-        _upNextBadge = CreateBadgeText("UP NEXT", theme.VoltFill, theme.VoltFg, theme.Ink, shadowColor: theme.Shadow);
+        _upNextBadge = CreateBadgeText("NEXT", theme.VoltFill, theme.VoltFg, theme.Border, shadowColor: theme.Shadow);
         var upNextSpacer = new AndroidView(this) { LayoutParameters = new LinearLayout.LayoutParams(0, 1, 1f) };
         _upNextSetBadge = CreateBadgeText(
             "SET 1/1",
-            Blend(theme.Cyan, theme.Chip, theme.IsDark ? 0.16f : 0.14f),
-            theme.Cyan,
-            theme.Cyan,
+            theme.FillCyan,
+            theme.OnFill,
+            theme.Border,
             shadowColor: theme.Shadow);
 
         upNextTopRow.AddView(_upNextBadge);
@@ -637,9 +644,9 @@ public sealed class RestOverlayService : Service
 
         _upNextPreviewText = CreateBadgeText(
             string.Empty,
-            Blend(theme.Purple, theme.Chip, theme.IsDark ? 0.16f : 0.12f),
-            theme.Purple,
-            theme.Purple,
+            theme.FillPurple,
+            theme.OnFill,
+            theme.Border,
             shadowColor: theme.Shadow,
             fontSizeSp: 11);
         _upNextPreviewText.SetPadding(Dp(10), Dp(4), Dp(10), Dp(4));
@@ -701,9 +708,9 @@ public sealed class RestOverlayService : Service
 
         _readySetBadge = CreateBadgeText(
             "SET 1/1",
-            Blend(theme.Cyan, theme.Chip, theme.IsDark ? 0.16f : 0.14f),
-            theme.Cyan,
-            theme.Cyan,
+            theme.FillCyan,
+            theme.OnFill,
+            theme.Border,
             shadowColor: theme.Shadow);
         var readySpacer = new AndroidView(this) { LayoutParameters = new LinearLayout.LayoutParams(0, 1, 1f) };
         _readyRestHintText = CreateMonoText(10, TypefaceStyle.Bold, theme.Stone, letterSpacing: 0.10f);
@@ -726,9 +733,9 @@ public sealed class RestOverlayService : Service
 
         _durationTargetChip = CreateBadgeText(
             string.Empty,
-            Blend(theme.Purple, theme.Chip, theme.IsDark ? 0.16f : 0.12f),
-            theme.Purple,
-            theme.Purple,
+            theme.FillPurple,
+            theme.OnFill,
+            theme.Border,
             shadowColor: theme.Shadow,
             fontSizeSp: 12);
         _durationTargetChip.SetPadding(Dp(10), Dp(6), Dp(10), Dp(6));
@@ -778,10 +785,10 @@ public sealed class RestOverlayService : Service
         _completeSection = complete;
 
         AndroidTextView completeBadge = CreateBadgeText(
-            "ALL SETS LOGGED",
-            Blend(theme.Success, theme.Chip, theme.IsDark ? 0.18f : 0.14f),
-            theme.Success,
-            theme.Success,
+            "ALL DONE",
+            theme.FillGreen,
+            theme.OnFill,
+            theme.Border,
             shadowColor: theme.Shadow,
             fontSizeSp: 11);
         completeBadge.SetPadding(Dp(10), Dp(6), Dp(10), Dp(6));
@@ -792,10 +799,10 @@ public sealed class RestOverlayService : Service
         });
 
         AndroidTextButton openSummaryBtn = CreateTintedTextAction(
-            "OPEN SUMMARY",
+            "SUMMARY",
             "Open Physiquinator to finish workout",
             theme.VoltFill,
-            theme.Ink,
+            theme.Border,
             theme.VoltFg,
             theme.Shadow,
             (_, _) => OpenApp());
@@ -814,7 +821,7 @@ public sealed class RestOverlayService : Service
         var shadowOffset = Dp(4);
         var shadowContainer = new FrameLayout(this)
         {
-            Background = CreatePlateBackground(theme.Chip, theme.Border, theme.Shadow, borderDp: 2, shadowDp: 4)
+            Background = CreatePlateBackground(theme.Chip, theme.Border, theme.Shadow, borderDp: 2, shadowDp: 4, bevel: theme.Bevel)
         };
         shadowContainer.SetPadding(Dp(2), Dp(2), shadowOffset + Dp(2), shadowOffset + Dp(2));
 
@@ -900,9 +907,9 @@ public sealed class RestOverlayService : Service
         if (isLog)
         {
             _compactQuickActionBtn.SetImageResource(Resource.Drawable.ic_timer_check);
-            _compactQuickActionBtn.ContentDescription = "Log completed set";
+            _compactQuickActionBtn.ContentDescription = "Log set";
             _compactQuickActionBtn.SetColorFilter(theme.VoltFg);
-            _compactQuickActionBtn.Background = CreatePlateBackground(theme.VoltFill, theme.Ink, theme.Shadow, borderDp: 1, shadowDp: 2);
+            _compactQuickActionBtn.Background = CreatePlateBackground(theme.VoltFill, theme.Border, theme.Shadow, borderDp: 1, shadowDp: 2);
         }
         else
         {
@@ -928,7 +935,7 @@ public sealed class RestOverlayService : Service
         var weightCol = new AndroidLinearLayout(this) { Orientation = Orientation.Vertical };
         _weightHeaderLabel = CreateMonoText(10, TypefaceStyle.Bold, theme.Stone, letterSpacing: 0.10f);
         _weightHeaderLabel.SetAllCaps(true);
-        _weightHeaderLabel.Text = $"LOAD ({GetUnitSuffix()})";
+        _weightHeaderLabel.Text = GetUnitSuffix();
         weightCol.AddView(_weightHeaderLabel, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WrapContent, LinearLayout.LayoutParams.WrapContent)
         {
             BottomMargin = Dp(4)
@@ -1096,10 +1103,10 @@ public sealed class RestOverlayService : Service
         var container = new AndroidLinearLayout(this)
         {
             Orientation = Orientation.Horizontal,
-            ContentDescription = "Log completed set",
+            ContentDescription = "Log set",
             Clickable = true,
             Focusable = true,
-            Background = CreatePlateBackground(theme.VoltFill, theme.Ink, theme.Shadow, borderDp: 2, shadowDp: 3)
+            Background = CreatePlateBackground(theme.VoltFill, theme.Border, theme.Shadow, borderDp: 2, shadowDp: 3, bevel: theme.Bevel)
         };
         container.SetGravity(GravityFlags.Center);
         container.SetPadding(Dp(10), Dp(4), Dp(10) + Dp(3), Dp(4) + Dp(3));
@@ -1110,7 +1117,7 @@ public sealed class RestOverlayService : Service
         container.AddView(icon, new LinearLayout.LayoutParams(Dp(18), Dp(18)) { RightMargin = Dp(6) });
 
         AndroidTextView label = CreateMonoText(12, TypefaceStyle.Bold, theme.VoltFg, letterSpacing: 0.08f);
-        label.Text = "LOG SET";
+        label.Text = "LOG";
         label.SetAllCaps(true);
         container.AddView(label);
 
@@ -1194,8 +1201,8 @@ public sealed class RestOverlayService : Service
         WeightUnit unit = GetWeightUnit();
         var unitSuffix = GetUnitSuffix(unit);
         _weightHeaderLabel?.Text = _currentLogType == ExerciseLogType.BodyweightReps && IsBodyweightOnly(_currentWeightKg)
-            ? "LOAD (BW)"
-            : $"LOAD ({unitSuffix})";
+            ? "BW"
+            : unitSuffix;
 
         if (_currentLogType == ExerciseLogType.BodyweightReps)
         {
@@ -1501,8 +1508,8 @@ public sealed class RestOverlayService : Service
             var remaining = session.RestSecondsRemaining;
             AndroidColor timerColor = GetTimerColor(theme, remaining);
 
-            _statusDot?.Background = CreateSquareDotBackground(remaining <= 10 ? timerColor : theme.VoltFill, theme.Ink);
-            _kickerText?.Text = "REST INTERVAL";
+            _statusDot?.Background = CreateSquareDotBackground(remaining <= 10 ? timerColor : theme.VoltFill, theme.Border);
+            _kickerText?.Text = "REST";
 
             SetVisible(_restingSection, true);
             SetVisible(_betweenSetsSection, false);
@@ -1518,11 +1525,11 @@ public sealed class RestOverlayService : Service
 
             if (_upNextBadge != null)
             {
-                _upNextBadge.Text = isWarmup ? "WARM-UP" : "UP NEXT";
-                _upNextBadge.SetTextColor(isWarmup ? theme.Yellow : theme.VoltFg);
+                _upNextBadge.Text = isWarmup ? "WARM-UP" : "NEXT";
+                _upNextBadge.SetTextColor(isWarmup ? theme.OnFill : theme.VoltFg);
                 _upNextBadge.Background = isWarmup
-                    ? CreatePlateBackground(Blend(theme.Yellow, theme.Chip, theme.IsDark ? 0.16f : 0.14f), theme.Yellow, theme.Shadow, borderDp: 1, shadowDp: 2)
-                    : CreatePlateBackground(theme.VoltFill, theme.Ink, theme.Shadow, borderDp: 1, shadowDp: 2);
+                    ? CreatePlateBackground(theme.FillAmber, theme.Border, theme.Shadow, borderDp: 2, shadowDp: 2)
+                    : CreatePlateBackground(theme.VoltFill, theme.Border, theme.Shadow, borderDp: 2, shadowDp: 2);
             }
 
             if (_upNextSetBadge != null)
@@ -1531,7 +1538,7 @@ public sealed class RestOverlayService : Service
                 SetVisible(_upNextSetBadge, !string.IsNullOrEmpty(setLabel));
             }
 
-            _upNextExerciseText?.Text = (nextExerciseName ?? "WORKOUT COMPLETE").ToUpperInvariant();
+            _upNextExerciseText?.Text = (nextExerciseName ?? "DONE").ToUpperInvariant();
 
             if (_upNextPreviewText != null)
             {
@@ -1542,8 +1549,8 @@ public sealed class RestOverlayService : Service
         }
         else if (nextExerciseName != null)
         {
-            _statusDot?.Background = CreateSquareDotBackground(isWarmup ? theme.Yellow : theme.VoltFill, theme.Ink);
-            _kickerText?.Text = isWarmup ? "WARM-UP · READY" : "READY · NEXT SET";
+            _statusDot?.Background = CreateSquareDotBackground(isWarmup ? theme.FillAmber : theme.VoltFill, theme.Border);
+            _kickerText?.Text = isWarmup ? "WARM-UP" : "NEXT SET";
 
             SetVisible(_restingSection, false);
             SetVisible(_betweenSetsSection, true);
@@ -1553,13 +1560,13 @@ public sealed class RestOverlayService : Service
             {
                 _readySetBadge.Text = setLabel;
                 SetVisible(_readySetBadge, !string.IsNullOrEmpty(setLabel));
-                AndroidColor badgeAccent = isWarmup ? theme.Yellow : theme.Cyan;
-                _readySetBadge.SetTextColor(badgeAccent);
+                AndroidColor badgeFill = isWarmup ? theme.FillAmber : theme.FillCyan;
+                _readySetBadge.SetTextColor(theme.OnFill);
                 _readySetBadge.Background = CreatePlateBackground(
-                    Blend(badgeAccent, theme.Chip, theme.IsDark ? 0.16f : 0.14f),
-                    badgeAccent,
+                    badgeFill,
+                    theme.Border,
                     theme.Shadow,
-                    borderDp: 1,
+                    borderDp: 2,
                     shadowDp: 2);
             }
 
@@ -1571,7 +1578,7 @@ public sealed class RestOverlayService : Service
             SetVisible(_stepperRow, showSteppers);
             if (!showSteppers && _durationTargetChip != null)
             {
-                _durationTargetChip.Text = $"TARGET · {BuildUpcomingPreview(logType)}";
+                _durationTargetChip.Text = BuildUpcomingPreview(logType);
                 SetVisible(_durationTargetChip, true);
             }
             else
@@ -1584,8 +1591,8 @@ public sealed class RestOverlayService : Service
         }
         else
         {
-            _statusDot?.Background = CreateSquareDotBackground(theme.Success, theme.Ink);
-            _kickerText?.Text = "WORKOUT COMPLETE";
+            _statusDot?.Background = CreateSquareDotBackground(theme.FillGreen, theme.Border);
+            _kickerText?.Text = "DONE";
             SetVisible(_restingSection, false);
             SetVisible(_betweenSetsSection, false);
             SetVisible(_completeSection, true);
@@ -1673,7 +1680,7 @@ public sealed class RestOverlayService : Service
 
             if (_compactSubText != null)
             {
-                _compactSubText.Text = "WORKOUT COMPLETE";
+                _compactSubText.Text = "ALL DONE";
                 SetVisible(_compactSubText, true);
             }
 
@@ -1967,31 +1974,88 @@ public sealed class RestOverlayService : Service
         DesignTokens.ThemePalette p = DesignTokens.Resolve(themeId);
         var isDark = ThemePreference.IsDarkTheme(themeId);
 
+        AndroidColor paper = AndroidColor.ParseColor(p.Paper);
+        AndroidColor chip = AndroidColor.ParseColor(p.Chip);
         AndroidColor ink = AndroidColor.ParseColor(p.Ink);
         AndroidColor hairlineStrong = AndroidColor.ParseColor(p.HairlineStrong);
         AndroidColor yellow = AndroidColor.ParseColor(p.Yellow);
+        AndroidColor cyan = AndroidColor.ParseColor(p.Cyan);
+        AndroidColor purple = AndroidColor.ParseColor(p.Purple);
+        AndroidColor success = AndroidColor.ParseColor(p.Success);
+        AndroidColor voltFill = AndroidColor.ParseColor(p.VoltFill);
+
+        // Role-based solid color fills matching tokens.css (--pl-fill-* and --pl-on-fill).
+        AndroidColor fillBlue;
+        AndroidColor fillCyan;
+        AndroidColor fillPurple;
+        AndroidColor fillGreen;
+        AndroidColor fillAmber;
+        AndroidColor onFill;
+
+        if (themeId == ThemePreference.TokyoNight)
+        {
+            fillBlue = AndroidColor.ParseColor("#7AA2F7");
+            fillCyan = AndroidColor.ParseColor("#7DCFFF");
+            fillPurple = AndroidColor.ParseColor("#BB9AF7");
+            fillGreen = AndroidColor.ParseColor("#9ECE6A");
+            fillAmber = AndroidColor.ParseColor("#E0AF68");
+            onFill = AndroidColor.ParseColor("#15161E");
+        }
+        else if (themeId == ThemePreference.TokyoNightLight)
+        {
+            fillBlue = AndroidColor.ParseColor("#2A5FC9");
+            fillCyan = AndroidColor.ParseColor("#00789E");
+            fillPurple = AndroidColor.ParseColor("#8940E0");
+            fillGreen = AndroidColor.ParseColor("#4A7A24");
+            fillAmber = AndroidColor.ParseColor("#946400");
+            onFill = AndroidColor.White;
+        }
+        else
+        {
+            fillBlue = isDark ? cyan : voltFill;
+            fillCyan = cyan;
+            fillPurple = purple;
+            fillGreen = success;
+            fillAmber = yellow;
+            onFill = paper;
+        }
+
+        AndroidColor edge = isDark ? Blend(ink, chip, 0.36f) : ink;
+        AndroidColor shadow = isDark
+            ? Blend(fillBlue, AndroidColor.ParseColor("#05060B"), 0.52f)
+            : Blend(ink, fillBlue, 0.90f);
+        AndroidColor bevel = isDark
+            ? AndroidColor.Argb(46, ink.R, ink.G, ink.B)
+            : AndroidColor.Argb(242, 255, 255, 255);
 
         return new OverlayTheme(
             ThemeId: themeId,
             IsDark: isDark,
-            Paper: AndroidColor.ParseColor(p.Paper),
-            Chip: AndroidColor.ParseColor(p.Chip),
+            Paper: paper,
+            Chip: chip,
             ChipWell: AndroidColor.ParseColor(p.Chip2),
             Ink: ink,
             Stone: AndroidColor.ParseColor(p.Stone),
             Hairline: AndroidColor.ParseColor(p.Hairline),
             HairlineStrong: hairlineStrong,
-            Border: isDark ? hairlineStrong : ink,
-            Shadow: isDark ? AndroidColor.Black : AndroidColor.ParseColor("#1B1E33"),
-            VoltFill: AndroidColor.ParseColor(p.VoltFill),
+            Border: edge,
+            Shadow: shadow,
+            Bevel: bevel,
+            VoltFill: voltFill,
             VoltFg: AndroidColor.ParseColor(p.VoltFg),
             TimerNormal: isDark ? yellow : ink,
             Yellow: yellow,
-            Cyan: AndroidColor.ParseColor(p.Cyan),
-            Purple: AndroidColor.ParseColor(p.Purple),
-            Success: AndroidColor.ParseColor(p.Success),
+            Cyan: cyan,
+            Purple: purple,
+            Success: success,
             Magenta: AndroidColor.ParseColor(p.Magenta),
-            Error: AndroidColor.ParseColor(p.Error));
+            Error: AndroidColor.ParseColor(p.Error),
+            FillBlue: fillBlue,
+            FillCyan: fillCyan,
+            FillPurple: fillPurple,
+            FillGreen: fillGreen,
+            FillAmber: fillAmber,
+            OnFill: onFill);
     }
 
     private static AndroidColor Blend(AndroidColor fg, AndroidColor bg, float fgWeight)
@@ -2003,7 +2067,7 @@ public sealed class RestOverlayService : Service
         return AndroidColor.Rgb(r, g, b);
     }
 
-    private Drawable CreatePlateBackground(AndroidColor fill, AndroidColor border, AndroidColor shadow, int borderDp, int shadowDp)
+    private Drawable CreatePlateBackground(AndroidColor fill, AndroidColor border, AndroidColor shadow, int borderDp, int shadowDp, AndroidColor? bevel = null)
     {
         var plate = new GradientDrawable();
         plate.SetColor(fill);
@@ -2011,11 +2075,25 @@ public sealed class RestOverlayService : Service
         plate.SetCornerRadius(0);
 
         var shadowDrawable = new ColorDrawable(shadow);
-        var ld = new LayerDrawable([shadowDrawable, plate]);
         var sPx = Dp(shadowDp);
-        ld.SetLayerInset(0, sPx, sPx, 0, 0);
-        ld.SetLayerInset(1, 0, 0, sPx, sPx);
-        return ld;
+
+        if (bevel.HasValue)
+        {
+            var bevelStrip = new ColorDrawable(bevel.Value);
+            var ld = new LayerDrawable([shadowDrawable, plate, bevelStrip]);
+            var bPx = Dp(borderDp);
+            ld.SetLayerInset(0, sPx, sPx, 0, 0);
+            ld.SetLayerInset(1, 0, 0, sPx, sPx);
+            ld.SetLayerInset(2, bPx, bPx, sPx + bPx, sPx + bPx);
+            ld.SetLayerHeight(2, Dp(2));
+            ld.SetLayerGravity(2, GravityFlags.Top);
+            return ld;
+        }
+
+        var simple = new LayerDrawable([shadowDrawable, plate]);
+        simple.SetLayerInset(0, sPx, sPx, 0, 0);
+        simple.SetLayerInset(1, 0, 0, sPx, sPx);
+        return simple;
     }
 
     private Drawable CreateFlatBoxBackground(AndroidColor fill, AndroidColor border, int strokeDp)
@@ -2030,7 +2108,7 @@ public sealed class RestOverlayService : Service
     private Drawable CreateHeaderBarBackground(OverlayTheme theme)
     {
         var borderStrip = new ColorDrawable(theme.Border);
-        var fill = new ColorDrawable(theme.ChipWell);
+        var fill = new ColorDrawable(theme.FillBlue);
         var ld = new LayerDrawable([borderStrip, fill]);
         ld.SetLayerInset(1, 0, 0, 0, Dp(2));
         return ld;

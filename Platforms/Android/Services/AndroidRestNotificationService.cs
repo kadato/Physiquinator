@@ -226,7 +226,7 @@ public sealed class AndroidRestNotificationService(
     private static Notification.Action BuildLogSetAction(Context context) =>
         new Notification.Action.Builder(
             Icon.CreateWithResource(context, Resource.Drawable.ic_rest_timer),
-            "Log set",
+            "Log",
             BuildActionIntent(context, RestTimerActionReceiver.ActionLogSet, 9405)).Build();
 
     private static Notification.Action BuildShowOverlayAction(Context context) =>

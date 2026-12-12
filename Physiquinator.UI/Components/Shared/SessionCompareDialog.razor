@@ -17,7 +17,7 @@
         @if (_copyFailed)
         {
             <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">
-                @("Could not copy to clipboard. Check browser or device clipboard permissions and try again.")
+                @("Copy failed. Check clipboard permission and try again.")
             </MudAlert>
         }
         <SessionCompareView @ref="_view"
@@ -39,7 +39,7 @@
             @if (_isCopying)
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-                <span>@("Copying...")</span>
+                <span>@("Copying…")</span>
             }
             else if (_copySucceeded)
             {
@@ -51,7 +51,7 @@
             }
             else
             {
-                <span>@("Copy")</span>
+                <span>@("Copy comparison")</span>
             }
         </MudButton>
     </DialogActions>

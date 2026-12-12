@@ -52,7 +52,7 @@
                                    Class="home-hero__continue"
                                    StartIcon="@Icons.Material.Filled.PlayArrow"
                                    OnClick="@(() => Navigation.NavigateTo(AppRoutes.Workout(heroPlanId)))">
-                            @("Continue workout")
+                            @("Resume")
                         </MudButton>
                     </MudStack>
                     <MudIconButton Icon="@Icons.Material.Outlined.DeleteOutline"
@@ -78,7 +78,7 @@
     @if (_summary != null)
     {
         <MudPaper Class="pa-4 home-heatmap-panel" Elevation="0">
-            <div class="heatmap-legend" role="note" aria-label="Heatmap legend: today hollow circle, scheduled dashed, missed error hatch"><span class="hm-key"><i class="hm-glyph hm-glyph--today"></i>TODAY</span><span class="hm-key"><i class="hm-glyph hm-glyph--scheduled"></i>SCHEDULED</span><span class="hm-key"><i class="hm-glyph hm-glyph--missed"></i>MISSED</span></div>
+            <div class="heatmap-legend" role="note" aria-label="Heatmap legend: today ring, scheduled dashed, missed hatched"><span class="hm-key"><i class="hm-glyph hm-glyph--today"></i>TODAY</span><span class="hm-key"><i class="hm-glyph hm-glyph--scheduled"></i>SCHEDULED</span><span class="hm-key"><i class="hm-glyph hm-glyph--missed"></i>MISSED</span></div>
             <ActivityHeatmap CountsByDay="_activityByDay"
                              Weeks="@HomeStatsWeeks"
                              EndLocal="@_homeHeatmapEndLocal"
@@ -90,7 +90,7 @@
     <section aria-label="@("Your plans")">
         <div class="home-plans-header">
             <div class="home-plans-header__title-group">
-                <MudText Typo="Typo.h2" Class="home-plans-header__title">@("Your plans")</MudText>
+                <MudText Typo="Typo.h2" Class="home-plans-header__title">@("Plans")</MudText>
                 @if (_plans != null && _plans.Count > 0)
                 {
                     <span class="home-plans-count-chip">@_plans.Count</span>
@@ -110,7 +110,7 @@
 
         @if (_plans == null || !_plans.Any())
         {
-            <EmptyState Message="@("No plans yet. Create your first workout plan to get started.")"
+            <EmptyState Message="@("No plans yet.")"
                         Icon="@Icons.Material.Outlined.FitnessCenter">
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Primary"
@@ -193,12 +193,7 @@
         }
     }
 
-    private string LastSessionDateLabel =>
-        _lastSession == null
-            ? "Last time"
-            : string.Format(
-                "Last {0}",
-                UiDateFormats.DateOnlyCompact(DateOnly.FromDateTime(_lastSession.StartedAtUtc.ToLocalTime())));
+    private static string LastSessionDateLabel => "Last workout";
 
     private string LastDoneLabelFor(Guid planId) =>
         _lastSessionByPlan.TryGetValue(planId.ToString(), out var lastUtc)
@@ -269,10 +264,10 @@
         {
             var continueExisting = await DialogService.ConfirmAsync(
                 "Workout in progress",
-                string.Format("You have an unfinished session for '{0}'.", planName),
-                confirmText: "Continue",
+                string.Format("You have an unfinished session for '{0}'. Continue it, or end it and start a new workout?", planName),
+                confirmText: "Continue workout",
                 confirmColor: Color.Primary,
-                cancelText: "Start new");
+                cancelText: "Start new workout");
 
             if (continueExisting)
             {
@@ -284,9 +279,9 @@
             {
                 await HistoryRepository.EndSessionAsync(open.Id);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Snackbar.Add(string.Format("Could not close the previous session: {0}", ex.Message), Severity.Warning);
+                Snackbar.Add("Could not close the previous workout. Try again.", Severity.Warning);
             }
             await RefreshInProgressAsync();
             Navigation.NavigateTo(AppRoutes.Workout(planId, forceNew: true));
@@ -298,10 +293,10 @@
         {
             var continueOther = await DialogService.ConfirmAsync(
                 "Another workout in progress",
-                string.Format("You have an unfinished session for '{0}'. Continue that workout?", anyOpen.PlanName),
-                confirmText: "Continue",
+                "Continue the unfinished workout, or end it and start a new one?",
+                confirmText: "Continue workout",
                 confirmColor: Color.Primary,
-                cancelText: "Start new");
+                cancelText: "Start new workout");
 
             if (continueOther)
             {
@@ -313,9 +308,9 @@
             {
                 await HistoryRepository.EndSessionAsync(anyOpen.Id);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Snackbar.Add(string.Format("Could not close the previous session: {0}", ex.Message), Severity.Warning);
+                Snackbar.Add("Could not close the previous workout. Try again.", Severity.Warning);
             }
             await RefreshInProgressAsync();
         }
@@ -337,7 +332,7 @@
         var confirmed = await DialogService.ConfirmAsync(
             "Discard workout",
             ConfirmDialogService.DiscardWorkoutMessage(planName),
-            confirmText: "Discard",
+            confirmText: "Discard workout",
             cancelText: "Cancel",
             confirmColor: Color.Error);
 
@@ -348,9 +343,9 @@
             await HistoryRepository.DeleteSessionAsync(_inProgressSession.Id);
             StatsService.InvalidateCache();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Could not discard workout: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not discard the workout. Try again.", Severity.Error);
             return;
         }
 
@@ -364,8 +359,8 @@
         var plan = _plans?.FirstOrDefault(p => p.Id == planId);
         var confirmed = await DialogService.ConfirmAsync(
             "Delete plan",
-            string.Format("Delete '{0}'? You can undo this for a short time after.", planName),
-            confirmText: "Delete",
+            string.Format("'{0}' will be deleted. You can undo right after.", planName),
+            confirmText: "Delete plan",
             confirmColor: Color.Error);
 
         if (!confirmed)
@@ -407,9 +402,9 @@
                 json);
             Snackbar.Add(string.Format("'{0}' exported.", planName), Severity.Success);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Export failed: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not export the plan. Try again.", Severity.Error);
         }
     }
 
@@ -424,7 +419,7 @@
                 DemoSeedPreferences.Set(UserProfileService.ShowFirstTimeSeedModalKey, false);
 
                 var options = new DialogOptions { CloseOnEscapeKey = false, CloseButton = false, BackdropClick = false, MaxWidth = MaxWidth.Small, FullWidth = true };
-                await DialogService.ShowAsync<Shared.DemoSeededOnboardingDialog>("Welcome to Physiquinator!", options);
+                await DialogService.ShowAsync<Shared.DemoSeededOnboardingDialog>("Welcome to Physiquinator", options);
             }
         }
 
@@ -528,9 +523,9 @@
                 });
             await InvokeAsync(StateHasChanged);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add($"Duplicate failed: {ex.Message}", Severity.Error);
+            Snackbar.Add("Could not duplicate the plan. Try again.", Severity.Error);
         }
     }
 

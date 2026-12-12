@@ -6,29 +6,24 @@
                 <span class="dialog-title-icon-box" aria-hidden="true">
                     <MudIcon Icon="@Icons.Material.Filled.Share" Size="Size.Small" />
                 </span>
-                <h2 class="dialog-header-bar__title">@("Share workout")</h2>
             </div>
         </div>
     </TitleContent>
     <DialogContent>
         <MudStack Spacing="3" Class="py-2">
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                @($"{Exercises.Count} exercises in this session")
-            </MudText>
-
             <MudDivider />
 
             <MudText Typo="Typo.subtitle2" Class="fw-bold">Include</MudText>
             <MudStack Spacing="1">
                 <MudCheckBox @bind-Value="_includeDuration" Label="Duration" Color="Color.Primary" Dense="true" />
                 <MudCheckBox @bind-Value="_includeVolume" Label="Volume" Color="Color.Primary" Dense="true" />
-                <MudCheckBox @bind-Value="_includeSets" Label="Exercise details" Color="Color.Primary" Dense="true" />
+                <MudCheckBox @bind-Value="_includeSets" Label="Set details" Color="Color.Primary" Dense="true" />
             </MudStack>
 
             <MudDivider />
 
             <MudText Typo="Typo.subtitle2" Class="fw-bold">Theme</MudText>
-            <MudSelect T="string" @bind-Value="_theme" Label="Theme" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+            <MudSelect T="string" @bind-Value="_theme" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
                 <MudSelectItem Value="@("light")">Light</MudSelectItem>
                 <MudSelectItem Value="@("dark")">Dark</MudSelectItem>
             </MudSelect>
@@ -47,7 +42,7 @@
                     var name = ex.ExerciseName;
                     <MudCheckBox Value="@GetExerciseChecked(name)"
                                  ValueChanged="@((bool v) => OnExerciseToggled(name, v))"
-                                 Label="@($"{name} ({ex.Sets.Count} sets)")"
+                                 Label="@($"{name}, {ex.Sets.Count} sets")"
                                  Color="Color.Primary"
                                  Dense="true" />
                 }
@@ -55,7 +50,7 @@
                 {
                     <MudStack Row="true" Spacing="1" Class="mt-1">
                         <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="SelectAll">Select all</MudButton>
-                        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="SelectNone">Clear all</MudButton>
+                        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="SelectNone">Clear selection</MudButton>
                     </MudStack>
                 }
             }
@@ -63,7 +58,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Outlined" Class="dialog-cancel-btn" OnClick="Cancel">@("Cancel")</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="dialog-confirm-btn" OnClick="Confirm">@("Share")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="dialog-confirm-btn" OnClick="Confirm">@("Share workout")</MudButton>
     </DialogActions>
 </MudDialog>
 

@@ -10,8 +10,8 @@
 @inject IDialogService DialogService
 @inject WeightUnitService WeightUnitService
 <MudStack Spacing="3">
-    <PageTitle>@("Workout history")</PageTitle>
-    <PageHeader Title="@("Workout history")">
+    <PageTitle>@("History")</PageTitle>
+    <PageHeader Title="@("History")">
         @if (_sessions is { Count: > 0 })
         {
             <MudButton Variant="Variant.Text"
@@ -34,7 +34,7 @@
                       Value="_searchText"
                       ValueChanged="OnSearchTextChanged"
                       Label="@("Search history")"
-                      Placeholder="@("Search plans or exercises")"
+                      Placeholder="@("Plans or exercises")"
                       Immediate="true"
                       Adornment="Adornment.Start"
                       AdornmentIcon="@Icons.Material.Filled.Search"
@@ -45,7 +45,7 @@
         <div class="history-top-grid">
             <div class="history-top-grid__left">
                 <MudPaper Class="pa-4 history-heatmap-panel" Elevation="0">
-                    <div class="heatmap-legend" role="note" aria-label="Heatmap legend: today hollow circle, scheduled dashed, missed hatch"><span class="hm-key"><i class="hm-glyph hm-glyph--today"></i>TODAY</span><span class="hm-key"><i class="hm-glyph hm-glyph--scheduled"></i>SCHEDULED</span><span class="hm-key"><i class="hm-glyph hm-glyph--missed"></i>MISSED</span></div>
+                    <div class="heatmap-legend" role="note" aria-label="Heatmap legend: today ring, scheduled dashed, missed hatched"><span class="hm-key"><i class="hm-glyph hm-glyph--today"></i>TODAY</span><span class="hm-key"><i class="hm-glyph hm-glyph--scheduled"></i>SCHEDULED</span><span class="hm-key"><i class="hm-glyph hm-glyph--missed"></i>MISSED</span></div>
                     <ActivityHeatmap CountsByDay="_activityByDay"
                                      Weeks="@HeatmapWeeks"
                                      EndLocal="@_heatmapEndLocal"
@@ -72,7 +72,7 @@
                                 class="bodyweight-panel__details-link"
                                 @onclick="OpenBodyweightProgress">
                             <MudIcon Icon="@Icons.Material.Filled.ShowChart" Size="Size.Small" />
-                            <span>@("Details")</span>
+                            <span>@("Trend")</span>
                         </button>
                     }
                 </div>
@@ -82,7 +82,7 @@
                     <div class="bodyweight-panel__latest-row">
                         <span class="bodyweight-panel__latest-label">@("Latest")</span>
                         <span class="bodyweight-panel__latest-value">
-                            @ExerciseWeightFormatter.FormatWeightWithUnit(latest.BodyweightKg, WeightUnitService.Current) · @UiDateFormats.DateOnlyCompact(latest.DateOnly)
+                            @ExerciseWeightFormatter.FormatWeightWithUnit(latest.BodyweightKg, WeightUnitService.Current), @UiDateFormats.DateOnlyCompact(latest.DateOnly)
                         </span>
                     </div>
                 }
@@ -90,7 +90,6 @@
                 <div class="bodyweight-log-row">
                 <SetMetricStepper Value="@BodyweightInputDisplay"
                                   ValueChanged="OnBodyweightInputChanged"
-                                  Label="@("Bodyweight")"
                                   Step="@BodyweightStep"
                                   Min="@BodyweightMin"
                                   Max="@BodyweightMax"
@@ -104,7 +103,7 @@
                         @onclick="LogBodyweightAsync"
                         @disabled="@CannotLogBodyweight"
                         aria-label="@("Log bodyweight")">
-                    <MudIcon Icon="@Icons.Material.Filled.Save" Size="Size.Medium" />
+                    <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Medium" />
                 </button>
             </div>
         </MudPaper>
@@ -129,13 +128,13 @@
                 <button type="button"
                         class="history-filter-bar__clear"
                         @onclick="ClearDayFilters">
-                    @("Clear all")
+                    @("Clear filter")
                 </button>
             </div>
         }
         else if (_selectMode && _selectedSessionIds.Count > 0)
         {
-            <div class="history-filter-bar history-filter-bar--selection" role="group" aria-label="Selected days">
+            <div class="history-filter-bar history-filter-bar--selection" role="group" aria-label="Selected days and sessions">
                 <span class="history-filter-bar__label">@("Selected")</span>
                 @foreach (var day in _selectDaySessionsCache.Keys.OrderBy(d => d))
                 {
@@ -159,10 +158,10 @@
                     var day = DateOnly.FromDateTime(s.StartedAtUtc.ToLocalTime());
                     if (_selectDaySessionsCache.ContainsKey(day)) continue;
                     <span class="history-filter-chip history-filter-chip--selected">
-                        <span class="history-filter-chip__label">@($"{s.PlanName} · {UiDateFormats.DateOnlyCompact(day)}")</span>
+                        <span class="history-filter-chip__label">@($"{s.PlanName}, {UiDateFormats.DateOnlyCompact(day)}")</span>
                         <button type="button"
                                 class="history-filter-chip__remove"
-                                aria-label="Remove"
+                                aria-label="@(string.Format("Remove {0}, {1}", s.PlanName, UiDateFormats.DateOnlyCompact(day)))"
                                 @onclick="() => ToggleSelect(sid)">
                             <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
                         </button>
@@ -173,8 +172,12 @@
 
         @if (_sessions != null && !_sessions.Any())
         {
-            <EmptyState Message="@("No logged workouts yet. Start a plan from home.")"
-                        Icon="@Icons.Material.Outlined.History" />
+            <EmptyState Message="@("No workouts logged.")"
+                        Icon="@Icons.Material.Outlined.History">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo(AppRoutes.Home))">
+                    @("Start a plan")
+                </MudButton>
+            </EmptyState>
         }
         else if (_listSessions != null && !_listSessions.Any() && _selectedDays.Count > 0)
         {
@@ -203,7 +206,6 @@
                     <div class="history-select-bar__right">
                         <button type="button"
                                 class="history-select-bar__btn history-select-bar__btn--compare"
-                                disabled="@(_selectedSessionIds.Count != 2)"
                                 @onclick="OpenComparisonAsync">
                             <MudIcon Icon="@Icons.Material.Filled.CompareArrows" Size="Size.Small" />
                             <span>@("Compare")</span>
@@ -218,7 +220,7 @@
                         <button type="button"
                                 class="history-select-bar__btn history-select-bar__btn--done"
                                 @onclick="ToggleSelectMode">
-                            @("Done")
+                            @("Done selecting")
                         </button>
                     </div>
                 </div>
@@ -228,7 +230,7 @@
                 <div class="history-section-header__title-group">
                     <span class="history-section-header__title">
                         <MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" />
-                        @("Workout logs")
+                        @("Sessions")
                     </span>
                     @if (_listSessions != null && _listSessions.Count > 0)
                     {
@@ -313,7 +315,7 @@
         var s = _listSessions?.FirstOrDefault(x => x.Id == sessionId)
             ?? _sessions?.FirstOrDefault(x => x.Id == sessionId);
         if (s == null) return Task.CompletedTask;
-        return DeleteSession(s.Id, s.PlanName, s.EndedAtUtc == null);
+        return DeleteSession(s.Id, s.EndedAtUtc == null);
     }
 
     private async Task ToggleSelectMode()
@@ -419,15 +421,12 @@
         StateHasChanged();
     }
 
-    private async Task DeleteSession(string sessionId, string planName, bool inProgress)
+    private async Task DeleteSession(string sessionId, bool inProgress)
     {
-        var target = string.IsNullOrWhiteSpace(planName) ? "workout" : planName;
         var confirmed = await DialogService.ConfirmAsync(
             "Delete workout?",
-            inProgress
-                ? string.Format("Delete the '{0}' session (in progress) and all its logged sets? You can undo this for a short time after.", target)
-                : string.Format("Delete the '{0}' session and all its logged sets? You can undo this for a short time after.", target),
-            confirmText: "Delete",
+            "This session and its sets will be deleted. You can undo right after.",
+            confirmText: "Delete workout",
             confirmColor: Color.Error);
 
         if (!confirmed)
@@ -444,9 +443,9 @@
 
             await HistoryRepo.DeleteSessionAsync(sessionId);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Could not delete session: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not delete the workout. Try again.", Severity.Error);
             return;
         }
 
@@ -471,8 +470,8 @@
 
         var confirmed = await DialogService.ConfirmAsync(
             "Delete workouts?",
-            string.Format("Delete {0} sessions and all their logged sets? You can undo this for a short time after.", _selectedSessionIds.Count),
-            confirmText: "Delete",
+            "These sessions and their sets will be deleted. You can undo right after.",
+            confirmText: "Delete workouts",
             confirmColor: Color.Error);
 
         if (!confirmed)
@@ -495,9 +494,9 @@
 
             await HistoryRepo.DeleteSessionsAsync(ids);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Could not delete sessions: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not delete the workouts. Try again.", Severity.Error);
             return;
         }
 
@@ -534,9 +533,9 @@
         {
             await HistoryRepo.RestoreSessionAsync(session, sets);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Could not restore: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not restore the workout. Try again.", Severity.Error);
             return;
         }
 
@@ -553,9 +552,9 @@
             {
                 await HistoryRepo.RestoreSessionAsync(session, sets);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Snackbar.Add(string.Format("Could not restore: {0}", ex.Message), Severity.Error);
+                Snackbar.Add("Could not restore the workouts. Try again.", Severity.Error);
                 return;
             }
         }
@@ -761,9 +760,9 @@
         {
             await HistoryRepo.UpsertBodyweightLogAsync(today, kg);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Could not log bodyweight: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not log bodyweight. Try again.", Severity.Error);
             return;
         }
 

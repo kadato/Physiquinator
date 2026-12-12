@@ -28,7 +28,7 @@
                         }
                         @if (Release.IsPrerelease)
                         {
-                            <span class="update-dialog__badge">@("PRE-RELEASE")</span>
+                            <span class="update-dialog__badge">@("Pre-release")</span>
                         }
                     </div>
                 </div>
@@ -38,7 +38,7 @@
     <DialogContent>
         <MudStack Spacing="3">
             <MudText Typo="Typo.body2" Class="update-dialog__summary">
-                @($"Release {TargetVersionLabel} is ready to install. Your plans and workout history stay on this device.")
+                @("Your plans and workout history stay on this device.")
             </MudText>
 
             @if (!string.IsNullOrWhiteSpace(Release.Notes))
@@ -70,7 +70,7 @@
                 else if (!string.IsNullOrWhiteSpace(_errorMessage))
                 {
                     <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="update-dialog__error">
-                        @($"Update failed: {_errorMessage}")
+                        @("Update failed. Try again.")
                     </MudAlert>
                 }
             }
@@ -89,7 +89,7 @@
                            Class="dialog-cancel-btn update-dialog__later"
                            OnClick="Close"
                            Disabled="_downloading">
-                    @("Later")
+                    @("Not now")
                 </MudButton>
                 @if (Downloadable)
                 {
@@ -159,7 +159,7 @@
             {
                 parts.Add(sizeText);
             }
-            return string.Join(" · ", parts);
+            return string.Join(", ", parts);
         }
     }
 
@@ -182,9 +182,9 @@
 
     private string ProgressStatusText => _progressPercent switch
     {
-        0 => "Connecting to release server...",
-        >= 100 => "Opening installer...",
-        _ => "Downloading update..."
+        0 => "Connecting…",
+        >= 100 => "Opening installer…",
+        _ => "Downloading update…"
     };
 
     private string DownloadButtonIcon => string.IsNullOrWhiteSpace(_errorMessage)
@@ -196,9 +196,9 @@
         get
         {
             if (_downloading)
-                return "Downloading...";
+                return "Downloading…";
 
-            return string.IsNullOrWhiteSpace(_errorMessage) ? "Download" : "Retry";
+            return string.IsNullOrWhiteSpace(_errorMessage) ? "Download update" : "Retry";
         }
     }
 
@@ -251,8 +251,8 @@
             var update = new UpdateCheckResult(Release, true, DownloadUrl);
             await AppUpdateService.DownloadAndInstallAsync(update, progress, downloadCts.Token);
             var successMessage = OperatingSystem.IsAndroid()
-                ? "Update downloaded. Confirm installation in the Android installer."
-                : "Update installed. The app will restart automatically.";
+                ? "Update downloaded. Confirm the install."
+                : "Update installed. Restarting…";
             Snackbar.Add(successMessage, Severity.Success);
             MudDialog.Close(DialogResult.Ok(true));
         }
@@ -266,7 +266,7 @@
             Logger.LogError(ex, "Update download failed");
             _downloading = false;
             _progressPercent = 0;
-            _errorMessage = ex.Message;
+            _errorMessage = "Update failed. Try again.";
             await SetDialogLockedAsync(locked: false);
             await InvokeAsync(StateHasChanged);
         }

@@ -27,7 +27,7 @@ async function openHome(page) {
         await page.getByRole('button', { name: /create account|register/i }).click();
     }
 
-    await expect(page.getByText('Your plans')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Plans')).toBeVisible({ timeout: 60_000 });
     await dismissOnboarding(page);
 }
 

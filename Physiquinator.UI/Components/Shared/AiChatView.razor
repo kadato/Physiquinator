@@ -55,7 +55,7 @@
 						   StartIcon="@Icons.Material.Outlined.DeleteSweep"
 						   Class="premium-btn ai-clear-btn"
 						   OnClick="ClearHistory">
-					@("Clear")
+					@("Clear chat")
 				</MudButton>
 			}
 			@if (IsDialog && OnClose.HasDelegate)
@@ -76,15 +76,14 @@
 					<MudIcon Icon="@Icons.Material.Filled.VpnKey" Color="Color.Warning" Size="Size.Small" />
 					<div>
 						<MudText Typo="Typo.subtitle2" Class="font-weight-bold ai-banner-title">@("API key required")</MudText>
-						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("The Clipboard tab works with Gemini or ChatGPT without a key.")</MudText>
 					</div>
 				</div>
 				<div class="d-flex gap-2">
 					<MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => SetTab(1))" Class="ai-banner-button">
-						@("Clipboard")
+						@("Use clipboard")
 					</MudButton>
 					<MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small" OnClick="NavigateToSettings" Class="ai-banner-button">
-						@("Settings")
+						@("Open settings")
 					</MudButton>
 				</div>
 			</div>
@@ -98,7 +97,6 @@
 						<MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Large" Color="Color.Primary" />
 					</div>
 					<MudText Typo="Typo.h2" Class="ai-chat-empty__title mt-2">@("Ask anything")</MudText>
-					<MudText Typo="Typo.body2" Class="mud-text-secondary">@("Ask for workout routines, progressive overload advice, deload plans, or volume analysis.")</MudText>
 				</div>
 			}
 			else
@@ -137,7 +135,7 @@
 									@if (msg.IsThinking)
 									{
 										<div class="ai-msg__thinking" role="status">
-											<span class="ai-visually-hidden">@("Working on your request…")</span>
+											<span class="ai-visually-hidden">@("Working…")</span>
 											<span class="ai-typing-dots" aria-hidden="true">
 												<span class="ai-dot"></span>
 												<span class="ai-dot"></span>
@@ -157,7 +155,7 @@
 										@foreach (var tc in msg.ToolCalls)
 										{
 											<MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Icon="@Icons.Material.Filled.Build">
-												@(string.Format("Executed {0}", tc.Name))
+												@(string.Format("Executed {0}", FormatToolName(tc.Name)))
 											</MudChip>
 										}
 									</div>
@@ -191,15 +189,6 @@
 														   title="@("Regenerate response")"
 														   OnClick="RegenerateAsync" />
 										}
-										@if (msg.IsError && !_isSending)
-										{
-											<MudIconButton Icon="@Icons.Material.Filled.Replay"
-														   Size="Size.Small"
-														   Color="Color.Warning"
-														   aria-label="@("Retry request")"
-														   title="@("Retry request")"
-														   OnClick="RegenerateAsync" />
-										}
 									}
 									<span class="ai-msg__time">@FormatTime(msg.Timestamp)</span>
 									</div>
@@ -222,16 +211,16 @@
 		{
 			<div class="ai-chat-quick-actions mb-3">
 				<button type="button" class="ai-quick-btn" @onclick="OnProgressiveOverloadClick">
-					<span>@("Progressive Overload")</span>
+					<span>@("Progressive overload")</span>
 				</button>
 				<button type="button" class="ai-quick-btn" @onclick="OnPerformanceStatsClick">
-					<span>@("Performance Stats")</span>
+					<span>@("Performance stats")</span>
 				</button>
 				<button type="button" class="ai-quick-btn" @onclick="OnDeloadPlanClick">
-					<span>@("Deload Plan")</span>
+					<span>@("Deload plan")</span>
 				</button>
 				<button type="button" class="ai-quick-btn" @onclick="OnWorkoutAdviceClick">
-					<span>@("Workout Advice")</span>
+					<span>@("Workout advice")</span>
 				</button>
 			</div>
 		}
@@ -265,7 +254,7 @@
 				<div class="ai-bridge-card__header">
 					<div>
 						<MudText Typo="Typo.subtitle2" Class="font-weight-bold">@("Copy prompt for Gemini or ChatGPT")</MudText>
-						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("Copies your plans, history, and action list. Paste it into Gemini or ChatGPT, then bring the reply back.")</MudText>
+						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("Paste it into Gemini or ChatGPT, then bring the reply back.")</MudText>
 					</div>
 				</div>
 
@@ -274,25 +263,26 @@
 					<MudTextField T="string"
 								  Value="_promptGoal"
 								  ValueChanged="OnPromptGoalChanged"
-								  Placeholder="@("What should the AI do? For example build a 3-day push pull legs routine, analyze volume, or log weight")"
+								  Placeholder="@("For example, build a 3-day push pull legs routine")"
 								  Variant="Variant.Outlined"
 								  Margin="Margin.Dense"
 								  aria-label="@("Goal for the AI")"
 								  Lines="2" />
 				</div>
 
+				<MudText Typo="Typo.subtitle2" Class="font-weight-bold">@("Presets")</MudText>
 				<div class="ai-bridge-presets mt-2">
 					<button type="button" class="ai-bridge-preset-btn" @onclick="@(() => SetGoalPreset("Create a 3-day Full Body workout routine focusing on compound lifts."))">
-						@("3-Day Full Body")
+						@("3-day full body")
 					</button>
 					<button type="button" class="ai-bridge-preset-btn" @onclick="@(() => SetGoalPreset("Design a 4-day upper and lower hypertrophy split with 90s rest timers."))">
-						@("Upper and Lower Split")
+						@("Upper and lower split")
 					</button>
 					<button type="button" class="ai-bridge-preset-btn" @onclick="@(() => SetGoalPreset("Analyze my workout plans and recent exercise progression, then update target weights for progressive overload."))">
-						@("Progressive Overload")
+						@("Progressive overload")
 					</button>
 					<button type="button" class="ai-bridge-preset-btn" @onclick="@(() => SetGoalPreset("Create a deload version of my existing routine."))">
-						@("Deload Plan")
+						@("Deload plan")
 					</button>
 				</div>
 
@@ -319,15 +309,11 @@
 				{
 					<div class="ai-bridge-meta-strip mt-2" role="status">
 						<span>@($"{_promptMetadata.PlanCount} plans")</span>
-						<span aria-hidden="true">·</span>
 						<span>@($"{_promptMetadata.BodyweightLogCount} weights")</span>
 						@if (_promptMetadata.ExerciseProgressionCount > 0)
 						{
-							<span aria-hidden="true">·</span>
 							<span>@($"{_promptMetadata.ExerciseProgressionCount} lifts")</span>
 						}
-						<span aria-hidden="true">·</span>
-						<span>@($"~{_promptMetadata.EstimatedTokens} tokens")</span>
 					</div>
 				}
 
@@ -341,7 +327,7 @@
 						@if (_isGeneratingPrompt)
 						{
 							<MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-1" />
-							<span>@("Generating...")</span>
+							<span>@("Generating…")</span>
 						}
 						else
 						{
@@ -355,7 +341,7 @@
 								   Color="Color.Default"
 								   Class="ai-bridge-action-btn"
 								   OnClick="TogglePromptPreview">
-							@(_showPromptPreview ? "Hide Prompt" : "Preview Prompt")
+							@(_showPromptPreview ? "Hide prompt" : "Preview prompt")
 						</MudButton>
 					}
 				</div>
@@ -382,7 +368,7 @@
 							   Color="@(string.IsNullOrWhiteSpace(_generatedPromptPreview) ? Color.Default : Color.Primary)"
 							   Class="ai-bridge-action-btn"
 							   OnClick="() => SetBridgeStep(BridgeStep.Paste)">
-						@("Next: Paste")
+						@("Paste reply")
 					</MudButton>
 				</div>
 			</div>
@@ -394,7 +380,7 @@
 				<div class="ai-bridge-card__header">
 					<div>
 						<MudText Typo="Typo.subtitle2" Class="font-weight-bold">@("Paste AI response")</MudText>
-						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("Paste the reply from Gemini or ChatGPT here. The app reads the advice and actions.")</MudText>
+						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("Paste the full reply.")</MudText>
 					</div>
 				</div>
 
@@ -404,7 +390,7 @@
 							   StartIcon="@Icons.Material.Filled.ContentPaste"
 							   Class="ai-bridge-action-btn"
 							   OnClick="PasteFromClipboardAndInspectAsync">
-						@("Paste and Review")
+						@("Paste and review")
 					</MudButton>
 					@if (!string.IsNullOrWhiteSpace(_pastedResponse))
 					{
@@ -423,7 +409,6 @@
 					<MudTextField T="string"
 								  Value="_pastedResponse"
 								  ValueChanged="OnPastedResponseChanged"
-								  Placeholder="@("Paste the full response from Gemini or ChatGPT here, including the JSON action block...")"
 								  Variant="Variant.Outlined"
 								  Margin="Margin.Dense"
 								  aria-label="@("AI response")"
@@ -443,7 +428,7 @@
 							   Color="Color.Default"
 							   Class="ai-bridge-action-btn"
 							   OnClick="() => SetBridgeStep(BridgeStep.Generate)">
-						@("Back")
+						@("Back to generate")
 					</MudButton>
 					<MudButton Variant="Variant.Filled"
 							   Color="Color.Primary"
@@ -461,7 +446,7 @@
 						<MudIcon Icon="@Icons.Material.Filled.Info" Color="Color.Info" Size="Size.Small" />
 						<div class="d-flex flex-column gap-2 flex-grow-1">
 							<MudText Typo="Typo.caption" Class="mud-text-secondary">
-								@("No structured actions found in the pasted text. Make sure the AI included the ```json { \"actions\": [...] } ``` block.")
+								@("No actions found. Copy the fix prompt and ask the AI again.")
 							</MudText>
 							<div>
 								<MudButton Variant="Variant.Outlined"
@@ -485,7 +470,7 @@
 				<div class="ai-bridge-card__header">
 					<div>
 						<MudText Typo="Typo.subtitle2" Class="font-weight-bold">@("Review and apply")</MudText>
-						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("Select which actions to apply and inspect diffs. Destructive actions require confirmation.")</MudText>
+						<MudText Typo="Typo.caption" Class="mud-text-secondary">@("Choose actions to apply. Destructive actions ask first.")</MudText>
 					</div>
 				</div>
 
@@ -513,26 +498,25 @@
 					<div class="ai-bridge-summary mt-3">
 						<div class="ai-bridge-summary__header">
 							<div class="ai-bridge-summary__title-wrap">
-								<span class="ai-bridge-summary__badge">@_parsedActions.Count @(_parsedActions.Count == 1 ? "ACTION DETECTED" : "ACTIONS DETECTED")</span>
-								<h3 class="ai-bridge-summary__title">ACTION SUMMARY</h3>
+								<h3 class="ai-bridge-summary__title">Action summary</h3>
 							</div>
 							<div class="ai-bridge-summary__status-chips">
 								<span class="ai-bridge-stat-chip ai-bridge-stat-chip--ready">
 									<MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" />
-									@validCount READY
+									@validCount ready
 								</span>
 								@if (destructiveCount > 0)
 								{
 									<span class="ai-bridge-stat-chip ai-bridge-stat-chip--warn">
 										<MudIcon Icon="@Icons.Material.Filled.Warning" Size="Size.Small" />
-										@destructiveCount DESTRUCTIVE
+										@destructiveCount destructive
 									</span>
 								}
 								@if (invalidCount > 0)
 								{
 									<span class="ai-bridge-stat-chip ai-bridge-stat-chip--err">
 										<MudIcon Icon="@Icons.Material.Filled.Error" Size="Size.Small" />
-										@invalidCount INVALID
+										@invalidCount invalid
 									</span>
 								}
 							</div>
@@ -589,28 +573,28 @@
 										{
 											<span class="ai-bridge-action-card__pill ai-bridge-action-card__pill--warn">
 												<MudIcon Icon="@Icons.Material.Filled.Warning" Size="Size.Small" />
-												<span>DESTRUCTIVE</span>
+												<span>Destructive</span>
 											</span>
 										}
 										else if (!action.IsValid)
 										{
 											<span class="ai-bridge-action-card__pill ai-bridge-action-card__pill--err">
 												<MudIcon Icon="@Icons.Material.Filled.Error" Size="Size.Small" />
-												<span>INVALID</span>
+												<span>Invalid</span>
 											</span>
 										}
 										else if (action.IsReadOnly)
 										{
 											<span class="ai-bridge-action-card__pill ai-bridge-action-card__pill--info">
 												<MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" />
-												<span>READ-ONLY</span>
+												<span>View only</span>
 											</span>
 										}
 										else
 										{
 											<span class="ai-bridge-action-card__pill ai-bridge-action-card__pill--ok">
 												<MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" />
-												<span>VALIDATED</span>
+												<span>Checked</span>
 											</span>
 										}
 									</div>
@@ -672,7 +656,7 @@
 								</div>
 								<details class="ai-bridge-action-card__details">
 									<summary class="ai-bridge-action-card__summary">
-										<span>Inspect / edit JSON payload</span>
+										<span>Edit action</span>
 										<MudIcon Icon="@Icons.Material.Filled.Code" Size="Size.Small" />
 									</summary>
 									@if (isEditing)
@@ -683,10 +667,10 @@
 														  Variant="Variant.Outlined"
 														  Margin="Margin.Dense"
 														  Lines="5"
-														  aria-label="@("Action JSON arguments")" />
+														  aria-label="@("Action details")" />
 											<div class="d-flex justify-end gap-2 mt-2">
 												<MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small" OnClick="CancelEditActionJson">@("Cancel")</MudButton>
-												<MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => SaveEditedActionJsonAsync(actionIndex))">@("Save JSON")</MudButton>
+												<MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => SaveEditedActionJsonAsync(actionIndex))">@("Save action")</MudButton>
 											</div>
 										</div>
 									}
@@ -697,7 +681,7 @@
 										{
 											<div class="d-flex justify-end pa-2">
 												<MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small" StartIcon="@Icons.Material.Filled.Edit" OnClick="@(() => BeginEditActionJson(actionIndex))">
-													@("Edit JSON")
+													@("Edit action")
 												</MudButton>
 											</div>
 										}
@@ -712,7 +696,7 @@
 								   Color="Color.Default"
 								   Class="ai-bridge-action-btn"
 								   OnClick="() => SetBridgeStep(BridgeStep.Paste)">
-							@("Back")
+							@("Back to paste")
 						</MudButton>
 						<div class="d-flex gap-2 align-center flex-wrap">
 							<MudButton Variant="Variant.Outlined"
@@ -730,7 +714,7 @@
 								@if (_isExecutingActions)
 								{
 									<MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-1" />
-									<span>@("Applying...")</span>
+									<span>@("Applying…")</span>
 								}
 								else if (_hasApplied)
 								{
@@ -749,11 +733,11 @@
 					<div class="ai-bridge-empty mt-2">
 						<MudIcon Icon="@Icons.Material.Filled.Info" Color="Color.Info" Size="Size.Small" />
 						<MudText Typo="Typo.caption" Class="mud-text-secondary">
-							@("No structured actions found in the pasted text. Make sure the AI included the ```json { \"actions\": [...] } ``` block.")
+							@("No actions found. Copy the fix prompt and ask the AI again.")
 						</MudText>
 					</div>
 					<div class="d-flex justify-space-between align-center gap-2 mt-3 flex-wrap">
-						<MudButton Variant="Variant.Outlined" Color="Color.Default" Class="ai-bridge-action-btn" OnClick="() => SetBridgeStep(BridgeStep.Paste)">@("Back")</MudButton>
+						<MudButton Variant="Variant.Outlined" Color="Color.Default" Class="ai-bridge-action-btn" OnClick="() => SetBridgeStep(BridgeStep.Paste)">@("Back to paste")</MudButton>
 						<MudButton Variant="Variant.Outlined" Color="Color.Default" Class="ai-bridge-action-btn" OnClick="CopyRepairPromptAsync">@("Copy fix prompt")</MudButton>
 						<MudButton Variant="Variant.Outlined" Color="Color.Default" Class="ai-bridge-action-btn" OnClick="ResetBridge">@("Start over")</MudButton>
 					</div>
@@ -777,7 +761,7 @@
 								@if (res.IsReadOnly && !string.IsNullOrWhiteSpace(res.RawJsonResult) && res.RawJsonResult != "{}")
 								{
 									<details class="ai-bridge-result-item__raw">
-										<summary>@("View returned data")</summary>
+										<summary>@("View result")</summary>
 										<pre class="ai-bridge-action-card__code">@FormatJson(res.RawJsonResult)</pre>
 									</details>
 								}
@@ -791,7 +775,7 @@
 										   StartIcon="@Icons.Material.Filled.ContentCopy"
 										   Class="ai-bridge-action-btn"
 										   OnClick="CopyFollowUpPromptAsync">
-									@("Copy follow-up")
+									@("Copy follow-up prompt")
 								</MudButton>
 								@if (_executionResults.Any(r => r.Success && IsPlanMutationTool(r.ToolName)))
 								{
@@ -800,7 +784,7 @@
 											   Size="Size.Small"
 											   Class="ai-bridge-action-btn"
 											   OnClick="@(() => Navigation.NavigateTo(AppRoutes.Home))">
-										@("View Plans")
+										@("View plans")
 									</MudButton>
 								}
 								@if (_executionResults.Any(r => r.Success && IsBodyweightMutationTool(r.ToolName)))
@@ -810,11 +794,11 @@
 											   Size="Size.Small"
 											   Class="ai-bridge-action-btn"
 											   OnClick="@(() => Navigation.NavigateTo(AppRoutes.Bodyweight))">
-										@("View Weight")
+										@("View bodyweight")
 									</MudButton>
 								}
 							</div>
-							<MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small" Class="ai-bridge-action-btn" OnClick="ResetBridge">@("New request")</MudButton>
+							<MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small" Class="ai-bridge-action-btn" OnClick="ResetBridge">@("Start over")</MudButton>
 						</div>
 					</div>
 				}
@@ -1062,16 +1046,16 @@
 			AiBridgePromptResult result = await BridgeService.GeneratePromptWithStatsAsync(_promptGoal, options);
 			_generatedPromptPreview = result.Prompt;
 			_promptMetadata = result;
-			await CopyTextAsync(result.Prompt, "Prompt copied to clipboard! Paste it into Gemini or ChatGPT.");
+			await CopyTextAsync(result.Prompt, "Prompt copied.");
 			if (!string.IsNullOrWhiteSpace(_generatedPromptPreview))
 			{
 				_bridgeStep = BridgeStep.Paste;
 			}
 			SyncDraftState();
 		}
-		catch (Exception ex)
+		catch (Exception)
 		{
-			Snackbar.Add($"Failed to generate prompt: {ex.Message}", Severity.Error);
+			Snackbar.Add("Could not generate the prompt. Try again.", Severity.Error);
 		}
 		finally
 		{
@@ -1115,7 +1099,7 @@
 		AiBridgeParseResult preview = BridgeService.ParseResponseWithMetadata(text);
 		if (!preview.HasJsonBlock || preview.Actions.Count == 0)
 		{
-			_liveDetectionSummary = "No JSON actions block detected yet.";
+			_liveDetectionSummary = "No actions found yet.";
 			_liveDetectionHasValid = false;
 			return;
 		}
@@ -1135,7 +1119,7 @@
 		var (ok, text) = await Physiquinator.UI.Services.JsSafeInvoker.TryReadClipboardTextAsync(JS);
 		if (!ok)
 		{
-			Snackbar.Add("Clipboard access blocked. Long-press inside the response box and tap Paste.", Severity.Info);
+			Snackbar.Add("Clipboard blocked. Paste into the AI response box.", Severity.Info);
 			return;
 		}
 		if (string.IsNullOrWhiteSpace(text))
@@ -1171,7 +1155,7 @@
 			if (!string.IsNullOrWhiteSpace(_proseMarkdown))
 			{
 				_bridgeStep = BridgeStep.Review;
-				Snackbar.Add("No JSON actions found. Showing AI notes.", Severity.Info);
+				Snackbar.Add("No actions found.", Severity.Info);
 			}
 			else
 			{
@@ -1182,7 +1166,6 @@
 		{
 			await BuildDiffsAsync();
 			_bridgeStep = BridgeStep.Review;
-			Snackbar.Add($"Found {_parsedActions.Count(a => a.IsValid)} valid actions. Ready to review.", Severity.Info);
 		}
 		SyncDraftState();
 	}
@@ -1190,13 +1173,13 @@
 	private Task CopyRepairPromptAsync()
 	{
 		var prompt = BridgeService.BuildRepairPrompt(_pastedResponse);
-		return CopyTextAsync(prompt, "Fix prompt copied! Paste it back into Gemini or ChatGPT.");
+		return CopyTextAsync(prompt, "Fix prompt copied.");
 	}
 
 	private Task CopyFollowUpPromptAsync()
 	{
 		var prompt = AiClipboardBridgeService.BuildFollowUpPrompt(_executionResults);
-		return CopyTextAsync(prompt, "Follow-up prompt copied! Paste it into Gemini or ChatGPT.");
+		return CopyTextAsync(prompt, "Follow-up prompt copied.");
 	}
 
 	private void ToggleActionSelection(int index, bool selected)
@@ -1675,8 +1658,8 @@
 			var summaryList = string.Join(", ", destructiveActions.Select(a => a.HumanSummary));
 			var confirmed = await DialogService.ConfirmAsync(
 				"Apply destructive changes?",
-				$"This batch includes {destructiveActions.Count} destructive or plan-overwriting action(s): {summaryList}. Continue?",
-				confirmText: "Apply",
+				$"This includes {destructiveActions.Count} changes that delete or overwrite data: {summaryList}. Continue?",
+				confirmText: "Apply changes",
 				confirmColor: Color.Error);
 			if (!confirmed)
 				return;
@@ -1690,17 +1673,17 @@
 			if (successCount > 0)
 			{
 				_hasApplied = true;
-				Snackbar.Add($"Successfully applied {successCount} changes to Physiquinator!", Severity.Success);
+				Snackbar.Add($"Applied {successCount} changes.", Severity.Success);
 			}
 			else
 			{
-				Snackbar.Add("Could not apply those actions.", Severity.Error);
+				Snackbar.Add("Could not apply the changes. Try again.", Severity.Error);
 			}
 			SyncDraftState();
 		}
-		catch (Exception ex)
+		catch (Exception)
 		{
-			Snackbar.Add($"Error applying actions: {ex.Message}", Severity.Error);
+			Snackbar.Add("Could not apply the changes. Try again.", Severity.Error);
 		}
 		finally
 		{
@@ -1787,7 +1770,7 @@
 		if (copied)
 			Snackbar.Add(successMessage, Severity.Success);
 		else
-			Snackbar.Add("Could not copy to clipboard.", Severity.Error);
+			Snackbar.Add("Could not copy to clipboard. Check clipboard permission and try again.", Severity.Error);
 	}
 
 	private Task OnProgressiveOverloadClick() =>
@@ -1835,7 +1818,7 @@
 		var confirmed = await DialogService.ConfirmAsync(
 			"Clear chat history?",
 			"This removes every message in this conversation. It cannot be undone.",
-			confirmText: "Clear",
+			confirmText: "Clear history",
 			confirmColor: Color.Error);
 		if (!confirmed) return;
 
@@ -1849,17 +1832,7 @@
 	private async Task<bool> ConfirmDestructiveToolAsync(AiToolCallInfo toolCall)
 	{
 		var label = FormatToolName(toolCall.Name);
-		var preview = string.Empty;
-		if (!string.IsNullOrWhiteSpace(toolCall.ArgumentsJson))
-		{
-			preview = toolCall.ArgumentsJson.Length > 140
-				? $"{toolCall.ArgumentsJson[..140]}..."
-				: toolCall.ArgumentsJson;
-		}
-
-		var message = string.IsNullOrEmpty(preview)
-			? $"The assistant wants to run {label}. Allow this action?"
-			: $"The assistant wants to run {label} ({preview}). Allow this action?";
+		var message = $"The assistant wants to run {label}. Allow this action?";
 
 		var confirmed = false;
 		await InvokeAsync(async () =>
@@ -1867,7 +1840,7 @@
 			confirmed = await DialogService.ConfirmAsync(
 				$"Confirm {label}?",
 				message,
-				confirmText: "Allow",
+				confirmText: "Allow action",
 				confirmColor: Color.Error);
 		});
 		return confirmed;
@@ -1875,16 +1848,22 @@
 
 	private static string FormatToolName(string toolName) => toolName switch
 	{
-		"create_workout_plan" => "Create Plan",
-		"update_workout_plan" => "Update Plan",
-		"delete_workout_plan" => "Delete Plan",
-		"log_bodyweight" or "log_bodyweight_entry" => "Log Weight",
-		"delete_bodyweight_entry" => "Delete Weight",
-		"update_workout_schedule" => "Update Schedule",
-		"generate_deload_plan" => "Deload Plan",
-		"calculate_progressive_overload" => "Progressive Overload",
-		_ => string.Join(" ", toolName.Split('_').Select(s => s.Length > 0 ? char.ToUpper(s[0]) + s[1..] : s))
+		"create_workout_plan" => "Create plan",
+		"update_workout_plan" => "Update plan",
+		"delete_workout_plan" => "Delete plan",
+		"log_bodyweight" or "log_bodyweight_entry" => "Log bodyweight",
+		"delete_bodyweight_entry" => "Delete bodyweight entry",
+		"update_workout_schedule" => "Update schedule",
+		"generate_deload_plan" => "Deload plan",
+		"calculate_progressive_overload" => "Progressive overload",
+		_ => HumanizeToolName(toolName)
 	};
+
+	private static string HumanizeToolName(string toolName)
+	{
+		var spaced = string.Join(" ", toolName.Split('_', StringSplitOptions.RemoveEmptyEntries).Select(s => s.ToLowerInvariant()));
+		return spaced.Length == 0 ? spaced : char.ToUpper(spaced[0]) + spaced[1..];
+	}
 
 	private static string FormatJson(string json)
 	{

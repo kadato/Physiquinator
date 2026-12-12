@@ -32,7 +32,6 @@
     <MudTextField T="string"
                   Value="_settingsSearch"
                   ValueChanged="OnSearchChanged"
-                  Placeholder="@("Search settings…")"
                   aria-label="@("Search settings")"
                   Adornment="Adornment.Start"
                   AdornmentIcon="@Icons.Material.Filled.Search"
@@ -92,7 +91,6 @@
                         <span class="settings-panel__icon settings-panel__icon--units"><MudIcon Icon="@Icons.Material.Outlined.Straighten" Size="Size.Small" /></span>
                         <span class="settings-panel__text">
                             <span class="settings-panel__title" role="heading" aria-level="2">@("Units")</span>
-                            <span class="settings-panel__subtitle">@("How weights are displayed")</span>
                         </span>
                     </div>
                 </TitleContent>
@@ -106,9 +104,6 @@
                         <MudSelectItem Value="WeightUnit.Kilograms">@("Kilograms (kg)")</MudSelectItem>
                         <MudSelectItem Value="WeightUnit.Pounds">@("Pounds (lb)")</MudSelectItem>
                     </MudSelect>
-                    <MudText Typo="Typo.body2" Class="mt-2 mud-text-secondary">
-                        @("Weights are stored in kilograms and converted when displayed.")
-                    </MudText>
                 </div>
             </ChildContent>
         </MudExpansionPanel>
@@ -122,7 +117,6 @@
                         <span class="settings-panel__icon settings-panel__icon--timer"><MudIcon Icon="@Icons.Material.Outlined.Timer" Size="Size.Small" /></span>
                         <span class="settings-panel__text">
                             <span class="settings-panel__title" role="heading" aria-level="2">@("Rest timer")</span>
-                            <span class="settings-panel__subtitle">@("Notifications and rest time")</span>
                         </span>
                     </div>
                 </TitleContent>
@@ -140,7 +134,7 @@
                                Value="_restAlertsEnabled"
                                ValueChanged="OnRestAlertsEnabledChanged" />
                     <MudText Typo="Typo.body2" Class="mt-1 mud-text-secondary">
-                        @("Push notification when your rest timer expires. Includes the next exercise name.")
+                        @("Includes the next exercise name.")
                     </MudText>
 
                     <MudSwitch T="bool"
@@ -150,7 +144,7 @@
                                Value="_restSoundVibrationEnabled"
                                ValueChanged="OnRestSoundVibrationChanged" />
                     <MudText Typo="Typo.body2" Class="mt-1 mud-text-secondary">
-                        @("Play the knock sound and vibrate when the rest-end notification fires.")
+                        @("Play a knock and vibrate at rest end.")
                     </MudText>
 
                     <MudStack Spacing="0" Class="mt-4">
@@ -162,9 +156,6 @@
                                           IsInteger="true"
                                           Format="0"
                                           InputMode="numeric" />
-                        <MudText Typo="Typo.body2" Class="mt-2 mud-text-secondary">
-                            @("The + button on the rest timer adds this many seconds.")
-                        </MudText>
                     </MudStack>
 
                     <MudSelect T="WorkoutWakeLockMode"
@@ -173,13 +164,10 @@
                                Class="mt-4"
                                Value="_wakeLockMode"
                                ValueChanged="OnWakeLockModeChanged">
-                        <MudSelectItem Value="WorkoutWakeLockMode.RestOnly">@("Only during rest countdown, default to save battery")</MudSelectItem>
+                        <MudSelectItem Value="WorkoutWakeLockMode.RestOnly">@("Only during the rest countdown")</MudSelectItem>
                         <MudSelectItem Value="WorkoutWakeLockMode.Always">@("Always keep screen on during a workout")</MudSelectItem>
                         <MudSelectItem Value="WorkoutWakeLockMode.Never">@("Follow the system screen timeout")</MudSelectItem>
                     </MudSelect>
-                    <MudText Typo="Typo.body2" Class="mt-1 mud-text-secondary">
-                        @("Controls when the screen stays on during a workout.")
-                    </MudText>
                     <MudStack Spacing="0" Class="mt-4">
                         <MudText Typo="Typo.body2" Class="font-weight-semibold">@("Floating timer")</MudText>
                         @if (RestNotifications.SupportsOverlay)
@@ -187,13 +175,13 @@
                             @if (_overlayPermissionGranted)
                             {
                                 <MudText Typo="Typo.body2" Color="Color.Success" Class="mt-1">
-                                    @("When enabled, a draggable bubble shows the rest countdown over other apps while you train.")
+                                    @("A bubble shows the rest countdown over other apps.")
                                 </MudText>
                             }
                             else
                             {
                                 <MudText Typo="Typo.body2" Class="mt-1 mud-text-secondary">
-                                    @("The floating bubble needs the \"Display over other apps\" permission. Without it, no bubble appears when you leave the app during a rest.")
+                                    @("Allow display over other apps so the bubble shows during rest.")
                                 </MudText>
                                 <MudButton Variant="Variant.Outlined"
                                            Color="Color.Primary"
@@ -244,7 +232,7 @@
                         <span class="settings-panel__icon settings-panel__icon--schedule"><MudIcon Icon="@Icons.Material.Outlined.EventRepeat" Size="Size.Small" /></span>
                         <span class="settings-panel__text">
                             <span class="settings-panel__title" role="heading" aria-level="2">@("Workout schedule")</span>
-                            <span class="settings-panel__subtitle">@("Keep your streak alive on rest days")</span>
+                            <span class="settings-panel__subtitle">@("Days you train each week")</span>
                         </span>
                     </div>
                 </TitleContent>
@@ -270,7 +258,7 @@
                     @if (_scheduleDays.Count == 0)
                     {
                         <MudText Typo="Typo.body2" Class="mt-3 mud-text-secondary">
-                            @("No schedule yet. Without one, your streak counts every calendar day you train, so two rest days in a row end it.")
+                            @("No schedule set. Any day without a workout breaks the streak.")
                         </MudText>
                     }
                     else
@@ -279,7 +267,7 @@
                             @ScheduleSummaryLabel
                         </MudText>
                         <MudText Typo="Typo.body2" Class="mt-1 mud-text-secondary">
-                            @("Rest days never break your streak. A scheduled day you skip does.")
+                            @("Miss a scheduled day and the streak ends.")
                         </MudText>
                     }
                 </div>
@@ -295,7 +283,6 @@
                         <span class="settings-panel__icon settings-panel__icon--account"><MudIcon Icon="@Icons.Material.Outlined.Logout" Size="Size.Small" /></span>
                         <span class="settings-panel__text">
                             <span class="settings-panel__title" role="heading" aria-level="2">@("Account")</span>
-                            <span class="settings-panel__subtitle">@("Sign out of this account")</span>
                         </span>
                     </div>
                 </TitleContent>
@@ -342,7 +329,7 @@
                          && string.IsNullOrWhiteSpace(_aiSettings.ApiKey))
                     {
                         <MudAlert Severity="Severity.Warning" Class="mt-3">
-                            @("No API key set yet. The assistant needs one to answer.")
+                            @("No API key set. Add one to use the assistant.")
                         </MudAlert>
                     }
 
@@ -355,13 +342,13 @@
                                        Variant="Variant.Outlined"
                                        Value="_aiSettings.Provider"
                                        ValueChanged="OnAiProviderChanged">
-                                <MudSelectItem Value="AiProviderType.OpenCodeGo">@("OpenCode Go (recommended)")</MudSelectItem>
+                                <MudSelectItem Value="AiProviderType.OpenCodeGo">@("OpenCode Go")</MudSelectItem>
                                 <MudSelectItem Value="AiProviderType.OpenCode">@("OpenCode Console")</MudSelectItem>
                                 <MudSelectItem Value="AiProviderType.OpenRouter">@("OpenRouter")</MudSelectItem>
                                 <MudSelectItem Value="AiProviderType.OpenAI">@("OpenAI")</MudSelectItem>
                                 <MudSelectItem Value="AiProviderType.Groq">@("Groq")</MudSelectItem>
-                                <MudSelectItem Value="AiProviderType.OllamaLocal">@("Ollama (local)")</MudSelectItem>
-                                <MudSelectItem Value="AiProviderType.Custom">@("Custom (OpenAI compatible)")</MudSelectItem>
+                                <MudSelectItem Value="AiProviderType.OllamaLocal">@("Ollama, local")</MudSelectItem>
+                                <MudSelectItem Value="AiProviderType.Custom">@("Custom, OpenAI compatible")</MudSelectItem>
                             </MudSelect>
 
                             <MudTextField T="string"
@@ -369,7 +356,7 @@
                                           Variant="Variant.Outlined"
                                           @bind-Value="_aiSettings.BaseUrl"
                                           Placeholder="@GetEndpointPlaceholder(_aiSettings.Provider)"
-                                          HelperText="@("Root URL only. The app appends /chat/completions and /models.")" />
+                                          HelperText="@("Base URL only. Do not add /chat/completions.")" />
 
                             <MudTextField T="string"
                                           Label="@("API Key")"
@@ -378,8 +365,9 @@
                                           Adornment="Adornment.End"
                                           AdornmentIcon="@(_showApiKey ? Icons.Material.Filled.Visibility : Icons.Material.Filled.VisibilityOff)"
                                           OnAdornmentClick="@(() => _showApiKey = !_showApiKey)"
+                                          AdornmentAriaLabel="@(_showApiKey ? "Hide key" : "Show key")"
                                           @bind-Value="_aiSettings.ApiKey"
-                                          HelperText="@("Stored on-device in plaintext preferences. Ollama local needs no key.")" />
+                                          HelperText="@("Stored on this device. Ollama needs no key.")" />
 
                             @{
                                 var curatedModels = AiModelCatalog.GetModelsForProvider(_aiSettings.Provider);
@@ -401,7 +389,7 @@
 
                             <div class="ai-model-picker">
                                 <div class="ai-model-picker__header">
-                                    <span class="ai-model-picker__heading">@(string.Format("Model ({0})", _aiSettings.Provider))</span>
+                                    <span class="ai-model-picker__heading">@($"Model, {ProviderDisplayName(_aiSettings.Provider)}")</span>
                                     <span class="ai-model-picker__count">@($"{curatedModels.Count + _availableModels.Count(id => !curatedIds.Contains(id))} available")</span>
                                 </div>
 
@@ -414,7 +402,7 @@
                                         }
                                     </div>
                                     <div class="ai-model-active__id">@(string.IsNullOrWhiteSpace(_aiSettings.ModelName) ? "No model selected" : _aiSettings.ModelName)</div>
-                                    <div class="ai-model-active__desc">@(activeCatalogModel?.Description ?? "Custom or provider-fetched model ID.")</div>
+                                    <div class="ai-model-active__desc">@(activeCatalogModel?.Description ?? "Custom model ID.")</div>
                                 </div>
 
                                 <MudTextField T="string"
@@ -422,7 +410,6 @@
                                               Variant="Variant.Outlined"
                                               Immediate="true"
                                               @bind-Value="_modelFilter"
-                                              Placeholder="@("Search curated/fetched models or type custom ID")"
                                               Adornment="Adornment.End"
                                               AdornmentIcon="@(string.IsNullOrEmpty(_modelFilter) ? Icons.Material.Filled.Search : Icons.Material.Filled.Clear)"
                                               OnAdornmentClick="ClearModelFilter" />
@@ -471,7 +458,6 @@
                                                 @onclick="() => SelectModelId(fetchedId)">
                                             <span class="ai-model-option__top">
                                                 <span class="ai-model-option__name">@AiModelCatalog.GetModelDisplayName(fetchedId)</span>
-                                                <span class="ai-model-badge ai-model-badge--fetched">@("Fetched")</span>
                                             </span>
                                             <span class="ai-model-option__id">@fetchedId</span>
                                         </button>
@@ -479,7 +465,7 @@
 
                                     @if (filteredCurated.Count == 0 && filteredFetched.Count == 0)
                                     {
-                                        <div class="ai-model-list__empty">@("No matching curated or fetched models.")</div>
+                                        <div class="ai-model-list__empty">@("No models match your search.")</div>
                                     }
                                 </div>
 
@@ -488,7 +474,7 @@
                                     <MudButton Variant="Variant.Text"
                                                Size="Size.Small"
                                                OnClick="() => _showAllFetchedModels = true">
-                                        @($"Show all {filteredFetched.Count} fetched models")
+                                        @($"Show all {filteredFetched.Count} models")
                                     </MudButton>
                                 }
                             </div>
@@ -497,7 +483,7 @@
                              {
                                  <div class="d-flex align-center gap-2 py-1">
                                      <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
-                                     <MudText Typo="Typo.caption" Class="mud-text-secondary">@("Fetching models from endpoint…")</MudText>
+                                     <MudText Typo="Typo.caption" Class="mud-text-secondary">@("Fetching models…")</MudText>
                                  </div>
                              }
 
@@ -516,7 +502,7 @@
                                           Variant="Variant.Outlined"
                                           Lines="3"
                                           @bind-Value="_aiSettings.CustomSystemPrompt"
-                                          HelperText="@("Extra instructions passed to the AI assistant. Optional, max 2000 chars.")" />
+                                          HelperText="@("Optional. Up to 2,000 characters.")" />
 
                             <div class="settings-btn-group mt-2">
                                 <MudButton Variant="Variant.Filled"
@@ -563,14 +549,14 @@
                                 class="settings-dev-toggle mt-4"
                                 aria-expanded="@_showAiDeveloperTools"
                                 @onclick="() => _showAiDeveloperTools = !_showAiDeveloperTools">
-                            <span>@($"Developer & MCP setup ({ToolRegistry.GetAllTools().Count()} tools)")</span>
+                            <span>@($"External AI tools ({ToolRegistry.GetAllTools().Count()})")</span>
                             <MudIcon Icon="@(_showAiDeveloperTools ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small" />
                         </button>
                         @if (_showAiDeveloperTools)
                         {
                             <div class="mt-3">
                                 <MudText Typo="Typo.subtitle2">@($"Available tools ({ToolRegistry.GetAllTools().Count()})")</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@("The assistant can call these automatically. You can also say 'log 82 kg today' in chat or clipboard.")</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@("You can also type 'log 82 kg today' in chat.")</MudText>
                                 <div class="ai-tools-list mt-2">
                                     @foreach (var tool in ToolRegistry.GetAllTools().OrderBy(t => t.Name))
                                     {
@@ -580,9 +566,9 @@
                                         </div>
                                     }
                                 </div>
-                                <MudText Typo="Typo.subtitle2" Class="mt-4">@("External AI access (MCP)")</MudText>
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@("The web host exposes the same tools at /mcp over Streamable HTTP. Set Mcp:ApiKey on the server, then point your agent here.")</MudText>
-                                <MudTextField T="string" Label="@("MCP endpoint path")" Variant="Variant.Outlined" Value="@("/mcp")" ReadOnly="true" HelperText="@("Append to your Physiquinator.Web origin, e.g. https://your-host/mcp")" Class="mt-2" />
+                                <MudText Typo="Typo.subtitle2" Class="mt-4">@("External AI access with MCP")</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@("Set a key on the server. Point your agent to /mcp.")</MudText>
+                                <MudTextField T="string" Label="@("MCP endpoint path")" Variant="Variant.Outlined" Value="@("/mcp")" ReadOnly="true" HelperText="@("Add /mcp to your server address, for example https://your-host/mcp")" Class="mt-2" />
                                 <MudTabs Elevation="0" Rounded="false" Outlined="true" Class="mt-2">
                                     <MudTabPanel Text="Claude">
                                         <div class="pa-2">
@@ -648,7 +634,7 @@
                                    Value="_autoCheckEnabled"
                                    ValueChanged="OnAutoCheckEnabledChanged" />
                         <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                            @("Check GitHub for new releases on startup and prompt when an update is available.")
+                            @("Check GitHub on startup for new releases.")
                         </MudText>
                         <div class="settings-btn-group">
                             <MudButton Variant="Variant.Outlined"
@@ -675,7 +661,7 @@
                                 @if (_updateAvailable && string.IsNullOrEmpty(_downloadUrl))
                                 {
                                     <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                                        @("A newer version is available, but in-app updates are not supported on this platform.")
+                                        @("A newer version is available.")
                                     </MudText>
                                 }
                                 else if (_updateAvailable)
@@ -701,7 +687,6 @@
                         <span class="settings-panel__icon"><MudIcon Icon="@Icons.Material.Outlined.PrivacyTip" Size="Size.Small" /></span>
                         <span class="settings-panel__text">
                             <span class="settings-panel__title" role="heading" aria-level="2">@("Privacy")</span>
-                            <span class="settings-panel__subtitle">@("What stays on your device")</span>
                         </span>
                     </div>
                 </TitleContent>
@@ -728,7 +713,6 @@
                         <span class="settings-panel__icon settings-panel__icon--danger"><MudIcon Icon="@Icons.Material.Outlined.WarningAmber" Size="Size.Small" /></span>
                         <span class="settings-panel__text">
                             <span class="settings-panel__title" role="heading" aria-level="2">@("Remove all data")</span>
-                            <span class="settings-panel__subtitle">@("Permanently delete local data on this device")</span>
                         </span>
                     </div>
                 </TitleContent>
@@ -754,7 +738,11 @@
     @if (NoResultsVisible)
     {
         <EmptyState Message="@("No settings match your search.")"
-                    Icon="@Icons.Material.Outlined.SearchOff" />
+                    Icon="@Icons.Material.Outlined.SearchOff">
+            <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="ClearSettingsSearch">
+                @("Clear search")
+            </MudButton>
+        </EmptyState>
     }
 </MudStack>
 
@@ -785,6 +773,8 @@
         if (AboutTabVisible) { _activeTabIndex = 3; }
     }
 
+    private void ClearSettingsSearch() => OnSearchChanged(string.Empty);
+
     private async Task SignOutAsync()
     {
         if (!Account.IsSignOutSupported)
@@ -792,7 +782,7 @@
 
         var confirmed = await DialogService.ConfirmAsync(
             "Sign out?",
-            "Sign out of this account? Your data stays on this device.",
+            "Your data stays on this device.",
             confirmText: "Sign out",
             cancelText: "Cancel",
             confirmColor: Color.Error);
@@ -952,6 +942,18 @@
 
     private static string GetEndpointPlaceholder(AiProviderType provider) => AiProviderSettings.GetDefaultBaseUrl(provider);
 
+    private static string ProviderDisplayName(AiProviderType provider) => provider switch
+    {
+        AiProviderType.OpenCodeGo => "OpenCode Go",
+        AiProviderType.OpenCode => "OpenCode Console",
+        AiProviderType.OpenRouter => "OpenRouter",
+        AiProviderType.OpenAI => "OpenAI",
+        AiProviderType.Groq => "Groq",
+        AiProviderType.OllamaLocal => "Ollama, local",
+        AiProviderType.Custom => "Custom, OpenAI compatible",
+        _ => "Custom, OpenAI compatible",
+    };
+
     private static bool MatchesModelFilter(string id, string? displayName, string? description, string? badge, string query)
     {
         if (string.IsNullOrWhiteSpace(query))
@@ -1013,7 +1015,7 @@
             if (!result.Success)
             {
                 _availableModels = [];
-                _aiModelsFetchError = result.ErrorMessage ?? "Failed to fetch models.";
+                _aiModelsFetchError = "Could not fetch models. Try again.";
                 UiFeedback.Warning(_aiModelsFetchError);
                 return;
             }
@@ -1021,23 +1023,23 @@
             _availableModels = [.. result.Models.OrderBy(id => id, StringComparer.OrdinalIgnoreCase)];
             if (_availableModels.Count > 0)
             {
-                UiFeedback.Success(string.Format("Fetched {0} available models!", _availableModels.Count));
+                UiFeedback.Success(string.Format("Fetched {0} models.", _availableModels.Count));
             }
             else
             {
-                _aiModelsFetchError = "Provider returned an empty model list.";
-                UiFeedback.Warning("No models returned. Verify Base URL and API key.");
+                _aiModelsFetchError = "No models found. Check the base URL and API key.";
+                UiFeedback.Warning(_aiModelsFetchError);
             }
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
             // Superseded by a newer provider change or manual refresh.
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             if (ReferenceEquals(_fetchModelsCts, cts))
             {
-                UiFeedback.Error("Failed to fetch models", ex);
+                UiFeedback.Error("Could not fetch models. Try again.");
             }
         }
         finally
@@ -1066,7 +1068,6 @@
     {
         WeightUnitService.Set(unit);
         _weightUnit = unit;
-        UiFeedback.Success(string.Format("Weights now shown in {0}.", ExerciseWeightFormatter.UnitSuffix(unit)));
     }
 
     private void OnAiEnabledChanged(bool enabled)
@@ -1111,16 +1112,16 @@
             _aiTestResult = msg;
             if (ok)
             {
-                UiFeedback.Success("AI connection test successful!");
+                UiFeedback.Success("Connection test passed.");
             }
             else
             {
-                UiFeedback.Error(string.Format("Connection test failed: {0}", msg));
+                UiFeedback.Error("Connection test failed. Try again.");
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            UiFeedback.Error("Test failed", ex);
+            UiFeedback.Error("Connection test failed. Try again.");
         }
         finally
         {
@@ -1152,42 +1153,31 @@
     {
         RestAlertSettings.SetEnabled(enabled);
         _restAlertsEnabled = enabled;
-        UiFeedback.Success(enabled ? "Rest notifications on." : "Rest notifications off.");
     }
 
     private void OnRestSoundVibrationChanged(bool enabled)
     {
         RestAlertSettings.SetSoundVibrationEnabled(enabled);
         _restSoundVibrationEnabled = enabled;
-        UiFeedback.Success(enabled ? "Sound and vibration on." : "Sound and vibration off.");
     }
 
     private void OnWakeLockModeChanged(WorkoutWakeLockMode mode)
     {
         RestAlertSettings.SetWakeLockMode(mode);
         _wakeLockMode = mode;
-        var msg = mode switch
-        {
-            WorkoutWakeLockMode.RestOnly => "Screen stays on only during the rest countdown.",
-            WorkoutWakeLockMode.Always => "Screen stays on during the whole workout.",
-            WorkoutWakeLockMode.Never => "Screen follows the system screen timeout.",
-            _ => "Screen wake lock mode updated."
-        };
-        UiFeedback.Success(msg);
     }
 
     private void OnAutoCheckEnabledChanged(bool enabled)
     {
         AppUpdateSettings.SetAutoCheckEnabled(enabled);
         _autoCheckEnabled = enabled;
-        UiFeedback.Success(enabled ? "Automatic update checks on." : "Automatic update checks off.");
     }
 
     private async Task RemoveAllDataAsync()
     {
         var confirmed = await DialogService.ConfirmAsync(
             "Remove all data?",
-            "This cannot be undone. Export any backups you need before continuing.",
+            "Export a backup, then remove all data. This cannot be undone.",
             confirmText: "Remove",
             confirmColor: Color.Error);
 
@@ -1244,9 +1234,9 @@
                 _autoCheckEnabled = AppUpdateSettings.AutoCheckEnabled;
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            UiFeedback.Error("Could not check for updates", ex);
+            UiFeedback.Error("Could not check for updates. Try again.");
         }
         finally
         {

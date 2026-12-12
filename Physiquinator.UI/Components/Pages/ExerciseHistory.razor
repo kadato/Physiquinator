@@ -32,14 +32,19 @@ else
             </MudSelect>
         }
 
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-            @($"Showing {_rows.Count} sessions across all plans")
-        </MudText>
+        @if (!string.IsNullOrWhiteSpace(_loadError))
+        {
+            <MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+        }
 
         @if (!_rows.Any())
         {
-            <EmptyState Message="@("No sets logged for this exercise yet.")"
-                        Icon="@Icons.Material.Outlined.FitnessCenter" />
+            <EmptyState Message="@("No sets logged for this exercise.")"
+                        Icon="@Icons.Material.Outlined.FitnessCenter">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo(AppRoutes.Home))">
+                    @("Go to plans")
+                </MudButton>
+            </EmptyState>
         }
         else
         {
@@ -63,7 +68,7 @@ else
                                                Size="Size.Small"
                                                Variant="Variant.Text"
                                                Class="premium-btn"
-                                               aria-label="Open session"
+                                               aria-label="@(string.Format("Open session on {0}", UiDateFormats.LocalDateCompact(item.StartedAtUtc)))"
                                                OnClick="@(() => GoSession(item.SessionId))" />
                             </span>
                         </div>
@@ -100,6 +105,7 @@ else
     private int _loaded = 50;
     private WorkoutSessionLogEntity? _fromSession;
     private bool _isDuration;
+    private string? _loadError;
 
     private IReadOnlyList<HistoryCrumb> Breadcrumbs
     {
@@ -110,7 +116,7 @@ else
                 crumbs.Add(new HistoryCrumb(
                     $"{_fromSession.PlanName} {UiDateFormats.DateOnlyCompact(DateOnly.FromDateTime(_fromSession.StartedAtUtc.ToLocalTime()))}",
                     AppRoutes.HistorySession(FromSessionId!, HistoryQuery)));
-            crumbs.Add(HistoryCrumb.Current(string.IsNullOrWhiteSpace(_decodedName) ? "Exercise" : $"{_decodedName} (all plans)"));
+            crumbs.Add(HistoryCrumb.Current(string.IsNullOrWhiteSpace(_decodedName) ? "Exercise" : $"{_decodedName}, all plans"));
             return crumbs;
         }
     }
@@ -118,6 +124,7 @@ else
     protected override async Task OnParametersSetAsync()
     {
         _ready = false;
+        _loadError = null;
         _decodedName = Uri.UnescapeDataString(ExerciseName ?? "");
         _isDuration = ExerciseCatalog.Find(_decodedName)?.LogType == ExerciseLogType.Duration;
         if (!string.IsNullOrWhiteSpace(FromSessionId))
@@ -139,6 +146,7 @@ else
         catch
         {
             _rows = Array.Empty<ExerciseSessionProgressEntry>();
+            _loadError = "Could not load sessions. Try again.";
         }
         _loaded = Math.Min(50, _rows.Count);
         _ready = true;

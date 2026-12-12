@@ -9,7 +9,6 @@
                 <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Size="Size.Medium" />
             </span>
             <span class="wsd__title-text">
-                <h2 class="wsd__title-heading">@("Workout complete!")</h2>
                 <span class="wsd__title-plan">@PlanName</span>
             </span>
         </div>
@@ -51,10 +50,6 @@
                 }
             </div>
         }
-        else
-        {
-            <p class="wsd__no-prs">@("No new personal records this session.")</p>
-        }
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Filled"
@@ -62,7 +57,7 @@
                    FullWidth="true"
                    Class="dialog-confirm-btn py-2"
                    OnClick="Close">
-            @("Back to home")
+            @("Done")
         </MudButton>
     </DialogActions>
 </MudDialog>

@@ -39,20 +39,19 @@ else
         <MudPaper Class="pa-3 settings-card" Elevation="0">
             <div class="plan-page__name-badge mb-2">
                 <span class="plan-page__name-tag">Session</span>
-                <span class="plan-page__name-text">@_session.PlanName</span>
             </div>
             <MudText Typo="Typo.body2" Class="mud-text-secondary">@SessionRangeLabel</MudText>
             <div class="d-flex align-items-center gap-2 mt-2 flex-wrap">
                 @if (_session.EndedAtUtc == null && _planGuid is { } activePlanId)
                 {
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="@(() => ContinueWorkout(activePlanId))">
-                        @("Continue workout")
+                        @("Resume")
                     </MudButton>
                 }
                 @if (_planGuid is { } planId)
                 {
                     <MudButton Variant="Variant.Outlined" Class="premium-btn premium-btn-outlined" OnClick="@(() => GoPlan(planId))">
-                        @("Open plan")
+                        @("Plan")
                     </MudButton>
                 }
             </div>
@@ -108,7 +107,7 @@ else
                     <div class="section-plate-header__title-group">
                         <span class="section-plate-title">
                             <MudIcon Icon="@Icons.Material.Outlined.Assignment" Size="Size.Small" />
-                            @("Plan when you trained")
+                            @("Planned exercises")
                         </span>
                         <span class="home-plans-count-chip">@_snapshot.Exercises.Count</span>
                     </div>
@@ -143,7 +142,7 @@ else
                                 @if (ex.WarmupSetCount > 0)
                                 {
                                     <span class="history-detail-plan-warmup" title="@(string.Format("{0} warm-up sets", ex.WarmupSetCount))">
-                                        +@(ex.WarmupSetCount)w
+                                        +@(ex.WarmupSetCount)w<span class="sr-only">@(string.Format("{0} warm-up sets", ex.WarmupSetCount))</span>
                                     </span>
                                 }
                             </span>
@@ -157,6 +156,9 @@ else
         @if (!_sets.Any())
         {
             <MudText Typo="Typo.body2" Class="mud-text-secondary">@("No sets logged for this session.")</MudText>
+            <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" StartIcon="@Icons.Material.Filled.Add" OnClick="AddSetAsync">
+                @("Add set")
+            </MudButton>
         }
         else
         {
@@ -167,10 +169,6 @@ else
                             <MudIcon Icon="@Icons.Material.Outlined.FitnessCenter" Size="Size.Small" />
                             @("Sets")
                         </span>
-                        @if (_sets.Any())
-                        {
-                            <span class="home-plans-count-chip">@_sets.Count</span>
-                        }
                     </div>
                     @if (_sets.Any())
                     {
@@ -181,7 +179,7 @@ else
                                     @("Add set")
                                 </MudButton>
                                 <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" OnClick="ToggleEditMode">
-                                    @("Done")
+                                    @("Finish editing")
                                 </MudButton>
                             </MudStack>
                         }
@@ -309,7 +307,7 @@ else
                            Disabled="@(_prevSessionId is null)"
                            OnClick="@(() => GoAdjacentSession(_prevSessionId))"
                            aria-label="@("Previous session")">
-                    @(_prevSessionLabel ?? "Older")
+                    @("Previous")
                 </MudButton>
                 <MudButton Variant="Variant.Outlined"
                            Class="premium-btn premium-btn-outlined"
@@ -317,7 +315,7 @@ else
                            Disabled="@(_nextSessionId is null)"
                            OnClick="@(() => GoAdjacentSession(_nextSessionId))"
                            aria-label="@("Next session")">
-                    @(_nextSessionLabel ?? "Newer")
+                    @("Next")
                 </MudButton>
             </div>
         }
@@ -369,8 +367,6 @@ else
     private double? _bodyweightKg;
     private string? _prevSessionId;
     private string? _nextSessionId;
-    private string? _prevSessionLabel;
-    private string? _nextSessionLabel;
     private bool _editMode;
     private string? _editingSetId;
     private string _editRepsText = "";
@@ -455,8 +451,6 @@ else
     {
         _prevSessionId = null;
         _nextSessionId = null;
-        _prevSessionLabel = null;
-        _nextSessionLabel = null;
         if (_session is null) return;
         try
         {
@@ -466,13 +460,11 @@ else
             if (newer is not null)
             {
                 _nextSessionId = newer.Id;
-                _nextSessionLabel = $"{newer.PlanName} {UiDateFormats.DateOnlyCompact(DateOnly.FromDateTime(newer.StartedAtUtc.ToLocalTime()))}";
             }
 
             if (older is not null)
             {
                 _prevSessionId = older.Id;
-                _prevSessionLabel = $"{older.PlanName} {UiDateFormats.DateOnlyCompact(DateOnly.FromDateTime(older.StartedAtUtc.ToLocalTime()))}";
             }
         }
         catch
@@ -558,9 +550,9 @@ else
         {
             await HistoryRepo.UpdateSetLogAsync(_session.Id, set.ExerciseIndex, set.SetIndex, reps, weightKg);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Could not update set: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not update the set. Try again.", Severity.Error);
             return;
         }
 
@@ -577,7 +569,7 @@ else
         var ok = await DialogService.ConfirmAsync(
             "Delete set",
             string.Format("Delete set {0} of '{1}'? This cannot be undone.", set.SetIndex + 1, set.ExerciseName),
-            confirmText: "Delete",
+            confirmText: "Delete set",
             confirmColor: Color.Error);
 
         if (!ok) return;
@@ -586,9 +578,9 @@ else
         {
             await HistoryRepo.DeleteSetLogAsync(_session.Id, set.ExerciseIndex, set.SetIndex);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Could not delete set: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not delete the set. Try again.", Severity.Error);
             return;
         }
 
@@ -607,8 +599,8 @@ else
         var inProgress = _session.EndedAtUtc == null;
         var ok = await DialogService.ConfirmAsync(
             "Delete workout",
-            "Delete this session and all logged sets? This cannot be undone.",
-            confirmText: "Delete",
+            "Delete this workout and all logged sets? This cannot be undone.",
+            confirmText: "Delete workout",
             confirmColor: Color.Error);
 
         if (!ok) return;
@@ -617,9 +609,9 @@ else
         {
             await HistoryRepo.DeleteSessionAsync(_session.Id);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Could not delete session: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not delete the workout. Try again.", Severity.Error);
             return;
         }
 
@@ -675,9 +667,9 @@ else
             {
                 await HistoryRepo.LogSetAsync(_session.Id, exerciseIndex, add.ExerciseName, setIndex, add.Reps, weightKg);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Snackbar.Add(string.Format("Could not add set: {0}", ex.Message), Severity.Error);
+                Snackbar.Add("Could not add the set. Try again.", Severity.Error);
                 return;
             }
 
@@ -699,16 +691,16 @@ else
         {
             copied = await JS.InvokeAsync<bool>("physiquinatorHelpers.copyText", text);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Copy failed: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not copy to clipboard. Check clipboard permission and try again.", Severity.Error);
             return;
         }
 
         if (copied)
             Snackbar.Add("Session summary copied.", Severity.Success);
         else
-            Snackbar.Add("Could not copy to clipboard.", Severity.Error);
+            Snackbar.Add("Could not copy to clipboard. Check clipboard permission and try again.", Severity.Error);
     }
 
     /// <summary>Builds a readable text summary of the session for sharing or copying.</summary>
@@ -870,7 +862,7 @@ else
             FullWidth = true
         };
 
-        var dialog = await DialogService.ShowAsync<ShareCardOptionsDialog>("Share options", parameters, options);
+        var dialog = await DialogService.ShowAsync<ShareCardOptionsDialog>("Share workout", parameters, options);
         var result = await dialog.Result;
         if (result is null || result.Canceled) return;
         if (result.Data is not ShareCardOptions shareOptions) return;
@@ -889,16 +881,16 @@ else
             byte[]? png = await ShareCard.CaptureElementAsPngAsync("[data-share-card]");
             if (png == null)
             {
-                Snackbar.Add("Could not create the share image.", Severity.Error);
+                Snackbar.Add("Could not create the share image. Try again.", Severity.Error);
                 return;
             }
 
             await FileTransfer.ExportImageAsync(fileName, png, "Share workout");
             Snackbar.Add("Workout card shared.", Severity.Success);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Share failed: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not create the share image. Try again.", Severity.Error);
         }
         finally
         {

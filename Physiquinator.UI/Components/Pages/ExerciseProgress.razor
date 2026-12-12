@@ -33,7 +33,7 @@ else
         @if (_planMissing)
         {
             <MudAlert Severity="Severity.Warning">
-                @("This plan no longer exists, but its logged history is still shown here.")
+                @("Plan deleted. Showing its logged history.")
             </MudAlert>
         }
 
@@ -77,13 +77,13 @@ else
                        Class="premium-btn"
                        StartIcon="@Icons.Material.Filled.AllInclusive"
                        OnClick="GoAllPlans">
-                @("View across all plans")
+                @("All plans")
             </MudButton>
         </div>
 
         @if (!_rows.Any())
         {
-            <EmptyState Message="@("No sets logged for this exercise on this plan yet.")"
+            <EmptyState Message="@("No sets logged for this exercise on this plan.")"
                         Icon="@Icons.Material.Outlined.FitnessCenter" />
         }
         else
@@ -118,16 +118,9 @@ else
                 </div>
             }
 
-            @if (_hasChartData)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    @($"Showing {_rows.Count} sessions")
-                </MudText>
-            }
-
             <ProgressChartShell Title="@GetSeriesName()"
                                 HasData="_hasChartData"
-                                EmptyMessage="@("Log sets to see the chart.")"
+                                EmptyMessage="@("No sets logged yet.")"
                                 Class="pa-3 exercise-progress-chart">
                 <div class="exercise-progress-chart__plot">
                     <ProgressLineChart Series="@_chartSeries"
@@ -141,7 +134,7 @@ else
                 @if (IsUsingArbitraryBodyweight && (_metric == ChartMetric.Volume || _metric == ChartMetric.BestWeight))
                 {
                     <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-                        @($"Showing relative trend with {ArbitraryBodyweightKg:0} kg - log your bodyweight for exact numbers.")
+                        @("Trend uses an assumed bodyweight. Log your weight for exact values.")
                     </MudText>
                 }
             </ProgressChartShell>
@@ -165,13 +158,13 @@ else
                         <span>@("Date")</span>
                         @if (_logType == ExerciseLogType.Duration)
                         {
-                            <span>@("Total time (s)")</span>
+                            <span>@("Total time in seconds")</span>
                             <span>@("Sets")</span>
                         }
                         else
                         {
-                            <span>@(string.Format("{0} (best)", ExerciseWeightFormatter.UnitSuffix(WeightUnitService.Current)))</span>
-                            <span>@("Reps (total)")</span>
+                            <span>@(string.Format("Best in {0}", ExerciseWeightFormatter.UnitSuffix(WeightUnitService.Current)))</span>
+                            <span>@("Total reps")</span>
                             <span>@("Sets")</span>
                         }
                         <span class="infinite-table-head__action" />
@@ -185,8 +178,9 @@ else
                                 <span class="exercise-progress-date__text">@UiDateFormats.LocalDateCompact(item.StartedAtUtc)</span>
                                 @if (isPr)
                                 {
-                                    <span class="exercise-progress-date__pr" title="Personal record" aria-label="Personal record">
+                                    <span class="exercise-progress-date__pr" title="Personal record">
                                         <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Size="Size.Small" Class="exercise-progress-date__pr-icon" />
+                                        <span class="sr-only">@("Personal record")</span>
                                     </span>
                                 }
                             </span>

@@ -269,19 +269,19 @@
         if (cellDate > _endLocal)
         {
             return isScheduled
-                ? $"{dayLabel} {"(future)"} · {"scheduled"}"
-                : $"{dayLabel} {"(future)"}";
+                ? $"{dayLabel}, future, scheduled"
+                : $"{dayLabel}, future";
         }
-        var todaySuffix = isToday ? $" {"(today)"}" : "";
+        var todaySuffix = isToday ? ", today" : "";
         if (missed)
-            return $"{dayLabel}{todaySuffix} · {"scheduled"}, {"missed"}";
+            return $"{dayLabel}{todaySuffix}, scheduled, missed";
         if (workedOut)
         {
             return isScheduled
-                ? $"{dayLabel}{todaySuffix} · {"scheduled"}, {"workout"}"
-                : $"{dayLabel}{todaySuffix} · {"workout"}";
+                ? $"{dayLabel}{todaySuffix}, scheduled, workout"
+                : $"{dayLabel}{todaySuffix}, workout";
         }
-        return $"{dayLabel}{todaySuffix} · {"off"}";
+        return $"{dayLabel}{todaySuffix}, off";
     }
 
     private async Task OnCellClickAsync(DateOnly cellDate)

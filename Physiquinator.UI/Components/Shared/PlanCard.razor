@@ -36,16 +36,16 @@
                          Dense="true"
                          AnchorOrigin="Origin.BottomRight"
                          TransformOrigin="Origin.TopRight"
-                         AriaLabel="@("Plan options")">
+                         AriaLabel="@(string.Format("Options for {0}", PlanName))">
                     <MudMenuItem Icon="@Icons.Material.Filled.ArrowUpward"
                                  Disabled="@(!CanMoveUp)"
                                  OnClick="OnMoveUp">Move up</MudMenuItem>
                     <MudMenuItem Icon="@Icons.Material.Filled.ArrowDownward"
                                  Disabled="@(!CanMoveDown)"
                                  OnClick="OnMoveDown">Move down</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.Upload" OnClick="OnExport">@("Export")</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.ContentCopy" OnClick="OnDuplicate">Duplicate</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Outlined.DeleteOutline" IconColor="Color.Error" OnClick="OnDelete">@("Delete")</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.Upload" OnClick="OnExport">@("Export plan")</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Filled.ContentCopy" OnClick="OnDuplicate">Duplicate plan</MudMenuItem>
+                    <MudMenuItem Icon="@Icons.Material.Outlined.DeleteOutline" IconColor="Color.Error" OnClick="OnDelete">@("Delete plan")</MudMenuItem>
                 </MudMenu>
             </div>
         </div>

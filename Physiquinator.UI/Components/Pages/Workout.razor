@@ -28,7 +28,7 @@
 }
 else if (SessionService.CurrentPlan == null)
 {
-    <EmptyState Message="@("No active workout. Start a plan from home.")"
+    <EmptyState Message="@("No active workout.")"
                 Icon="@Icons.Material.Outlined.Warning">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/">@("Go home")</MudButton>
     </EmptyState>
@@ -36,7 +36,7 @@ else if (SessionService.CurrentPlan == null)
 else
 {
     <div class="workout-brutal">
-        <!-- PLAN PLATE HEADER — brutal, machined, volt edge -->
+        <!-- PLAN PLATE HEADER: brutal, machined, volt edge -->
         <div class="workout-brutal__header">
             <div class="workout-brutal__title-wrap">
                 <h1 class="workout-brutal__title">@SessionService.CurrentPlan.Name</h1>
@@ -47,8 +47,8 @@ else
         {
             <div class="workout-brutal__alert">
                 <span class="workout-brutal__alert-dot" aria-hidden="true"></span>
-                <span class="workout-brutal__alert-text">Enable “Display over other apps” for floating rest timer</span>
-                <button type="button" class="workout-brutal__alert-btn" @onclick="OpenOverlaySettingsAsync">GRANT</button>
+                <span class="workout-brutal__alert-text">Enable "Display over other apps" for the floating rest timer.</span>
+                <button type="button" class="workout-brutal__alert-btn" @onclick="OpenOverlaySettingsAsync">Grant permission</button>
             </div>
         }
 
@@ -59,17 +59,13 @@ else
                    TotalSetsCount="@TotalSetsCount"
                    OverallProgressPct="@OverallProgressPct" />
 
-        <!-- FOCUS DECK — only one thing at a time. BRUTAL. -->
+        <!-- FOCUS DECK. Only one thing at a time. BRUTAL. -->
         <div class="workout-deck">
             @if (SessionService.IsResting)
             {
                 <div class="workout-rest-takeover">
                     <div class="workout-rest-card">
                         <div class="workout-rest-takeover__head">
-                            <span class="workout-rest-takeover__kicker">
-                                <span class="workout-rest-takeover__dot" aria-hidden="true"></span>
-                                REST INTERVAL
-                            </span>
                         </div>
                         <RestTimerPanel @ref="_restPanel"
                                         IsRestComplete="_isRestComplete"
@@ -96,7 +92,7 @@ else
                                         <MudIcon Icon="@Icons.Material.Filled.AlarmOn" />
                                     </div>
                                     <div class="workout-timesup-banner__text">
-                                        <span class="workout-timesup-banner__title">TIME’S UP!</span>
+                                        <span class="workout-timesup-banner__title">TIME'S UP</span>
                                         <span class="workout-timesup-banner__exercise-name">@FocusedExercise.Name</span>
                                     </div>
                                 </div>
@@ -122,7 +118,7 @@ else
                                         @onclick="DismissTimesUp"
                                         aria-label="Ready for next set">
                                     <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
-                                    <span>READY</span>
+                                    <span>Next set</span>
                                 </button>
                             </div>
                         </div>
@@ -134,7 +130,7 @@ else
                             {
                                 var _supersetBounds = GetSupersetGroupBounds(ActiveExerciseIndex);
                                 var _supersetCount = _supersetBounds.Start == -1 ? 0 : _supersetBounds.End - _supersetBounds.Start + 1;
-                                <span class="workout-focus__superset" data-group="@FocusedExercise.SupersetGroupId">SUPERSET @FocusedExercise.SupersetGroupId@(_supersetCount > 1 ? $" · {_supersetCount} exercises" : "")</span>
+                                <span class="workout-focus__superset" data-group="@FocusedExercise.SupersetGroupId">SUPERSET @FocusedExercise.SupersetGroupId@(_supersetCount > 1 ? $", {_supersetCount} exercises" : "")</span>
                             }
                             @if (IsFocusedWarmup)
                             {
@@ -144,9 +140,6 @@ else
                             {
                                 <span class="workout-focus__badge workout-focus__badge--set">SET @(FocusedActiveSetIndex + 1)/@FocusedTotalSets</span>
                             }
-                            <span class="workout-focus__pill @(FocusedCompletedSets == FocusedTotalSets ? "workout-focus__pill--done" : "")">
-                                @FocusedCompletedSets/@FocusedTotalSets DONE
-                            </span>
                         </div>
                         <div class="workout-focus__head-right">
                             <div class="workout-focus__menu" @onclick:stopPropagation="true">
@@ -207,7 +200,7 @@ else
                                 disabled="@_isCompleting"
                                 aria-label="@(string.Format("Log set {0} for {1}", FocusedActiveSetIndex + 1, FocusedExercise.Name))">
                             <MudIcon Icon="@Icons.Material.Filled.Bolt" Class="workout-focus__log-icon" />
-                            <span class="workout-focus__log-label">LOG</span>
+                            <span class="workout-focus__log-label">Log</span>
                         </button>
                     </div>
 
@@ -267,13 +260,12 @@ else
                 @if (SupersetPartnerInfo.Exercise != null)
                 {
                     <div class="workout-focus__superset-partner" data-group="@FocusedExercise?.SupersetGroupId">
-                        <span class="workout-focus__superset-partner__kicker">SUPERSET PARTNER · NO REST</span>
                         <span class="workout-focus__superset-partner__name">@SupersetPartnerInfo.Exercise.Name</span>
                         @if (!string.IsNullOrEmpty(SupersetPartnerInfo.Preview))
                         {
                             <span class="workout-focus__superset-partner__preview">@SupersetPartnerInfo.Preview</span>
                         }
-                        <span class="workout-focus__superset-partner__hint">No rest between partners — log goes straight to partner</span>
+                        <span class="workout-focus__superset-partner__hint">No rest between partners. Log the next set for the partner.</span>
                     </div>
                 }
 
@@ -284,7 +276,7 @@ else
                          tabindex="0"
                          @onclick="FocusNext"
                          @onkeydown="@(e => { if (e.Key == "Enter" || e.Key == " ") FocusNext(); })"
-                         aria-label="@(string.Format("Next exercise: {0}. Tap to jump.", NextExerciseInfo.Exercise.Name))">
+                         aria-label="@(string.Format("Jump to {0}, exercise {1:D2}", NextExerciseInfo.Exercise.Name, NextExerciseInfo.ExerciseIndex + 1))">
                         @RenderUpNextBody(NextExerciseInfo.Exercise, NextExerciseInfo.Exercise.Name, NextExerciseInfo.SetIndex, NextExerciseInfo.Preview)
                     </div>
                 }
@@ -294,7 +286,7 @@ else
                 <div class="workout-done">
                     <span class="workout-done__plate">ALL SETS CAPTURED</span>
                     <h2 class="workout-done__title">SEQUENCE COMPLETE</h2>
-                    <p class="workout-done__sub">Every set logged. Hit END to seal the session.</p>
+                    <p class="workout-done__sub">All sets logged.</p>
                 </div>
             }
         </div>
@@ -306,9 +298,13 @@ else
                 {
                     var exerciseIndex = item.ExerciseIndex;
                     var isActive = exerciseIndex == ActiveExerciseIndex;
+                    var isDone = SessionService.IsExerciseDone(exerciseIndex);
+                    var stateSuffix = "";
+                    if (isDone) stateSuffix = ", done";
+                    else if (isActive) stateSuffix = ", current set";
                     <button type="button"
                             class="workout-sequence-strip__item @(isActive ? "workout-sequence-strip__item--active" : "")"
-                            aria-label="@($"Go to {item.Exercise.Name}, exercise {(exerciseIndex + 1):D2}")"
+                            aria-label="@($"Go to {item.Exercise.Name}, exercise {(exerciseIndex + 1):D2}{stateSuffix}")"
                             aria-current="@(isActive ? "true" : null)"
                             @onclick="() => FocusExercise(exerciseIndex)">
                         <span class="workout-sequence-strip__num">@((item.ExerciseIndex + 1).ToString("D2"))</span>
@@ -329,7 +325,7 @@ else
             <details class="workout-completed-rail">
                 <summary class="workout-completed-rail__summary">
                     <span class="workout-completed-rail__summary-left">
-                        <span class="workout-completed-rail__check">✓</span>
+                        <span class="workout-completed-rail__check"><MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" aria-hidden="true" /></span>
                         Completed @DoneExercises.Count / @ExerciseCount
                     </span>
                     <span class="workout-completed-rail__summary-right">
@@ -357,7 +353,7 @@ else
             </button>
             <button type="button" class="workout-actions__btn workout-actions__btn--end" @onclick="EndWorkoutClick">
                 <MudIcon Icon="@Icons.Material.Filled.Check" />
-                END WORKOUT
+                FINISH
             </button>
         </div>
     </div>
@@ -393,6 +389,7 @@ else
     private bool _isRestComplete;
     private bool _overlayPermissionMissing;
     private bool _overlayPermissionCheckPending = true;
+    private bool _bodyweightPromptShown;
     private int _lastRestDurationSeconds;
     private Guid? _loadedPlanId;
     private bool _loadedForceNew;
@@ -519,17 +516,6 @@ else
     private double FocusedDefaultWeight => FocusedInputs.Weight ?? FocusedExercise?.DefaultWeightKg ?? 0.0;
     private int FocusedDefaultReps => FocusedInputs.Reps ?? FocusedExercise?.DefaultReps ?? DefaultReps;
     private bool IsFocusedWarmup => FocusedExercise != null && FocusedActiveSetIndex < FocusedExercise.WarmupSetCount;
-    private int FocusedCompletedSets
-    {
-        get
-        {
-            if (FocusedExercise == null) return 0;
-            int c = 0;
-            for (int si = 0; si < FocusedExercise.TotalSetCount; si++)
-                if (SessionService.IsSetCompleted(ActiveExerciseIndex, si)) c++;
-            return c;
-        }
-    }
     private int TotalSetsCount => SessionService.CurrentPlan?.Exercises.Sum(e => e.TotalSetCount) ?? 0;
     private int TotalCompletedSets
     {
@@ -660,7 +646,6 @@ else
 
     private static RenderFragment RenderUpNextBody(ExercisePlan? exercise, string name, int setIndex, string preview) => @<text>
         <div class="workout-rest-takeover__next-head">
-            <span class="workout-rest-takeover__next-kicker">UP NEXT</span>
             @if (exercise != null)
             {
                 <span class="workout-rest-takeover__next-set">SET @(setIndex + 1)/@(exercise.TotalSetCount)</span>
@@ -780,11 +765,56 @@ else
     {
         // Permission checks cross the platform boundary, so do not run one on
         // every render. The first render and each app resume are enough.
-        if (!_overlayPermissionCheckPending)
+        if (_overlayPermissionCheckPending)
+        {
+            _overlayPermissionCheckPending = false;
+            await RefreshOverlayPermissionAsync();
+        }
+
+        if (!_bodyweightPromptShown
+            && !_isLoading
+            && !(_bodyweightKg is > 0)
+            && SessionService.CurrentPlan is { Exercises: { Count: > 0 } exercises }
+            && exercises.Any(e => e.LogType == ExerciseLogType.BodyweightReps))
+        {
+            _bodyweightPromptShown = true;
+            await PromptForBodyweightAsync();
+        }
+    }
+
+    private async Task PromptForBodyweightAsync()
+    {
+        if (_disposed)
             return;
 
-        _overlayPermissionCheckPending = false;
-        await RefreshOverlayPermissionAsync();
+        var parameters = new DialogParameters<BodyweightEditDialog>
+        {
+            { x => x.Title, "Set bodyweight" },
+            { x => x.Description, "Needed to calculate bodyweight exercise volume." },
+            { x => x.UnitSuffix, UnitSuffix },
+            { x => x.ConfirmText, "Save" },
+            { x => x.CancelText, "Skip" }
+        };
+        var options = new DialogOptions
+        {
+            CloseButton = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            FullWidth = true
+        };
+        var dialog = await DialogService.ShowAsync<BodyweightEditDialog>("Set bodyweight", parameters, options);
+        var result = await dialog.Result;
+        if (_disposed || result is not { Canceled: false, Data: double displayValue } || displayValue <= 0)
+            return;
+
+        var kg = Math.Round(ExerciseWeightFormatter.ToKg(displayValue, WeightUnitService.Current), 1, MidpointRounding.AwayFromZero);
+        if (kg <= 0)
+            return;
+
+        var today = DateOnly.FromDateTime(TimeProvider.GetLocalNow().Date);
+        await HistoryRepository.UpsertBodyweightLogAsync(today, kg);
+        UserProfileService.UpdateBodyweight(UserProfileService.GetActiveProfile().Id, kg);
+        _bodyweightKg = kg;
+        await SafeStateHasChangedAsync();
     }
 
     private async Task RefreshOverlayPermissionAsync()
@@ -1080,7 +1110,7 @@ else
         var confirmed = await DialogService.ConfirmAsync(
             "End workout?",
             "Save this session and return home?",
-            confirmText: "End",
+            confirmText: "End workout",
             confirmColor: Color.Primary);
         if (confirmed)
             await EndWorkout();
@@ -1117,7 +1147,7 @@ else
             catch (Exception ex)
             {
                 Logger.LogError(ex, "History DeleteSession error");
-                Snackbar.Add(string.Format("Could not discard workout: {0}", ex.Message), Severity.Error);
+                Snackbar.Add("Could not discard the workout.", Severity.Error);
                 // Fall through: the in-memory session is still ended and the
                 // page still leaves, so a storage failure cannot trap the user.
             }
@@ -1325,7 +1355,7 @@ else
         catch (Exception ex)
         {
             Logger.LogError(ex, "History update set log error");
-            Snackbar.Add("Could not save the set. Check device storage.", Severity.Error);
+            Snackbar.Add("Could not save the set. Try again.", Severity.Error);
         }
 
         var plan = SessionService.CurrentPlan;
@@ -1361,8 +1391,8 @@ else
 
         var confirmed = await DialogService.ConfirmAsync(
             "Skip exercise?",
-            string.Format("Mark the remaining sets of '{0}' as done for this session? Skipped sets are not logged to history.", exerciseName),
-            confirmText: "Skip",
+            string.Format("Skip the remaining sets of '{0}'? They will not be saved to history.", exerciseName),
+            confirmText: "Skip exercise",
             confirmColor: Color.Primary,
             cancelText: "Cancel");
         if (!confirmed) return;
@@ -1448,7 +1478,7 @@ else
                 return;
             }
 
-            // Superset rest is skipped between group members — partner is next without rest.
+            // Superset rest is skipped between group members. Partner is next without rest.
             var nextInGroup = GetNextUncompletedExerciseInSameGroup(exerciseIndex);
             if (nextInGroup >= 0)
             {
@@ -1474,7 +1504,7 @@ else
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error logging set");
-            Snackbar.Add("Could not save the set. Check device storage.", Severity.Error);
+            Snackbar.Add("Could not save the set. Try again.", Severity.Error);
         }
         finally
         {
@@ -1616,8 +1646,8 @@ else
         var confirmed = await DialogService.ConfirmAsync(
             "Leave workout?",
             "Your session is still in progress. You can resume it from Home.",
-            confirmText: "Leave",
-            cancelText: "Stay",
+            confirmText: "Leave workout",
+            cancelText: "Stay in workout",
             confirmColor: Color.Warning);
         if (!confirmed)
             return false;
@@ -1651,7 +1681,7 @@ else
             catch (Exception ex)
             {
                 Logger.LogError(ex, "History undo set log error");
-                Snackbar.Add("Could not remove the saved set. Check device storage.", Severity.Error);
+                Snackbar.Add("Could not remove the saved set. Try again.", Severity.Error);
             }
         }
 
@@ -1778,7 +1808,7 @@ else
         }
         catch (Exception ex)
         {
-            Logger.LogDebug(ex, "Rest complete sound failed – safe to ignore");
+            Logger.LogDebug(ex, "Rest complete sound failed. Safe to ignore");
         }
     }
 
@@ -2042,11 +2072,11 @@ else
         }
         catch (ObjectDisposedException)
         {
-            // Component disposed during teardown – no action needed.
+            // Component disposed during teardown. No action needed.
         }
         catch (InvalidOperationException)
         {
-            // No render handle available – for example, during prerendering.
+            // No render handle available, for example, during prerendering.
         }
     }
 }

@@ -19,8 +19,12 @@
 }
 else if (_allEntries.Count == 0)
 {
-    <EmptyState Message="@("No bodyweight logged yet. Use the quick log on the history page to record your weight.")"
-                Icon="@Icons.Material.Outlined.MonitorWeight" />
+    <EmptyState Message="@("No bodyweight entries yet. Log your weight on the History page.")"
+                Icon="@Icons.Material.Outlined.MonitorWeight">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo(AppRoutes.History))">
+            @("Go to History")
+        </MudButton>
+    </EmptyState>
 }
 else
 {
@@ -45,7 +49,7 @@ else
 
         @if (_entries.Count == 0)
         {
-            <EmptyState Message="@("No entries logged in the selected time range.")"
+            <EmptyState Message="@("No entries in this range.")"
                         Icon="@Icons.Material.Outlined.DateRange" />
         }
         else
@@ -56,16 +60,9 @@ else
                 <StatCard Value="@_entries.Count.ToString()" Label="@("Entries")" />
             </div>
 
-            @if (_hasChartData)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    @($"Showing {_entries.Count} entries")
-                </MudText>
-            }
-
             <ProgressChartShell Title="@("Bodyweight")"
                                 HasData="_hasChartData"
-                                EmptyMessage="@("Log your weight to see the chart.")"
+                                EmptyMessage="@("Log two weights to see the chart.")"
                                 Class="pa-3 exercise-progress-chart bodyweight-chart-panel">
                 <HeaderExtra>
                     @if (_chartSeries.Count > 1)
@@ -77,7 +74,7 @@ else
                             </span>
                             <span class="chart-series-legend__item">
                                 <span class="chart-series-legend__swatch chart-series-legend__swatch--secondary" aria-hidden="true"></span>
-                                @("7d avg")
+                                @("7-day average")
                             </span>
                         </div>
                     }
@@ -101,10 +98,6 @@ else
                         <MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" />
                         @("Weight logs")
                     </span>
-                    @if (_entries.Count > 0)
-                    {
-                        <span class="home-plans-count-chip">@_entries.Count</span>
-                    }
                 </div>
             </div>
 
@@ -345,7 +338,7 @@ else
                 movingAvg[i] = Math.Round(sum / window, 1, MidpointRounding.AwayFromZero);
             }
 
-            series.Add(new ProgressChartSeries("7-day avg", movingAvg, IsSecondary: true));
+            series.Add(new ProgressChartSeries("7-day average", movingAvg, IsSecondary: true));
         }
 
         _chartSeries = series;
@@ -385,7 +378,7 @@ else
                     SyncProfileBodyweightIfToday(entry.DateOnly, kg);
                 },
                 "Entry updated.",
-                "Could not update entry");
+                "Could not update entry. Try again.");
         }
     }
 
@@ -393,9 +386,8 @@ else
     {
         var confirmed = await DialogService.ConfirmAsync(
             "Delete entry",
-            string.Format("Delete the {0} bodyweight entry ({1})? You can undo this for a short time after.",
-                UiDateFormats.DateOnlyCompact(entry.DateOnly), FormatWeightWithUnit(entry.BodyweightKg)),
-            confirmText: "Delete",
+            "This entry will be deleted. You can undo right after.",
+            confirmText: "Delete entry",
             confirmColor: Color.Error);
 
         if (!confirmed) return;
@@ -404,9 +396,9 @@ else
         {
             await HistoryRepo.DeleteBodyweightLogAsync(entry.DateOnly);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            UiFeedback.Error("Could not delete entry", ex);
+            UiFeedback.Error("Could not delete entry. Try again.");
             return;
         }
 
@@ -425,7 +417,7 @@ else
                 SyncProfileBodyweightIfToday(entry.DateOnly, entry.BodyweightKg);
             },
             "Entry restored.",
-            "Could not restore entry");
+            "Could not restore entry. Try again.");
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 

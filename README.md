@@ -9,7 +9,7 @@
 ![Blazor Hybrid](https://img.shields.io/badge/Blazor-Hybrid-512BD4?logo=blazor)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 
-A workout tracker that runs on Android, Windows, iOS, macOS, and the browser from one Blazor UI. You plan workouts and log sets against a rest timer that keeps running while you switch apps. Progress shows in a heatmap, charts, and automatic personal records. Your data stays in local SQLite. The app works offline.
+A workout tracker that runs on Android, Windows, iOS, macOS, and the browser from one app. You plan workouts and log sets against a rest timer that keeps running while you switch apps. Progress shows in a heatmap, charts, and automatic personal records. Your data stays on your device. The app works offline.
 
 An AI assistant with 15 tools answers questions about your training and edits your plans. The same tools are open to external agents over MCP.
 
@@ -47,7 +47,7 @@ Download the latest build from the [releases page](https://github.com/kadato/Phy
 
 Extract the ZIP file, then run `Physiquinator.exe`. If the app does not start, see [WINDOWS-INSTALL.md](WINDOWS-INSTALL.md).
 
-Every `v*` tag builds a signed APK and a Windows package via `.github/workflows/release.yml`. Updates keep your local SQLite data. The app checks GitHub releases on start and shows an update prompt in **Settings**.
+Updates keep your local data. The app checks GitHub releases on start and shows an update prompt in **Settings**.
 
 First launch seeds sample plans and workouts.
 
@@ -115,7 +115,7 @@ First launch seeds sample plans and workouts.
 
 ### Workouts
 
-- **Plans.** You build plans from custom exercises with sets, reps, and rest per exercise. Duplication takes one tap. Undo removes the copy.
+- **Plans.** You build plans from custom exercises with sets, reps, and rest per exercise. Duplicate a plan from its menu. Undo removes the copy.
 - **Sets.** You log weight and reps, bodyweight plus added load, or duration. The app prefills each set from your last session. Names autocomplete from your history and the catalog. The app still saves custom names.
 - **Supersets.** You pair exercises into supersets. The partner shows up next. The app skips rest between the pair.
 - **Rest timer.** The timer counts down with add time, reset, skip, and pause. On Android the timer floats over other apps with sound, vibration, and exact alarms.
@@ -130,16 +130,16 @@ First launch seeds sample plans and workouts.
 ### AI assistant
 
 - **Chat.** You chat in the app. Answers arrive as they stream. The 15 tools behind the chat read plans, history, bodyweight, and settings. You ask for a deload week or next targets from recent sessions.
-- **Providers.** OpenAI, OpenRouter, OpenCode, local Ollama, or any OpenAI-compatible endpoint all work. The app lists models from the endpoint. You test the connection before you save. Custom instructions steer every chat. Without a key, you carry context through the clipboard bridge to Gemini or ChatGPT and back. You review each change before the app applies it.
+- **Providers.** OpenAI, OpenRouter, OpenCode, local Ollama, or any OpenAI-compatible endpoint all work. The app lists models from the endpoint. You test the connection before you save. Custom instructions apply to every chat. Without a key, copy context to Gemini or ChatGPT and paste the reply back. You review each change before the app applies it.
 - **Agent API.** The app exposes the same 15 tools over MCP at `/mcp` for external agents. You confirm destructive actions.
 
 ### Your data
 
-- **Offline-first.** The app stores plans, history, and settings in local SQLite. You need no account. The app works with no connection.
-- **Profiles and backup.** You switch profiles with one tap. Each profile keeps its own database. Export files hold plans, history, or everything as JSON. You preview the contents before you apply them.
+- **Offline.** The app stores plans, history, and settings in local SQLite. You need no account. The app works with no connection.
+- **Profiles and backup.** Switch profiles from Settings. Each profile keeps its own database. Export files hold plans, history, or everything as JSON. You preview the contents before you apply them.
 - **Settings.** Appearance offers 15 themes or follows the OS. Settings hold kg or lb, rest alerts, the floating bubble, and training days. Search finds any setting.
 
-### Every runtime
+### On every platform
 
 - **One UI.** The same UI runs on Android, Windows, iOS, macOS, and the web. Web accounts keep separate storage. The WASM build runs with no server as an offline PWA.
 

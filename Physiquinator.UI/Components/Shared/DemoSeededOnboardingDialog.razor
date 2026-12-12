@@ -6,24 +6,23 @@
                 <span class="dialog-title-icon-box">
                     <MudIcon Icon="@Icons.Material.Filled.FitnessCenter" Size="Size.Small" />
                 </span>
-                <h2 class="dialog-header-bar__title">@("Welcome to Physiquinator!")</h2>
             </div>
         </div>
     </TitleContent>
     <DialogContent>
         <MudStack Spacing="3">
             <MudText Typo="Typo.body1" Class="mud-text-secondary">
-                @("Sample workout plans (Push, Pull, Legs) and one year of mock history are preloaded in the") <strong>Demo User</strong> @("profile.")
+                @("Sample Push, Pull, and Legs plans and a year of sample history are preloaded in the Demo User profile.")
             </MudText>
 
             <MudPaper Class="pa-4 onboarding-tip" Elevation="0">
                 <MudStack Spacing="2">
                     <div class="onboarding-tip__header">
                         <MudIcon Icon="@Icons.Material.Filled.GroupAdd" Class="onboarding-tip__icon" Size="Size.Medium" />
-                        <MudText Typo="Typo.subtitle1" Class="fw-semibold">@("Multi-user profiles")</MudText>
+                        <MudText Typo="Typo.subtitle1" Class="fw-semibold">@("Separate profiles")</MudText>
                     </div>
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                        @("Create custom profiles in") <strong>@("Settings")</strong>. @("Each profile runs in an isolated local database with separate plans, progress, and history.")
+                        @("Each profile has its own plans, progress, and history.")
                     </MudText>
                 </MudStack>
             </MudPaper>
@@ -32,7 +31,7 @@
                 <MudStack Spacing="2">
                     <div class="onboarding-tip__header">
                         <MudIcon Icon="@Icons.Material.Filled.DeleteForever" Class="onboarding-tip__icon" Color="Color.Warning" Size="Size.Medium" />
-                        <MudText Typo="Typo.subtitle1" Class="fw-semibold">@("Removing demo data")</MudText>
+                        <MudText Typo="Typo.subtitle1" Class="fw-semibold">@("Remove demo data")</MudText>
                     </div>
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">
                         @("To start fresh, switch to your profile in") <strong>@("Settings")</strong> @("and delete the") <strong>Demo User</strong>.
@@ -43,7 +42,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Close" FullWidth="true" Class="dialog-confirm-btn py-2">
-            @("Get started")
+            @("Start")
         </MudButton>
     </DialogActions>
 </MudDialog>

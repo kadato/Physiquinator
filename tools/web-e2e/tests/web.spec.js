@@ -17,7 +17,7 @@ async function registerAndExpectHome(page) {
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: /create account|register/i }).click();
 
-    await expect(page.getByText('Your plans')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Plans')).toBeVisible({ timeout: 60_000 });
 }
 
 test('registration lands on the app with seeded demo plans', async ({ page }) => {
@@ -55,7 +55,7 @@ test('one-click demo login opens the app', async ({ page }) => {
     await expect(page.getByRole('button', { name: /try the demo|explore demo/i })).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole('button', { name: /try the demo|explore demo/i }).click();
-    await expect(page.getByText('Your plans')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Plans')).toBeVisible({ timeout: 60_000 });
 });
 
 test('sign out returns to the login screen', async ({ page }) => {
@@ -103,7 +103,7 @@ test('the rest timer resumes after leaving and returning to a workout', async ({
     await page.goBack();
     await page.getByRole('button', { name: 'Leave' }).click();
     await dismissOnboarding(page);
-    await page.getByRole('button', { name: 'Continue workout' }).click();
+    await page.getByRole('button', { name: 'Resume' }).click();
 
     // The countdown must be live again: the digits change across a ~2.5s window.
     await expect(digits).toBeVisible({ timeout: 30_000 });

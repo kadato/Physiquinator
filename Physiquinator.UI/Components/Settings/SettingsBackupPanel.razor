@@ -105,7 +105,7 @@
 
             <span class="section-plate-tag">@("Workout history")</span>
             <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                @("Export or import workout history JSON. Importing merges sessions by ID.")
+                @("Export or import workout history. Importing merges matching sessions.")
             </MudText>
             <div class="settings-btn-group">
                 <MudButton Variant="Variant.Outlined"
@@ -219,13 +219,13 @@
                 await FileTransfer.ExportJsonAsync(FileTransferNames.JsonFileName("physiquinator_plans", TimeProvider.GetLocalNow()), json);
             },
             "All plans exported.",
-            "Export failed");
+            "Could not export. Try again.");
 
     private async Task ImportPlans()
     {
         try
         {
-            var json = await FileTransfer.PickJsonAsync("Select workout plan JSON file");
+            var json = await FileTransfer.PickJsonAsync("Select workout plan file");
             if (json == null)
                 return;
 
@@ -234,9 +234,9 @@
             {
                 preview = await PlanService.PreviewPlansImportAsync(json);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                UiFeedback.Error(ex.Message);
+                UiFeedback.Error("Could not import the plans. Try again.");
                 return;
             }
 
@@ -270,9 +270,9 @@
             await RefreshPlanCountAsync();
             UiFeedback.Success(string.Format("Imported {0} plans.", importedCount));
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            UiFeedback.Error("Import failed", ex);
+            UiFeedback.Error("Could not import the plans. Try again.");
         }
     }
 
@@ -299,13 +299,13 @@
                     "Export workout history");
             },
             "Workout history exported.",
-            "Export failed");
+            "Could not export. Try again.");
 
     private async Task ImportHistory()
     {
         try
         {
-            var json = await FileTransfer.PickJsonAsync("Select workout history JSON file");
+            var json = await FileTransfer.PickJsonAsync("Select workout history file");
             if (json == null)
                 return;
 
@@ -328,9 +328,9 @@
             await RefreshHistoryCountAsync();
             UiFeedback.Success(string.Format("Imported {0} workouts and {1} set logs.", sessions, sets));
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            UiFeedback.Error("Import failed", ex);
+            UiFeedback.Error("Could not import the history. Try again.");
         }
     }
 
@@ -345,20 +345,20 @@
                     "Export all data");
             },
             "Full backup exported.",
-            "Export failed");
+            "Could not export. Try again.");
 
     private async Task ImportAllData()
     {
         try
         {
-            var json = await FileTransfer.PickJsonAsync("Select full backup JSON file");
+            var json = await FileTransfer.PickJsonAsync("Select backup file");
             if (json == null)
                 return;
 
             var preview = await BackupRestoreService.PreviewImportAsync(json);
 
             var proceed = await ShowImportPreviewAsync(
-                "Import all data",
+                "Import backup",
                 [
                     ("Plans", preview.PlansImported.ToString()),
                     ("Workouts", preview.SessionsImported.ToString()),
@@ -379,9 +379,9 @@
                     result.PlansImported, result.SessionsImported, result.SetsImported,
                     result.SchedulesImported, result.PreferencesImported));
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            UiFeedback.Error("Import failed", ex);
+            UiFeedback.Error("Could not import the backup. Try again.");
         }
     }
 
@@ -404,7 +404,7 @@
             FullWidth = true,
         };
 
-        var dialog = await DialogService.ShowAsync<ImportPreviewDialog>("Import", parameters, options);
+        var dialog = await DialogService.ShowAsync<ImportPreviewDialog>(title, parameters, options);
         var result = await dialog.Result;
         return result is { Canceled: false };
     }

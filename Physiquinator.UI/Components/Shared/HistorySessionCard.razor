@@ -5,7 +5,7 @@
 	 class="@(IsSelected ? "history-session-card history-session-card--selected" : "history-session-card")"
 	 role="button"
 	 tabindex="0"
-	 aria-label="@(string.Format("Open session {0}", Session.PlanName))"
+	 aria-label="@CardAriaLabel"
 	 @onclick="HandleTap"
 	 @onkeydown="HandleKeyDown">
 	<div class="history-session-card__inner">
@@ -40,7 +40,7 @@
 						@onclick:stopPropagation="true"
 						@onclick="@(() => Continue(planId))">
 					<MudIcon Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" />
-					<span>@("Continue")</span>
+					<span>@("Resume")</span>
 				</button>
 			}
 			<div @onclick:stopPropagation="true" class="history-session-card__actions">
@@ -68,6 +68,17 @@
 	[Parameter] public EventCallback<string> OnOpen { get; set; }
 	[Parameter] public EventCallback<string> OnToggleSelect { get; set; }
 	[Parameter] public EventCallback<string> OnDelete { get; set; }
+
+	private string CardAriaLabel
+	{
+		get
+		{
+			var verb = SelectMode ? "Select" : "Open";
+			var dateText = UiDateFormats.LocalDateTimeCompact(Session.StartedAtUtc);
+			var label = string.Format("{0} session {1} on {2}", verb, Session.PlanName, dateText);
+			return IsSelected ? string.Format("{0}, selected", label) : label;
+		}
+	}
 
 	private static string FormatEnd(DateTime startUtc, DateTime endUtc) =>
 		endUtc.ToLocalTime().Date == startUtc.ToLocalTime().Date

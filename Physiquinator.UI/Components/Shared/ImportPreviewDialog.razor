@@ -7,7 +7,6 @@
                 <span class="dialog-title-icon-box">
                     <MudIcon Icon="@Icons.Material.Filled.Download" Size="Size.Small" />
                 </span>
-                <h2 class="dialog-header-bar__title">@Title</h2>
             </div>
         </div>
     </TitleContent>
@@ -30,7 +29,7 @@
     <DialogActions>
         <MudButton Variant="Variant.Outlined" Class="dialog-cancel-btn" OnClick="Cancel">@("Cancel")</MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="dialog-confirm-btn" StartIcon="@Icons.Material.Filled.Download" OnClick="Confirm">
-            @("Import")
+            @(string.IsNullOrWhiteSpace(Title) ? "Import" : Title)
         </MudButton>
     </DialogActions>
 </MudDialog>
@@ -40,7 +39,7 @@
     public string Title { get; set; } = "Import";
 
     [Parameter]
-    public string Note { get; set; } = "The imported data is merged into this device. Existing matching entries are replaced.";
+    public string Note { get; set; } = "Imported data merges into this device. Matching entries are replaced.";
 
     [Parameter, EditorRequired]
     public IReadOnlyList<(string Label, string Value)> Rows { get; set; } = [];

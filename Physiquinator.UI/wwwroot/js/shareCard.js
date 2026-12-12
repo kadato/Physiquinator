@@ -13,7 +13,7 @@ function loadHtml2Canvas() {
             const script = document.createElement('script');
             script.src = '_content/Physiquinator.UI/js/html2canvas.min.js';
             script.onload = () => resolve(window.html2canvas);
-            script.onerror = () => reject(new Error('Failed to load html2canvas'));
+            script.onerror = () => reject(new Error('Could not create the share image.'));
             document.head.appendChild(script);
         });
     }
@@ -23,7 +23,7 @@ function loadHtml2Canvas() {
 ShareCard.capture = async function (selector) {
     const element = document.querySelector(selector);
     if (!element) {
-        throw new Error('Share card element not found: ' + selector);
+        throw new Error('Could not create the share image.');
     }
 
     // Wait for webfonts so the captured text does not reflow.

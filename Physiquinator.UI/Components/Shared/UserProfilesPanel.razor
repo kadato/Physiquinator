@@ -1,16 +1,6 @@
 @* User profile management: create, switch, rename, and delete isolated profiles. *@
 
 <MudPaper Class="pa-4 settings-card" Elevation="0">
-    <div class="settings-card__header mb-2">
-        <span class="section-plate-title">
-            <MudIcon Icon="@Icons.Material.Outlined.People" Size="Size.Small" />
-            @("User profiles")
-        </span>
-    </div>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-        @("Create, switch, or manage isolated user profiles. Each profile stores its own plans and history.")
-    </MudText>
-
     <MudStack Spacing="2" Class="mb-3">
         @foreach (var profile in _profiles)
         {
@@ -52,7 +42,7 @@
                              Dense="true"
                              AnchorOrigin="Origin.BottomRight"
                              TransformOrigin="Origin.TopRight"
-                             AriaLabel="@("Profile actions")">
+                             AriaLabel="@(string.Format("Actions for {0}", profile.Name))">
                         <MudMenuItem Icon="@Icons.Material.Filled.Edit"
                                      OnClick="@(() => RenameProfileAsync(profile.Id, profile.Name))">@("Rename profile")</MudMenuItem>
                         @if (profile.Id != UserProfileService.DemoProfileId)
@@ -109,9 +99,9 @@
             {
                 UserProfileService.CreateProfile(name);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Snackbar.Add(ex.Message, Severity.Error);
+                Snackbar.Add("Could not create the profile.", Severity.Error);
                 return;
             }
             _profiles = UserProfileService.GetProfiles();
@@ -131,9 +121,9 @@
             {
                 UserProfileService.RenameProfile(id, name);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Snackbar.Add(ex.Message, Severity.Error);
+                Snackbar.Add("Could not rename the profile.", Severity.Error);
                 return;
             }
             _profiles = UserProfileService.GetProfiles();
@@ -151,8 +141,8 @@
         var confirmed = await DialogService.ConfirmAsync(
             "Delete profile?",
             isActive
-                ? string.Format("'{0}' is your current profile. Deleting it permanently erases its history, plans, and database file, and switches you to the Demo User profile.", name)
-                : string.Format("Are you sure you want to delete profile '{0}'? This will permanently delete its workout history, plans, and database file.", name),
+                ? string.Format("'{0}' and its plans and history will be deleted. This cannot be undone.", name)
+                : string.Format("Delete profile '{0}' and its plans and history? This cannot be undone.", name),
             confirmText: "Delete",
             confirmColor: Color.Error);
 
@@ -164,9 +154,9 @@
             Snackbar.Add(string.Format("Profile '{0}' deleted.", name), Severity.Success);
             Navigation.NavigateTo(AppRoutes.Settings, forceLoad: true);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Could not delete profile: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not delete the profile.", Severity.Error);
         }
     }
 
@@ -176,8 +166,8 @@
         {
             var confirmed = await DialogService.ConfirmAsync(
                 "Workout in progress",
-                "Switching profiles ends your current workout. Switch anyway?",
-                confirmText: "Switch",
+                "Your current workout will end.",
+                confirmText: "Switch profile",
                 confirmColor: Color.Primary);
             if (!confirmed) return;
         }
@@ -188,9 +178,9 @@
             Snackbar.Add("Switched profile.", Severity.Success);
             Navigation.NavigateTo(AppRoutes.Settings, forceLoad: true);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Failed to switch profile: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not switch the profile.", Severity.Error);
         }
     }
 }

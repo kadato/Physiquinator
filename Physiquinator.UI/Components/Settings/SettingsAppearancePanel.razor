@@ -11,31 +11,11 @@
             <span class="settings-panel__icon settings-panel__icon--appearance"><MudIcon Icon="@Icons.Material.Outlined.Palette" Size="Size.Small" /></span>
             <span class="settings-panel__text">
                 <span class="settings-panel__title" role="heading" aria-level="2">@("Appearance")</span>
-                <span class="settings-panel__subtitle">@("Theme")</span>
             </span>
         </div>
     </TitleContent>
     <ChildContent>
         <div class="settings-panel__content">
-            <MudSelect T="string"
-                       Variant="Variant.Outlined"
-                       Label="@("Theme")"
-                       Value="_preference"
-                       ValueChanged="OnThemePreferenceChanged">
-                @foreach (var group in GroupedOptions)
-                {
-                    <MudSelectItem Value="@($"__group_{group.Key}")" Disabled="true" Class="theme-group-header">@group.Key</MudSelectItem>
-                    @foreach (var opt in group)
-                    {
-                        <MudSelectItem Value="@opt.Id">
-                            <div class="theme-select-item">
-                                <span class="theme-select-dot" style="@DotStyle(opt.Id)"></span>
-                                <span>@opt.DisplayName</span>
-                            </div>
-                        </MudSelectItem>
-                    }
-                }
-            </MudSelect>
             <MudText Typo="Typo.body2" Class="mt-2 mud-text-secondary">
                 @("Active:") <strong>@_effectiveThemeLabel</strong>
             </MudText>
@@ -100,15 +80,6 @@
             return;
         await ThemeService.SetPreferenceAsync(preference);
         UiFeedback.Success("Theme updated.");
-    }
-
-    private static ILookup<string, ThemePreference.ThemeOption> GroupedOptions =>
-        ThemePreference.Options.ToLookup(o => o.Group);
-
-    private string DotStyle(string id)
-    {
-        var p = DesignTokens.Resolve(id == ThemePreference.System ? _effectiveTheme : id);
-        return $"background:{p.Paper}; border:1.5px solid {p.HairlineStrong}; color:{p.Ink}";
     }
 
     public void Dispose()

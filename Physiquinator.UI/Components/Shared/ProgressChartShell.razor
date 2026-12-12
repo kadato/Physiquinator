@@ -1,6 +1,5 @@
 <MudPaper Class="@Class" Elevation="0">
     <div class="progress-chart-header mb-3">
-        <span class="section-plate-title">@Title</span>
         @if (HeaderExtra is not null)
         {
             <div class="progress-chart-header__extra">
@@ -13,7 +12,6 @@
         <div class="progress-chart-plot" role="img" aria-label="@($"{Title} trend chart. Detailed values are listed in the table below.")">
             @ChildContent
         </div>
-        <p class="sr-only">@($"{Title} chart. Refer to the data table below for exact values.")</p>
     }
     else
     {

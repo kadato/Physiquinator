@@ -24,7 +24,7 @@
                               aria-label="@(string.Format("Superset group {0}", Exercise.SupersetGroupId))">@Exercise.SupersetGroupId</span>
                     }
                 </span>
-                <span class="plan-exercise-row__summary" aria-label="@Summary">
+                <span class="plan-exercise-row__summary">
                     @foreach (var item in SummaryItems)
                     {
                         <span class="plan-exercise-row__metric @MetricModifierClass(item.Kind)">
@@ -92,8 +92,6 @@
 
     private int DisplayIndex => Index + 1;
 
-    private string Summary => FormatSummary(Exercise, WeightUnit.Current);
-
     private IReadOnlyList<SummaryItem> SummaryItems => BuildSummaryItems(Exercise, WeightUnit.Current);
 
     public enum SummaryItemKind
@@ -146,7 +144,7 @@
         }
 
         if (exercise.LogType == ExerciseLogType.BodyweightReps && exercise.BodyweightPercent.HasValue)
-            items.Add(new(SummaryItemKind.Bodyweight, ExerciseCatalog.FormatShare(exercise.BodyweightPercent), "bw"));
+            items.Add(new(SummaryItemKind.Bodyweight, ExerciseCatalog.FormatShare(exercise.BodyweightPercent), "bodyweight"));
 
         if (exercise.DefaultWeightKg is { } weight && !ExerciseWeightFormatter.IsBodyweightOnly(weight))
         {
@@ -172,5 +170,5 @@
     }
 
     public static string FormatSummary(ExercisePlan exercise, WeightUnit unit) =>
-        string.Join(" · ", BuildSummaryItems(exercise, unit).Select(i => i.Text));
+        string.Join(", ", BuildSummaryItems(exercise, unit).Select(i => i.Text));
 }

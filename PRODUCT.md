@@ -12,7 +12,7 @@ adaptive
 
 Tracks more than sets: bodyweight almost daily, PRs as identity, streaks as motivation. Reviews history nightly and weekly with heatmap, progression charts, and per-exercise volume. Wants reassurance that the plan works, and wants the AI to answer "am I progressing on bench?" without exporting data.
 
-**Secondary.** Beginner who wants a plan that just starts. Opens the app on day one and expects seeded plans to work immediately, with zero account creation. Needs guidance over choice: which plan, how many sets, how long to rest. The beta staging must protect them from gap errors.
+**Secondary.** Beginner who wants a plan that works on day one. Opens the app on day one and expects seeded plans to work immediately, with zero account creation. Needs guidance over choice: which plan, how many sets, how long to rest. The beta staging must not show errors on the first workout.
 
 Both audiences share one behavior: they return because the app never punishes a rest day the schedule said was a rest day, and never demands connectivity.
 
@@ -30,7 +30,7 @@ It also ships the same Blazor UI as a server-rendered web app plus a Model Conte
 
 The exact same Razor UI runs natively via WebView2 on Android, Windows, iOS, macOS (MAUI Blazor Hybrid) and in the browser (ASP.NET Core). One component library, one interaction model, one set of tools. Not a mobile app with a separate web dashboard.
 
-Those 15 assistant tools (create and edit plans, log bodyweight, pull history stats, control the rest timer and settings) are exposed identically in-app and over MCP as Streamable HTTP at `/mcp` with JSON schemas and `input_required` confirmation for destructive calls. No competitor provides an external, agent-callable API at this fidelity while staying offline-first and local-storage by default.
+Those 15 assistant tools (create and edit plans, log bodyweight, pull history stats, control the rest timer and settings) are exposed identically in-app and over MCP as Streamable HTTP at `/mcp` with JSON schemas and `input_required` confirmation for destructive calls. External agents call the same 15 tools over MCP at `/mcp` with confirmation for destructive calls.
 
 ## Operating context
 
@@ -65,7 +65,7 @@ Those 15 assistant tools (create and edit plans, log bodyweight, pull history st
 **Durable constraints:**
 - Local SQLite via `sqlite-net-pcl`, offline-first. The web host mirrors to IndexedDB. No required cloud, no sync server.
 - .NET 11 + MAUI + Blazor Hybrid + MudBlazor + Markdig + sqlite-net-pcl. `Physiquinator.Core` owns domain, repositories, and services. `Physiquinator.UI` owns all Razor UI.
-- The visual system is free to be replaced wholesale. Teal `#0F766E`, volt `#10B981`, Outfit type, the 16px radius, the floating pill nav, and the dual extended FABs are the incumbent, not a brand commitment.
+- The visual system is free to replace. Teal `#0F766E`, volt `#10B981`, Outfit type, the 16px radius, the floating pill nav, and the dual extended FABs are the incumbent, not a brand commitment.
 - Must keep: workout domain truth, set-level data, schedule-aware heatmap semantics, rest timer second accuracy, foreground-service overlay on Android, backup JSON shape.
 
 **Explicitly undecided:**
@@ -90,9 +90,9 @@ Those 15 assistant tools (create and edit plans, log bodyweight, pull history st
 ## Product principles
 
 1. **One logged set drives everything.** Timer, stepper, PR detection, volume, summary, and heatmap dot all derive from a single logged set. If logging a set gets slower, nothing else can compensate.
-2. **Rest is a first-class state, not idle time.** The timer is a training partner with its own surface, progression (track, fill, and urgency colors), and presence beyond the app (overlay, alarm). It earns attention, not just counts down.
+2. **Rest is a first-class state, not idle time.** The timer is a training partner with its own surface, progression (track, fill, and urgency colors), and presence beyond the app (overlay, alarm). It earns attention, not counts down.
 3. **Same UI, no second-class runtime.** A workout started on Android and inspected on the web must feel like one product. Divergent chrome per platform breaks the promise that the tools and data are portable.
-4. **Offline is the default, not a fallback.** Local SQLite and zero-required-account are product promises that constrain architecture. Network and AI are enhancements that must degrade gracefully.
+4. **Offline is the default, not a fallback.** Local SQLite and zero-required-account are product promises that constrain architecture. Network and AI features must still work without a connection.
 5. **Quiet coaching over gamified pressure.** Streaks, PRs, and "missed" vs "scheduled" are cues for self-understanding, not punishments or streak-shaming. The tone stays precise and athletic.
 
 ## Accessibility and inclusion

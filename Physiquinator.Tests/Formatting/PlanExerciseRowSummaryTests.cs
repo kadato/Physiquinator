@@ -67,7 +67,7 @@ public class PlanExerciseRowSummaryTests
 
         var summary = PlanExerciseRow.FormatSummary(plan, WeightUnit.Kilograms);
 
-        Assert.Equal("1 set · 1 rep · 22.5 kg · 90s rest", summary);
+        Assert.Equal("1 set, 1 rep, 22.5 kg, 90s rest", summary);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public class PlanExerciseRowSummaryTests
             LogType = ExerciseLogType.BodyweightReps
         };
 
-        Assert.Equal("3 sets · 10 reps · 75% bw · -10 kg · 60s rest",
+        Assert.Equal("3 sets, 10 reps, 75% bodyweight, -10 kg, 60s rest",
             PlanExerciseRow.FormatSummary(bw, WeightUnit.Kilograms));
 
         var duration = new ExercisePlan
@@ -95,7 +95,7 @@ public class PlanExerciseRowSummaryTests
             LogType = ExerciseLogType.Duration
         };
 
-        Assert.Equal("3 sets · 45s · 10 kg added · 60s rest",
+        Assert.Equal("3 sets, 45s, 10 kg added, 60s rest",
             PlanExerciseRow.FormatSummary(duration, WeightUnit.Kilograms));
     }
 }

@@ -7,35 +7,50 @@
                 <span class="dialog-title-icon-box">
                     <MudIcon Icon="@Icons.Material.Filled.MonitorWeight" Size="Size.Small" />
                 </span>
-                <h2 class="dialog-header-bar__title">@("Edit entry")</h2>
+                <h2 class="dialog-header-bar__title">@Title</h2>
             </div>
         </div>
     </TitleContent>
     <DialogContent>
         <form @onsubmit="Confirm" @onsubmit:preventDefault>
             <MudStack Spacing="2" Class="py-2">
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @DateLabel, @UnitSuffix
-                </MudText>
+                @if (!string.IsNullOrWhiteSpace(Description))
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@Description</MudText>
+                }
                 <MudTextField T="string"
-                              Label="@("Bodyweight")"
+                              Label="@($"Bodyweight ({UnitSuffix})")"
                               Variant="Variant.Outlined"
                               InputMode="DecimalInputMode"
                               @bind-Value="_valueText"
-                              Placeholder="@("For example 80.5")"
+                              Immediate="true"
+                              AutoFocus="true"
+                              Placeholder="@(UnitSuffix == "lb" ? "e.g. 175" : "e.g. 80")"
                               enterkeyhint="done" />
             </MudStack>
             <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
         </form>
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Outlined" Class="dialog-cancel-btn" ButtonType="ButtonType.Button" OnClick="Cancel">@("Cancel")</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="dialog-confirm-btn" ButtonType="ButtonType.Button" OnClick="Confirm" Disabled="@(!TryParseValue(out _))">@("Save")</MudButton>
+        <MudButton Variant="Variant.Outlined" Class="dialog-cancel-btn" ButtonType="ButtonType.Button" OnClick="Cancel">@CancelText</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="dialog-confirm-btn" ButtonType="ButtonType.Button" OnClick="Confirm" Disabled="@(!TryParseValue(out _))">@ConfirmText</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
     private const InputMode DecimalInputMode = InputMode.@decimal;
+
+    [Parameter]
+    public string Title { get; set; } = "Bodyweight";
+
+    [Parameter]
+    public string? Description { get; set; }
+
+    [Parameter]
+    public string ConfirmText { get; set; } = "Save";
+
+    [Parameter]
+    public string CancelText { get; set; } = "Cancel";
 
     [Parameter]
     public string DateLabel { get; set; } = "";

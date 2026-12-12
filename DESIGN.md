@@ -135,7 +135,7 @@ components:
     height: "88px"
 ---
 
-# Design System: Physiquinator
+# Design system: Physiquinator
 
 ## Overview
 
@@ -143,7 +143,7 @@ components:
 
 A meet-day attempt board rendered as a design-annual plate proof in Tokyo Night. The sport's own Operate interface is the hero: no lifestyle photography, no neon halo, just the mechanical flap, the hairline, and the ink. Every screen reads like a printed weight-class sheet that happens to count down in real time.
 
-The material is matte and printed. Surfaces are flat plates of platform rubber and paper separated by 1.5px hairlines, never by shadows. A quiet 24px grid or 8px dot matrix fills voids so empty space still feels machined. Color is disciplined: stone and ink carry the reading, and one high-voltage accent per surface (usually volt yellow) marks the one live thing. Status is never color alone; every state pairs hue with a drawn shape and a label.
+The material is matte and printed. Surfaces are flat plates of platform rubber and paper separated by 1.5px hairlines, never by shadows. A quiet 24px grid or 8px dot matrix fills voids so empty space still feels machined. Color is disciplined: stone and ink carry the reading, and one high-voltage accent per surface (usually volt yellow) marks the one live thing. Status is never color alone. Every state pairs hue with a drawn shape and a label.
 
 The app is used between sets with one thumb, so the system optimizes for large targets, instant legibility, and numbers that never shift. Everything is mono, everything is tabular, everything is uppercase where it is a label.
 
@@ -161,9 +161,9 @@ Tokyo Night: a deep blue-violet night ground with periwinkle ink, punctuated by 
 
 ### Primary
 
-- **Volt Yellow** (#FAFF00, both themes): the live wire and the active state. Rest timer digits and edge track, primary buttons, NEW PLAN, active tabs everywhere (nav pill, settings tabs, metric tabs, schedule days, filter chips), in-progress badges, heatmap today ring. In light, text-sized volt prints as #6E6400 (see the light theme mapping). At most one volt surface per viewport region; its rarity is the point.
-- **Volt Fill** (#FAFF00, both themes): large-area volt fills only (CTA ramps, FABs, active tabs, user chat bubbles). Text sits on the `--pl-volt-fg` token: ink on neon yellow in both themes (about 15:1). Borders on filled controls stay ink via `--pl-volt-edge` in both themes. Small volt-colored text uses the text-safe token.
-- **Circuit Blue** (#4D7FFF dark / #1E5EFF light): the data and information accent for chart lines, selection highlights, and informational states. Colorblind-safe against every other accent. It no longer owns actions; volt does.
+- **Volt Yellow** (#FAFF00, both themes): the live wire and the active state. Rest timer digits and edge track, primary buttons, NEW PLAN, active tabs everywhere (nav pill, settings tabs, metric tabs, schedule days, filter chips), in-progress badges, heatmap today ring. In light, text-sized volt prints as #6E6400 (see the light theme mapping). At most one volt surface per viewport region. Its rarity is the point.
+- **Volt Fill** (#FAFF00, both themes): large-area volt fills only (CTA ramps, FABs, active tabs, user chat bubbles). Text sits on the `--pl-volt-fg` token: ink on neon yellow in both themes (about 15:1). Borders on filled controls stay ink via `--pl-volt-edge` in both themes. Small volt-colored text uses the text-safe token. Extra themes use their own theme accent as the fill color instead of volt yellow.
+- **Circuit Blue** (#4D7FFF dark / #1E5EFF light): the data and information accent for chart lines, selection highlights, and informational states. Colorblind-safe against every other accent. It no longer owns actions. Volt does.
 
 ### Secondary
 
@@ -190,9 +190,9 @@ Tokyo Night: a deep blue-violet night ground with periwinkle ink, punctuated by 
 
 ### Plate load colors
 
-Plate dots encode barbell load with shape plus hue: **Plate Red** (#FF0055 / #E11D48) solid 25, **Plate Blue** (#4D7FFF / #1E5EFF) double-ring 20, **Plate Gold** (#FAFF00 / #D97706) hatched 15, **Plate Green** (#A3E635 / #65A30D) solid 10. Each dot carries its number as text; hue is reinforcement, never the message.
+Plate dots encode barbell load with shape plus hue: **Plate Red** (#FF0055 / #E11D48) solid 25, **Plate Blue** (#4D7FFF / #1E5EFF) double-ring 20, **Plate Gold** (#FAFF00 / #D97706) hatched 15, **Plate Green** (#A3E635 / #65A30D) solid 10. Each dot carries its number as text. Hue is reinforcement, never the message.
 
-### Named Rules
+### Named rules
 
 **The Shape-Plus-Label Rule.** Every status pairs color with a drawn shape and a text label. Heatmap days render solid, hollow, dashed, hatched, or circled. Timer urgency shifts color and text together. No state relies on hue alone.
 
@@ -214,9 +214,9 @@ The light theme keeps every role and swaps the night for acid concrete: ground #
 
 One family carries every role. Departure Mono is a pixel monospace in the terminal tradition: square, chunky, self-assured. It ships a single 400 weight, so the app's requested 600 to 900 weights are synthesized by the browser. JetBrains Mono sits behind it in the stack as the self-hosted glyph-coverage fallback for characters the pixel face lacks. All fonts live under `Physiquinator.UI/wwwroot/fonts`, so the app works offline. No italics anywhere.
 
-### The Eleven-Pixel Grid Rule
+### The eleven-pixel grid rule
 
-Departure Mono is drawn on an 11px unit. **For pixel-perfect results, set the font size to increments of 11px: 11, 22, 33, 44.** At those sizes every pixel lands on the layout grid and glyphs stay razor sharp. At other sizes the renderer resamples the bitmap grid and strokes go soft.
+Departure Mono is drawn on an 11px unit. **Set the font size to increments of 11px: 11, 22, 33, 44.** At those sizes every pixel lands on the layout grid and glyphs render cleanly. At other sizes the renderer resamples the bitmap grid and strokes go soft.
 
 New styles must snap to the 11px ladder. The ladder is in force everywhere the type is a label, a title, a stat, or a timer readout: buttons and micro-labels render at 11px, page titles and stat values at 22px, and the timer digits use `round(20vw, 11px)` so they land on the ladder at every viewport width. Grandfathered off-ladder sizes are the reading sizes the ladder cannot express without doubling: body text at 14px, plan and exercise names at 16px, section headers at 18px, the 16px input floor that keeps iOS Safari from zooming, and the 7px stamps inside the 14px load dots, which are drawn glyphs rather than text.
 
@@ -229,7 +229,7 @@ New styles must snap to the 11px ladder. The ladder is in force everywhere the t
 - **Label** (700 to 800, 11px, letter-spacing 0.08 to 0.14em, uppercase): micro-labels under stats, button text, table heads, chips, badges. This is the system's signature voice: tiny, wide-tracked, shouting politely.
 - **Timer** (900, clamp(77px, round(20vw, 11px), 110px), line-height 0.88): rest timer digits. The round() snaps the viewport-relative size onto the 11px ladder at every width. Each digit sits in a fixed 1ch slot so the countdown never shifts. `font-synthesis: none` keeps the digits clean.
 
-### Named Rules
+### Named rules
 
 **The One-Family Rule.** One typeface for every role. Hierarchy comes from size, weight, tracking, and case, never from a second family.
 
@@ -244,22 +244,22 @@ A phone-width column in a chrome that swaps by breakpoint. The page container ma
 - **Chrome split.** The bottom pill is the only nav chrome at every width: fixed, centered, 12px from the bottom, max 440px wide (52px tall with row tabs at 960px and up). The former desktop top rail was retired in August 2026 so big screens keep the same thumb-first navigation, centered over the content column instead of stretched across the window. Wide screens at 960px and up add one quiet GitHub button in the page header, title left and source link right. It hides on phones.
 - **Immersive mode.** Active workout pages hide all chrome so the timer and steppers own the screen.
 - **Grids.** The shell and scroll surfaces carry a 24px hairline grid background. Chart plates carry a 16px grid. Voids can fill with an 8px dot matrix. All are decorative and sit under the hairline contrast floor.
-- **Touch.** 44px minimum height for every button, tab, stepper, list row action, and input. FABs are 48px (40px mini), fixed, always visible, and stack clear of the nav pill (84px bottom offset above a pill). From 769px up, FABs anchor to the centered content column (`calc(50% - 320px - 64px)` from each edge) instead of the viewport edges, so they sit beside the content instead of drifting toward the window frame.
+- **Touch.** 44px minimum height for every button, tab, stepper, list row action, and input. FABs are 48px (40px mini), fixed, always visible, and stack clear of the nav pill (84px bottom offset above a pill). From 769px up, FABs anchor to the centered content column (`calc(50% - 320px - 64px)` from each edge) instead of the viewport edges, so they sit beside the content instead of drifting toward the window frame. The heatmap grid is the one exception at 26px cells. It uses roving tabindex so keyboard users need one tab stop.
 - **Breakpoints.** 520px caps the pill, 540px widens AI quick actions to four columns, 576px widens history stats to four columns, 768/769px swaps chrome, 960px enables desktop spacing.
-- **Density.** Cards pad 10 to 16px. Lists gap 8 to 12px. Stacks gap 4/8/12/16px. Nothing floats loose; every block sits on the 8px rhythm.
+- **Density.** Cards pad 10 to 16px. Lists gap 8 to 12px. Stacks gap 4/8/12/16px. Nothing floats loose. Every block sits on the 8px rhythm.
 
-## Elevation & Depth
+## Elevation and depth
 
 The world is print, so depth comes from registration, not optics. Since August 2026 plates cast hard offset shadows with zero blur, and blurred shadows stay banned.
 
 - **Plate shadows.** Solid, zero-blur offsets in one shadow voice per theme: deep ink `#1B1E33` on paper in light, pure black on void in dark. Three thick sizes carry hierarchy: sm 3px for small controls (active tabs, chips, bubbles), md 5px for cards and panels, lg 8px for floating chrome (nav pill) and overlays (dialogs). Shadows pair with a 1px inset top bevel highlight (`rgba(255,255,255,0.65)` light, `rgba(192,202,245,0.07)` dark) so plates read as machined stock.
-- **Press physics.** Volt CTAs sit on an sm shadow and translate 3px into it on press; FABs sit on md and translate the full 5px. The surface physically drops.
+- **Press physics.** Volt CTAs sit on an sm shadow and translate 3px into it on press. FABs sit on md and translate the full 5px. The surface physically drops.
 - **Interactive lift.** Clickable cards (plan, session, exercise picker) translate 2px up-left on hover while their offset grows to 7px.
-- **Fused blocks.** The workout stats plate and rest timer panel fuse into one unit during a session; the parent `.workout-top--with-timer` casts the single shadow so the seam never double-stacks.
+- **Fused blocks.** The workout stats plate and rest timer panel fuse into one unit during a session. The parent `.workout-top--with-timer` casts the single shadow so the seam never double-stacks.
 - **Shader washes.** Static, decorative gradients sit under content: one aurora radial per corner on the page grounds (blue/violet dark, candle white and violet light), and CRT scanlines over the splash screen. The timer surface stays clean: no scanlines, no text effects, urgency is color plus the pre-existing pulse alone.
-- **Contrast opt-out.** `prefers-contrast: more` strips every plate shadow; separation returns to borders alone.
+- **Contrast opt-out.** `prefers-contrast: more` strips every plate shadow. Separation returns to borders alone.
 
-### Named Rules
+### Named rules
 
 **The Hard-Offset Rule.** Every shadow is a solid-color offset with zero blur. If a shadow has a blur radius or a soft edge, delete it. MudBlazor's default elevation shadows stay globally suppressed.
 
@@ -267,7 +267,7 @@ The world is print, so depth comes from registration, not optics. Since August 2
 
 ## Shapes
 
-Radius 0 everywhere. `--radius: 0px` and MudBlazor `DefaultBorderRadius: 0px` enforce it on buttons, cards, dialogs, chips, inputs, and images. Corners are machined, not softened.
+Radius 0 everywhere. `--radius: 0px` and MudBlazor `DefaultBorderRadius: 0px` enforce it on buttons, cards, dialogs, chips, inputs, and images. Corners are machined, not softened. Drawn dot glyphs may use a 50 percent radius.
 
 Borders are the shape language: 1.5px solid hairlines for decoration and 1.5px solid hairline-strong for structure (card frames, input outlines, button edges). Dashed 1.5px borders mark scheduled or future states. Focus is a 2px solid outline (ink in light, volt in dark) with 2px offset. Selected states draw inside with the inset ring.
 
@@ -277,17 +277,17 @@ Glyphs are drawn, never typed: heatmap legend keys, load dots, hatches, and regi
 
 ### Buttons
 
-- **Shape:** radius 0, 44px minimum height. Static cards keep the warm hairline-strong #A39D82 border; interactive controls use an ink border #1A1B26 in light so they never vanish into their card. Every button casts a hard offset shadow (sm 4px, md 6px) with press physics.
+- **Shape:** radius 0, 44px minimum height. Static cards keep the warm hairline-strong #A39D82 border. Interactive controls use an ink border #1A1B26 in light so they never vanish into their card. Every button casts a hard offset shadow (sm 4px, md 6px) with press physics.
 - **Primary:** volt yellow fill (#FAFF00), #10111A text, 1.5px #10111A ink border in both themes, 4px hard shadow.
 - **Secondary:** white chip fill in light (#FFFFFF) with 1.5px ink #1A1B26 border and 4px shadow. Dark keeps chip-well fill with hairline-strong. Hover tints 8 percent volt and turns the border to volt olive #6E6400.
 - **Accent:** volt fill with ink text for primary MudBlazor actions, identical in both themes.
 - **Type treatment:** 11px, weight 700, uppercase, +0.12em tracking. No sentence-case buttons.
-- **Error confirm:** light is white on #BE123C (6.4:1), dark is #10111A on #FF0055 (4.8:1). Both audited; do not trust library defaults for filled error buttons.
+- **Error confirm:** light is white on #BE123C (6.4:1), dark is #10111A on #FF0055 (4.8:1). Both audited. Do not trust library defaults for filled error buttons.
 - **Focus:** 2px outline, ink in light and volt in dark. Focused inputs add a 3px volt ring plus the hard offset in light.
 
 ### FABs
 
-48px squares, radius 0, fixed corners, always visible (never scroll-parked). Primary is volt with ink icon, ink border and hard shadow. Secondary is white chip in light (#FFFFFF with ink border and 6px shadow) and chip-well in dark with hairline border. Dialog FABs pin to screen corners at 16px. On pages with the bottom pill, FABs float at 84px so they clear it. Undo sits bottom-left; primary actions bottom-right.
+48px squares, radius 0, fixed corners, always visible (never scroll-parked). Primary is volt with ink icon, ink border and hard shadow. Secondary is white chip in light (#FFFFFF with ink border and 6px shadow) and chip-well in dark with hairline border. Dialog FABs pin to screen corners at 16px. On pages with the bottom pill, FABs float at 84px so they clear it. Undo sits bottom-left. Primary actions sit bottom-right.
 
 ### Chips
 
@@ -306,11 +306,11 @@ Glyphs are drawn, never typed: heatmap legend keys, load dots, hatches, and regi
 
 ### Inputs
 
-Outlined style: chip fill, 1.5px hairline-strong border, radius 0, 44px minimum height. Labels are 12px uppercase mono weight 800 sitting on the border line with chip background. Focus thickens the border to 2px and turns it volt; the label follows. Helper text is 11px mono. Inputs floor at 16px font size so iOS Safari never zooms.
+Outlined style: chip fill, 1.5px hairline-strong border, radius 0, 44px minimum height. Labels are 12px uppercase mono weight 800 sitting on the border line with chip background. Focus thickens the border to 2px and turns it volt. The label follows. Helper text is 11px mono. Inputs floor at 16px font size so iOS Safari never zooms.
 
 ### Navigation
 
-Bottom pill on phones, top rail at 769px and up (see Layout). Tabs are 44px-plus rows of icon over 11px uppercase mono labels. The active tab fills volt (#FAFF00 dark, #FFD600 light) with #10111A text; inactive tabs are stone on chip. The rail adds three 8px registration lights (red, cyan, amber) as pure set dressing.
+Bottom pill navigation at every width. See Layout. Tabs are 44px-plus rows of icon over 11px uppercase mono labels. The active tab fills volt (#FAFF00 dark, #FFD600 light) with #10111A text. Inactive tabs are stone on chip.
 
 ### Tabs (segmented)
 
@@ -318,7 +318,7 @@ Mode switchers (AI Chat/Clipboard, settings sections) are chip-well trays with 4
 
 ### Dialogs and snackbars
 
-Radius 0, hairline-strong border, chip fill, mono titles with a hairline underline. Overlay is rgba(12,13,15,0.56) with a 2px blur. Dialogs center vertically when they fit and pin to the top only once they fill the viewport, with 76px reserved bottom padding so a full-height dialog clears the dialog FABs. Confirm buttons carry the action color (error red for destructive); cancel is the ghost secondary. Snackbars sit bottom-left as hairline plates.
+Radius 0, hairline-strong border, chip fill, mono titles with a hairline underline. Overlay is a dark wash with no blur. Dialogs center vertically when they fit and pin to the top only once they fill the viewport, with 76px reserved bottom padding so a full-height dialog clears the dialog FABs. Confirm buttons carry the action color (error red for destructive). Cancel is the ghost secondary. Snackbars sit bottom-left as hairline plates.
 
 ### Tables
 
@@ -330,11 +330,11 @@ Header row on chip-well with 11px uppercase mono labels at +0.12em and a hairlin
 
 ### Rest timer (signature)
 
-The page's hero. Digits render in Departure Mono at clamp(4.8rem, 20vw, 6.8rem), weight 900, line-height 0.88, each digit in a fixed 1ch slot. Color walks volt to magenta to red as time runs out (in light the volt step prints as #6E6400 and the final red is #BE123C), with a 220ms color transition and a 1.2s urgent pulse under 10 seconds. A 6px edge track fills via composited scaleX. Controls are 44px secondary buttons: +30s, reset, skip. On completion the panel flips to a green-tinted plate with a 70px "TIME'S UP!" stamp.
+The page's hero. Digits render in Departure Mono at clamp(4.8rem, 20vw, 6.8rem), weight 900, line-height 0.88, each digit in a fixed 1ch slot. Color walks volt to magenta to red as time runs out (in light the volt step prints as #6E6400 and the final red is #BE123C), with a 220ms color transition and a 1.2s urgent pulse under 10 seconds. A 6px edge track fills via composited scaleX. Controls are 44px secondary buttons: +30s, reset, skip. On completion the panel flips to a green-tinted plate with a 70px "TIME'S UP" stamp.
 
 ### Workout logging (signature)
 
-The steppers pre-fill last session's numbers for each set; the app never re-displays those numbers as text, so nothing on the panel says the same thing twice. The active panel carries no set label: the counter pill on the exercise header (3/6) and the edge track already say where you are, and warm-up sets keep their amber chip. The Discard and End controls live on a sticky machined strip at the scroll bottom, so ending a session never requires scrolling past the last exercise.
+The steppers pre-fill last session's numbers for each set. The app never re-displays those numbers as text, so nothing on the panel says the same thing twice. The active panel carries no set label: the counter pill on the exercise header (3/6) and the edge track already say where you are, and warm-up sets keep their amber chip. The Discard and End controls live on a sticky machined strip at the scroll bottom, so ending a session never requires scrolling past the last exercise.
 
 ### Session summary (signature)
 
@@ -342,40 +342,40 @@ Finishing a workout opens a plate, not a stock dialog: volt trophy box beside "W
 
 ### Chrome clearance
 
-A paper fade (96px, solid gradient to the page ground, no blur) sits under the fixed nav pill and FABs so scrolling rows exit cleanly; `prefers-contrast: more` removes it.
+A paper fade (96px, solid gradient to the page ground, no blur) sits under the fixed nav pill and FABs so scrolling rows exit cleanly. `prefers-contrast: more` removes it.
 
 ### Button and overlay plates
 
-Every button is a machined plate: filled and outlined MudBlazor buttons and all icon buttons carry the 1px inset bevel plus a hard sm offset shadow, and press physics translate them 2px into the shadow. Icon buttons without an explicit surface get a chip-well plate with a hairline-strong border, so the shadow never floats on air. Text buttons stay flat; they are links, not plates. Dialogs cast the lg plate shadow, snackbars and popover menus the md, each with the bevel. Menu lists divide their items with 1px hairlines. `prefers-contrast: more` strips every one of these shadows and returns separation to borders alone.
+Every button is a machined plate: filled and outlined MudBlazor buttons and all icon buttons carry the 1px inset bevel plus a hard sm offset shadow, and press physics translate them 2px into the shadow. Icon buttons without an explicit surface get a chip-well plate with a hairline-strong border, so the shadow never floats on air. Text buttons stay flat. They are links, not plates. Dialogs cast the lg plate shadow, snackbars and popover menus the md, each with the bevel. Menu lists divide their items with 1px hairlines. `prefers-contrast: more` strips every one of these shadows and returns separation to borders alone.
 
 ### Title ladder
 
-One ladder, everywhere: page titles 22px 900 uppercase; section and panel titles on plates 18px 800 uppercase; card and accordion titles 16px 800 uppercase with 0.02em tracking; subtitles and micro-labels 11px stone uppercase mono. Exercise and plan names stay sentence case at 18px and 16px respectively.
+One ladder, everywhere. Page titles are 22px 900 uppercase. Section and panel titles on plates are 18px 800 uppercase. Card and accordion titles are 16px 800 uppercase with 0.02em tracking. Subtitles and micro-labels are 11px stone uppercase mono. Exercise and plan names stay sentence case at 18px and 16px respectively.
 
 ### Share card
 
 A 400px light-mode plate rendered off-screen (fixed at -9999px, opacity 0) and captured to PNG by html2canvas at scale 2. It uses explicit hex colors only, because html2canvas cannot resolve `color-mix()`. Brand header, plan name, date, three stat wells, per-exercise set lists with warm-up highlights, and a "Tracked with Physiquinator" footer.
 
-## Do's and Don'ts
+## Do's and don'ts
 
 ### Do:
 
-- **Do** set Departure Mono sizes in 11px increments (11, 22, 33) for pixel-perfect rendering; snap sizes to the ladder whenever you touch a surface.
+- **Do** set Departure Mono sizes in 11px increments (11, 22, 33). Snap sizes to the ladder whenever you touch a surface.
 - **Do** keep every number tabular (`tnum 1, lnum 1`) and every timer digit in a fixed 1ch slot.
 - **Do** pair every status color with a drawn shape and a text label.
 - **Do** keep touch targets at 44px minimum and FABs always visible.
 - **Do** use uppercase wide-tracked mono for anything under 12px.
-- **Do** keep fonts self-hosted under `wwwroot/fonts`; the app must render offline.
+- **Do** keep fonts self-hosted under `wwwroot/fonts`. The app must render offline.
 - **Do** render dates short and unambiguous ("8/22" this year, "8/22/25" otherwise, clock time alone for today) and round volumes to whole units.
 - **Do** snap chart Y maxima to 1, 2, 2.5, 3, 4, and 5-decade steps so ticks land on round values.
 
 ### Don't:
 
-- **Don't** introduce blurred shadows, glows, or backdrop blur for depth or decoration. Depth is hard offset plate shadows, hairlines, bevels, and surface steps (see Elevation and Depth). Everything stays sharp.
-- **Don't** round any corner; radius stays 0.
+- **Don't** introduce blurred shadows, glows, or backdrop blur for depth or decoration. Depth is hard offset plate shadows, hairlines, bevels, and surface steps (see Elevation and depth). Everything stays sharp.
+- **Don't** round any corner. Radius stays 0.
 - **Don't** add a second type family, italics, or non-tabular numerals.
-- **Don't** rely on hue alone for state, and don't use font-dependent Unicode glyphs for status; draw them.
+- **Don't** rely on hue alone for state, and don't use font-dependent Unicode glyphs for status. Draw them.
 - **Don't** put two volt elements in one viewport region.
-- **Don't** use `color-mix()` inside the share card; html2canvas cannot parse it. Explicit hex only there.
+- **Don't** use `color-mix()` inside the share card. Html2canvas cannot parse it. Explicit hex only there.
 - **Don't** add entrance animations or scattered hovers. One authored moment per surface (the flap tick), 120ms to 220ms, and `prefers-reduced-motion` collapses everything to opacity 150ms.
 - **Don't** use border-left accents, gradient text, glass blur, section numbers, or kicker/eyebrow labels. They were tried and removed.

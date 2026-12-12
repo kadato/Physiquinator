@@ -14,13 +14,13 @@
     </TitleContent>
     <DialogContent>
         <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-            @(string.Format("All-time bests for {0} on this plan.", ExerciseName))
+            @(string.Format("For {0} on this plan.", ExerciseName))
         </MudText>
 
         @if (!Records.Entries.Any())
         {
             <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                @("No records yet. Log sets for this exercise to start building them.")
+                @("No records yet for this exercise.")
             </MudText>
         }
         else

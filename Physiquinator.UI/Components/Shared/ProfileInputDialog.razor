@@ -6,7 +6,6 @@
                 <span class="dialog-title-icon-box">
                     <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" />
                 </span>
-                <h2 class="dialog-header-bar__title">@("Profile")</h2>
             </div>
         </div>
     </TitleContent>
@@ -18,7 +17,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Outlined" Class="dialog-cancel-btn" OnClick="Cancel">@("Cancel")</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" Class="dialog-confirm-btn" OnClick="Confirm" Disabled="@string.IsNullOrWhiteSpace(Name)">@("Save")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Class="dialog-confirm-btn" OnClick="Confirm" Disabled="@string.IsNullOrWhiteSpace(Name)">@("Save profile")</MudButton>
     </DialogActions>
 </MudDialog>
 

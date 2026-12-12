@@ -9,7 +9,7 @@
 
 1. Install the .NET 11 Desktop Runtime:
    - Download the installer: [.NET Desktop Runtime 11.0.x (x64)](https://dotnet.microsoft.com/download/dotnet/11.0).
-   - Run the installer and follow the prompts.
+   - Run the installer.
 
 2. Download and run Physiquinator:
    - Download `Physiquinator-Windows.zip` from the [latest GitHub release](https://github.com/kadato/Physiquinator/releases/latest).
@@ -33,7 +33,7 @@ If Windows displays "Windows protected your PC":
 1. Click **More info**.
 2. Click **Run anyway**.
 
-This prompt appears because the release binary is not signed with a commercial certificate.
+The release is not signed.
 
 ## Running from source
 

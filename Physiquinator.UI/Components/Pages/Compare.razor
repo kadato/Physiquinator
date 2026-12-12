@@ -2,7 +2,6 @@
 @inject WorkoutHistoryRepository HistoryRepo
 @inject UserProfileService UserProfileService
 @inject NavigationManager Navigation
-@inject ISnackbar Snackbar
 
 <PageTitle>Compare sessions</PageTitle>
 
@@ -15,7 +14,7 @@
                    Class="premium-btn"
                    StartIcon="@Icons.Material.Filled.ContentCopy"
                    OnClick="CopyAsync">
-            Copy
+            Copy comparison
         </MudButton>
     }
 </PageHeader>
@@ -26,7 +25,7 @@
 }
 else if (_sessionA is null || _sessionB is null)
 {
-    <MudAlert Severity="Severity.Error">Those sessions could not be loaded. Pick two sessions from history.</MudAlert>
+    <MudAlert Severity="Severity.Error">Sessions not found. Pick two sessions in History.</MudAlert>
     <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="GoBack">Back to history</MudButton>
 }
 else
@@ -34,10 +33,10 @@ else
     <div class="app-fab-page-padding">
         <MudStack Spacing="2" Class="compare-page-links">
             <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" StartIcon="@Icons.Material.Filled.ChevronRight" OnClick="@(() => GoSession(_sessionA.Id))">
-                @($"Open A: {_sessionA.PlanName}")
+                @($"Open first session: {_sessionA.PlanName}")
             </MudButton>
             <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" StartIcon="@Icons.Material.Filled.ChevronRight" OnClick="@(() => GoSession(_sessionB.Id))">
-                @($"Open B: {_sessionB.PlanName}")
+                @($"Open second session: {_sessionB.PlanName}")
             </MudButton>
         </MudStack>
         <SessionCompareView @ref="_view"
@@ -101,9 +100,11 @@ else
                     (_bodyweightA, _bodyweightB) = await ResolveBodyweightsAsync(a, b);
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Snackbar.Add($"Could not load sessions: {ex.Message}", Severity.Error);
+                // A failed load leaves both sessions null. The error alert below then shows.
+                _sessionA = null;
+                _sessionB = null;
             }
         }
         _ready = true;

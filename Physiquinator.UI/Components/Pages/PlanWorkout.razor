@@ -15,6 +15,8 @@
 @inject ILogger<PlanWorkout> Logger
 @inject IJSRuntime JS
 @inject WorkoutTimerInterop TimerInterop
+@inject UserProfileService UserProfileService
+@inject WeightUnitService WeightUnitService
 
 <PageTitle>@PageTitleText</PageTitle>
 
@@ -25,6 +27,9 @@
 else if (_planNotFound)
 {
     <MudAlert Severity="Severity.Error">@("This workout plan was not found.")</MudAlert>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="@(() => Navigation.NavigateTo(AppRoutes.Home))">
+        @("Go to Home")
+    </MudButton>
 }
 else
 {
@@ -47,7 +52,7 @@ else
                                       Label="@("Plan name")"
                                       Placeholder="@("For example, Push day")"
                                       Required="true"
-                                      RequiredError="@("Plan name is required")"
+                                      RequiredError="@("Enter a plan name.")"
                                       Immediate="true"
                                       Class="plan-details-card__name-input"
                                       autocapitalize="words"
@@ -93,7 +98,6 @@ else
                         </div>
                         <div class="plan-empty-card__copy">
                             <span class="plan-empty-card__title">@("No exercises yet")</span>
-                            <span class="plan-empty-card__desc">@("Pick an exercise below, or add one with sets, rest, and type.")</span>
                         </div>
                         <MudButton Variant="Variant.Outlined"
                                    Class="plan-empty-card__btn"
@@ -128,7 +132,7 @@ else
                                Class="plan-add-exercise__btn"
                                ButtonType="ButtonType.Submit"
                                Disabled="@string.IsNullOrWhiteSpace(NewExerciseName)">
-                        @("Add")
+                        @("Add exercise")
                     </MudButton>
                 </form>
             </section>
@@ -259,7 +263,7 @@ else
             {
                 var confirmed = await DialogService.ConfirmAsync(
                     "Discard changes?",
-                    "You have unsaved changes to this plan. Leave without saving?",
+                    "You have unsaved changes. They will be lost.",
                     confirmText: "Discard",
                     confirmColor: Color.Error);
                 if (!confirmed)
@@ -299,7 +303,7 @@ else
             {
                 var confirmed = await DialogService.ConfirmAsync(
                     "Discard changes?",
-                    "You have unsaved changes to this plan. Leave without saving?",
+                    "You have unsaved changes. They will be lost.",
                     confirmText: "Discard",
                     confirmColor: Color.Error);
                 if (!confirmed) return;
@@ -407,6 +411,10 @@ else
             }
 
             ApplyExerciseSnapshot(updated, warnOnDuplicate: false);
+            if (updated.LogType == ExerciseLogType.BodyweightReps)
+            {
+                await PromptForBodyweightIfMissingAsync();
+            }
         }
         else if (isNew && insertAtEnd && Exercises.RemoveAll(e => e.Id == exercise.Id) > 0)
         {
@@ -415,6 +423,51 @@ else
             BumpSortable();
             ScheduleAutoSave();
         }
+    }
+
+    private bool _bodyweightPromptShown;
+
+    private async Task PromptForBodyweightIfMissingAsync()
+    {
+        if (_bodyweightPromptShown)
+            return;
+
+        var profile = UserProfileService.GetActiveProfile();
+        if (profile.BodyweightKg is > 0)
+            return;
+
+        var logs = await HistoryRepository.GetBodyweightLogsAsync(1);
+        if (logs.FirstOrDefault() is { BodyweightKg: > 0 })
+            return;
+
+        _bodyweightPromptShown = true;
+        var unitSuffix = ExerciseWeightFormatter.UnitSuffix(WeightUnitService.Current);
+        var parameters = new DialogParameters<BodyweightEditDialog>
+        {
+            { x => x.Title, "Set bodyweight" },
+            { x => x.Description, "Needed to calculate bodyweight exercise volume." },
+            { x => x.UnitSuffix, unitSuffix },
+            { x => x.ConfirmText, "Save" },
+            { x => x.CancelText, "Skip" }
+        };
+        var options = new DialogOptions
+        {
+            CloseButton = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            FullWidth = true
+        };
+        var dialog = await DialogService.ShowAsync<BodyweightEditDialog>("Set bodyweight", parameters, options);
+        var result = await dialog.Result;
+        if (result is not { Canceled: false, Data: double displayValue } || displayValue <= 0)
+            return;
+
+        var kg = Math.Round(ExerciseWeightFormatter.ToKg(displayValue, WeightUnitService.Current), 1, MidpointRounding.AwayFromZero);
+        if (kg <= 0)
+            return;
+
+        var today = DateOnly.FromDateTime(TimeProvider.GetLocalNow().Date);
+        await HistoryRepository.UpsertBodyweightLogAsync(today, kg);
+        UserProfileService.UpdateBodyweight(profile.Id, kg);
     }
 
     private void ApplyExerciseSnapshot(ExercisePlan updated, bool warnOnDuplicate = true)
@@ -540,7 +593,7 @@ else
         // form's validation state, so a blank name would create an unnamed plan.
         if (string.IsNullOrWhiteSpace(PlanName))
         {
-            Snackbar.Add("Give the plan a name before saving.", Severity.Warning);
+            Snackbar.Add("Before saving, enter a plan name.", Severity.Warning);
             return;
         }
 
@@ -551,7 +604,7 @@ else
         catch (Exception ex)
         {
             Logger.LogError(ex, "Plan save failed");
-            Snackbar.Add(string.Format("Could not save the plan: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not save the plan. Try again.", Severity.Error);
             return;
         }
 
@@ -601,7 +654,7 @@ else
         var name = removed.Name;
         var confirmed = await DialogService.ConfirmAsync(
             "Delete exercise",
-            string.Format("Delete '{0}' from this plan?", name),
+            string.Format("'{0}' will be removed from this plan.", name),
             confirmText: "Delete",
             confirmColor: Color.Error);
 
@@ -658,9 +711,9 @@ else
                 json);
             Snackbar.Add("Plan exported.", Severity.Success);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add(string.Format("Export failed: {0}", ex.Message), Severity.Error);
+            Snackbar.Add("Could not export the plan. Try again.", Severity.Error);
         }
     }
 }

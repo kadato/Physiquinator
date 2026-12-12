@@ -23,7 +23,7 @@ public sealed class UiFeedbackService(ISnackbar snackbar)
         _snackbar.Add(message, Severity.Error);
 
     public void Error(string action, Exception ex) =>
-        _snackbar.Add($"{action}: {ex.Message}", Severity.Error);
+        _snackbar.Add(action, Severity.Error);
 
     /// <summary>Shows a success snackbar with an Undo action that invokes the callback when clicked.</summary>
     public void SuccessWithUndo(string message, Func<Task> onUndo)

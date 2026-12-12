@@ -12,7 +12,7 @@
         <button type="button"
                 class="@btnDecClass"
                 @onclick="@(() => Adjust(-1))"
-                aria-label="@(string.Format("Decrease {0}", Label))">&#x2212;</button>
+                aria-label="@(string.IsNullOrWhiteSpace(Label) ? "Decrease value" : string.Format("Decrease {0}", Label))">&#x2212;</button>
         <div class="@valueSlotClass">
             <button @ref="_valueButtonRef"
                     type="button"
@@ -56,7 +56,7 @@
         <button type="button"
                 class="@btnIncClass"
                 @onclick="@(() => Adjust(1))"
-                aria-label="@(string.Format("Increase {0}", Label))">&#x2B;</button>
+                aria-label="@(string.IsNullOrWhiteSpace(Label) ? "Increase value" : string.Format("Increase {0}", Label))">&#x2B;</button>
     </div>;
 }
 
@@ -130,7 +130,7 @@ else
     private bool _jsInitialized;
 
     private string EditInputAriaLabel =>
-        string.IsNullOrWhiteSpace(Label) ? "Edit" : string.Format("Edit {0}", Label);
+        string.IsNullOrWhiteSpace(Label) ? "Edit value" : string.Format("Edit {0}", Label);
 
     /// <summary>
     /// The visible button text (value + unit) must be part of the accessible

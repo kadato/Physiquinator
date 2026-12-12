@@ -8,7 +8,7 @@
 <div class="compare-dialog">
     @if (SessionA == null || SessionB == null)
     {
-        <MudAlert Severity="Severity.Error">Sessions could not be loaded.</MudAlert>
+        <MudAlert Severity="Severity.Error">Sessions could not be loaded. Go back and pick two sessions.</MudAlert>
     }
     else
     {
@@ -49,12 +49,12 @@
 
         @if (_rows.Count == 0)
         {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">No exercises to compare.</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">No exercises to compare. Pick two sessions with logged sets.</MudText>
         }
         else
         {
             <div class="compare-table-wrap">
-                <table class="compare-table" aria-label="Exercise comparison">
+                <table class="compare-table">
                     <caption class="sr-only">Exercise comparison between session A and session B</caption>
                     <thead>
                         <tr>
@@ -63,7 +63,7 @@
                             <th scope="col">Best <span class="compare-table__subtle">@ExerciseWeightFormatter.UnitSuffix(WeightUnitService.Current)</span></th>
                             <th scope="col">Volume <span class="compare-table__subtle">@ExerciseWeightFormatter.UnitSuffix(WeightUnitService.Current)</span></th>
                             <th scope="col">Reps</th>
-                            <th scope="col" class="compare-table__delta-head">Delta</th>
+                            <th scope="col" class="compare-table__delta-head">Difference</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -72,13 +72,9 @@
                             <tr class="@(row.IsOnlyInOne ? "compare-table__row--single" : "")">
                                 <td class="compare-table__exercise">
                                     <span class="compare-table__exercise-name">@row.ExerciseName</span>
-                                    @if (row.IsOnlyInOne)
-                                    {
-                                        <span class="compare-table__only-badge">@(row.HasA ? "only in A" : "only in B")</span>
-                                    }
                                     @if (row.LogTypeA != row.LogTypeB)
                                     {
-                                        <span class="compare-table__type-hint" title="Log type differs between sessions">@FormatLogType(row.LogTypeA) vs @FormatLogType(row.LogTypeB)</span>
+                                        <span class="compare-table__type-hint">@FormatLogType(row.LogTypeA), @FormatLogType(row.LogTypeB)</span>
                                     }
                                 </td>
                                 <td>
@@ -132,7 +128,7 @@
                                     }
                                     else
                                     {
-                                        <span class="compare-delta @DeltaClass(row.VolumeDelta)" title="Volume delta">@FormatDeltaVolume(row.VolumeDelta)</span>
+                                        <span class="compare-delta @DeltaClass(row.VolumeDelta)">@FormatDeltaVolume(row.VolumeDelta)</span>
                                     }
                                 </td>
                             </tr>
@@ -141,9 +137,9 @@
                 </table>
             </div>
             <div class="compare-legend">
-                <span class="compare-legend__item"><i class="compare-legend__swatch compare-legend__swatch--positive"></i> increase</span>
-                <span class="compare-legend__item"><i class="compare-legend__swatch compare-legend__swatch--negative"></i> decrease</span>
-                <span class="compare-legend__item"><i class="compare-legend__swatch compare-legend__swatch--neutral"></i> no change</span>
+                <span class="compare-legend__item"><i class="compare-legend__swatch compare-legend__swatch--positive"></i> Increase</span>
+                <span class="compare-legend__item"><i class="compare-legend__swatch compare-legend__swatch--negative"></i> Decrease</span>
+                <span class="compare-legend__item"><i class="compare-legend__swatch compare-legend__swatch--neutral"></i> No change</span>
             </div>
         }
     }

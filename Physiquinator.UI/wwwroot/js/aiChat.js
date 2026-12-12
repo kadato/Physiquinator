@@ -18,7 +18,7 @@
             btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'ai-jump-latest';
-            btn.textContent = '↓ Latest';
+            btn.textContent = 'Latest';
             btn.setAttribute('aria-label', 'Jump to latest message');
             btn.addEventListener('click', function () { scrollToBottom(); });
             el.appendChild(btn);

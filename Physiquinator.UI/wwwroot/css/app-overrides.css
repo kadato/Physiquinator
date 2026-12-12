@@ -92,6 +92,7 @@ p, li, .mud-typography-body1, .mud-typography-body2 { text-wrap: pretty; line-he
 .mud-icon-button .mud-icon-root { font-size:20px !important; width:20px !important; height:20px !important; color:inherit; }
 .mud-icon-button.mud-icon-button-size-small { width:44px !important; height:44px !important; min-width:44px !important; min-height:44px !important; }
 .mud-icon-button.mud-icon-button-size-small .mud-icon-root { font-size:18px !important; width:18px !important; height:18px !important; }
+.mud-button-size-small { min-height: 44px !important; }
 .mud-icon-button.mud-icon-button-size-large .mud-icon-root { font-size:24px !important; width:24px !important; height:24px !important; }
 /* No-shadow material rule: kill MudBlazor's default soft elevation on buttons
    and papers. The plate pass later in this file re-adds hard offset shadows. */
@@ -165,7 +166,6 @@ p, li, .mud-typography-body1, .mud-typography-body2 { text-wrap: pretty; line-he
   transition: opacity 150ms ease, transform 90ms cubic-bezier(0.2, 0, 0, 1), box-shadow 90ms cubic-bezier(0.2, 0, 0, 1), background 120ms ease, border-color 120ms ease !important;
   overflow: hidden;
   box-shadow: var(--pl-plate-shadow-md) !important;
-  animation: fab-in 0.28s cubic-bezier(.19,1,.22,1) both;
 }
 .app-fab--secondary {
   background: var(--pl-chip-2) !important;
@@ -225,13 +225,6 @@ html[data-theme-mode="light"] .app-fab--secondary .mud-icon-root {
 }
 
 .app-fab:active { transform: translate(5px, 5px) !important; box-shadow: none !important; }
-/* The floating back button hides while the user scrolls down.
-   appHelpers.js toggles this class and restores it on scroll up. */
-html.app-fab-scroll-hidden .app-fab--back {
-  opacity: 0 !important;
-  transform: translateY(10px) !important;
-  pointer-events: none !important;
-}
 .app-fab .mud-icon-root { font-size:22px !important; width:22px !important; height:22px !important; color:inherit; }
 .app-fab--mini { width:48px !important; min-width:48px !important; max-width:48px !important; height:48px !important; min-height:48px !important; }
 .app-fab--extended { width:auto !important; min-width:48px !important; max-width:none !important; padding:0 16px !important; }
@@ -398,7 +391,7 @@ html.app-ime-open .workout-undo-fab {
   align-items: center !important;
   justify-content: center !important;
   cursor: pointer !important;
-  transition: all 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 .workout-undo-fab:hover {
   background: var(--pl-chip) !important;
@@ -417,7 +410,7 @@ html.app-ime-open .workout-undo-fab {
   min-width: 48px !important;
   max-width: calc(100vw - 32px) !important;
   height: 48px !important;
-  padding: 0 14px !important;
+  padding: 0 8px 0 14px !important;
   gap: 8px !important;
   justify-content: flex-start !important;
   font-family: var(--font-display) !important;
@@ -434,14 +427,19 @@ html.app-ime-open .workout-undo-fab {
   max-width: 52vw !important;
 }
 .workout-undo-toast__action {
-  font-size: 12px !important;
+  font-size: 11px !important;
   font-weight: 900 !important;
   letter-spacing: 0.12em !important;
   text-transform: uppercase !important;
-  color: var(--pl-yellow) !important;
-  border-left: 1.5px solid var(--pl-hairline-strong) !important;
-  padding-left: 8px !important;
-  margin-left: 2px !important;
+  line-height: 1 !important;
+  color: var(--pl-volt-fg) !important;
+  background: var(--pl-volt-fill) !important;
+  border: 1.5px solid var(--pl-volt-edge) !important;
+  border-radius: var(--radius) !important;
+  padding: 7px 12px !important;
+  margin-left: 6px !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
 }
 .page-header, .home-header {
   display: flex !important;
@@ -481,25 +479,20 @@ html.app-ime-open .workout-undo-fab {
   min-height: 44px !important;
   flex-grow: 0 !important;
   padding: 8px 12px !important;
-  background: var(--pl-volt-fill) !important;
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--pl-volt-fill) 88%, #FFFFFF) 0%,
-    var(--pl-volt-fill) 56%,
-    color-mix(in srgb, var(--pl-volt-fill) 92%, #000000) 100%
-  ) !important;
-  border: 1.5px solid var(--pl-volt-edge) !important;
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
   border-radius: var(--radius) !important;
   font-family: var(--font-display) !important;
-  font-size: clamp(16px, 4.8vw, 22px) !important;
+  font-size: 22px !important;
   font-weight: 900 !important;
   letter-spacing: 0.02em !important;
   line-height: 1.15 !important;
   text-transform: uppercase !important;
-  color: var(--pl-volt-fg) !important;
+  color: var(--pl-ink) !important;
   margin: 0 !important;
   box-sizing: border-box !important;
-  box-shadow: 5px 5px 0 var(--pl-plate-shadow-color) !important;
+  box-shadow: none !important;
 }
 .home-header .home-header__title {
   font-size: 22px !important;
@@ -531,7 +524,6 @@ h1:focus-visible,
   background: var(--pl-chip) !important;
   border-color: var(--pl-yellow) !important;
 }
-@keyframes fab-in { from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:translateY(0)} }
 .home-page { display:flex; flex-direction:column; gap:16px; }
 .app-fab-page-padding {
   padding-bottom: 96px !important;
@@ -647,7 +639,18 @@ html[data-theme-mode="light"] .stat-card:nth-child(4) .stat-card__value {
 }
 
 .stat-card__value--date { font-size:1.375rem !important; font-family:var(--font-display) !important; letter-spacing:0.02em; font-weight:800; }
-.stat-card__value--name { font-size:1rem !important; font-family:var(--font-display) !important; letter-spacing:0.02em; font-weight:800; line-height:1.2; }
+.stat-card__value--name {
+  font-size: 1rem !important;
+  font-family: var(--font-display) !important;
+  letter-spacing: 0.02em;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-overflow: clip;
+  min-width: 0;
+}
 .stat-card__label {
   display: grid;
   place-items: center;
@@ -670,14 +673,14 @@ html[data-theme-mode="light"] .stat-card__label {
 .home-hero.mud-paper {
   position: relative;
   padding: 16px !important;
-  border: 1.5px solid var(--pl-volt-fill) !important;
+  border: 1.5px solid var(--pl-hairline-strong) !important;
   border-radius: var(--radius) !important;
   background: color-mix(in srgb, var(--pl-yellow) 8%, var(--pl-chip)) !important;
   box-shadow: none !important;
   overflow: hidden;
 }
-.home-hero__label { display:inline-flex; align-items:center; gap:6px; font-family:var(--font-mono); font-size:0.6875rem; font-weight:800; letter-spacing:0.14em; text-transform:uppercase; color:var(--pl-volt-fg); background:var(--pl-volt-fill); padding:4px 8px; border-radius:var(--radius); border:1px solid var(--pl-volt-edge); box-shadow:var(--pl-plate-shadow-sm); }
-.home-hero__dot { width:7px; height:7px; border-radius:50%; background:var(--pl-volt-fg); }
+.home-hero__label { display:inline-flex; align-items:center; gap:6px; font-family:var(--font-mono); font-size:0.6875rem; font-weight:800; letter-spacing:0.14em; text-transform:uppercase; color:var(--pl-ink); background:var(--pl-chip-2); padding:4px 8px; border-radius:var(--radius); border:1px solid var(--pl-hairline-strong); box-shadow:var(--pl-plate-shadow-sm); }
+.home-hero__dot { width:7px; height:7px; border-radius:50%; background:var(--pl-yellow); }
 .home-hero__title { font-family:var(--font-display) !important; font-size:22px !important; font-weight:800 !important; letter-spacing:0.02em !important; text-transform:uppercase !important; margin:8px 0 12px !important; color:var(--pl-ink); }
 .home-hero__continue.mud-button-root { min-height:44px !important; border-radius:var(--radius) !important; font-family:var(--font-mono) !important; font-size:0.6875rem !important; letter-spacing:0.12em !important; text-transform:uppercase !important; font-weight:800 !important; background:var(--pl-volt-fill) !important; color:var(--pl-volt-fg) !important; border:1.5px solid var(--pl-volt-edge) !important; }
 .home-hero__discard.mud-icon-button { position:absolute !important; top:8px !important; right:8px !important; width:44px !important; height:44px !important; border-radius:var(--radius) !important; border:var(--hairline) !important; background:var(--pl-chip) !important; color:var(--pl-error) !important; }
@@ -749,11 +752,11 @@ button.heatmap-cell.heatmap-today.heatmap-selected { box-shadow:inset 0 0 0 2.5p
   .activity-heatmap { --heatmap-cell-size:28px; --heatmap-gap:4px; }
   .history-stats { gap:12px; margin-top:4px; }
   .history-stats .stat-card.mud-paper { min-height:110px; }
-  .history-stats .stat-card__value { font-size:28px !important; line-height:1 !important; }
-  .history-stats .stat-card__label { font-size:12px !important; letter-spacing:0.08em !important; }
-  .history-stats:has(.stat-card:nth-child(3):last-child) .stat-card__value { font-size:28px !important; }
+  .history-stats .stat-card__value { font-size:22px !important; line-height:1 !important; }
+  .history-stats .stat-card__label { font-size:11px !important; letter-spacing:0.08em !important; }
+  .history-stats:has(.stat-card:nth-child(3):last-child) .stat-card__value { font-size:22px !important; }
 }
-.plan-card.mud-card { width:100%; overflow:hidden; border:var(--hairline) !important; border-radius:var(--radius) !important; background:var(--pl-chip) !important; box-shadow:none !important; position:relative; }
+.plan-card.mud-card { width:100%; overflow:hidden; border:var(--hairline-strong) !important; border-radius:var(--radius) !important; background:var(--pl-chip) !important; box-shadow:var(--pl-plate-shadow-md) !important; position:relative; }
 .plan-card__content { padding:10px 12px !important; display:flex; flex-direction:column; gap:8px; }
 .plan-card__row { display:flex; align-items:center; justify-content:flex-start !important; gap:8px; }
 /* The info block carries flex-grow so the actions pin right without
@@ -765,11 +768,10 @@ button.heatmap-cell.heatmap-today.heatmap-selected { box-shadow:inset 0 0 0 2.5p
 .plan-card-name { font-family:var(--font-display) !important; font-weight:900 !important; font-size:18px !important; letter-spacing:-0.015em !important; text-transform:uppercase !important; overflow:hidden; word-break:break-word; white-space:normal; flex:1; }
 .plan-card__actions { display:flex; align-items:center; gap:4px; flex-shrink:0; }
 .plan-card__actions .mud-icon-button { width:44px !important; height:44px !important; min-width:44px !important; min-height:44px !important; border-radius:var(--radius) !important; border:var(--hairline) !important; background:var(--pl-chip) !important; }
-/* The START play control is the card's one primary action. MudBlazor emits
-   mud-button-filled-* classes here, not mud-icon-button-color-*, so target the
-   explicit class and pin accent colors for AA contrast in both themes. */
+/* The START play control is the accent plate on each plan card. */
 .plan-card__actions .mud-icon-button.plan-card__start,
-.plan-card__actions .mud-icon-button.plan-card__start:hover { background:var(--pl-accent-bg) !important; color:var(--pl-accent-fg) !important; border:1px solid var(--pl-accent-bg) !important; }
+.plan-card__actions .mud-icon-button.plan-card__start:hover { background:var(--pl-volt-fill) !important; color:var(--pl-volt-fg) !important; border:1.5px solid var(--pl-volt-edge) !important; }
+.plan-card__actions .mud-icon-button.plan-card__start .mud-icon-root { color:var(--pl-volt-fg) !important; fill:var(--pl-volt-fg) !important; }
 .plan-card__meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .plan-card__load-dots { display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
 .load-dot { width:14px; height:14px; border-radius:50%; border:var(--hairline); display:inline-grid; place-items:center; font-family:var(--font-mono); font-size:0.4375rem; font-weight:700; line-height:1; position:relative; }
@@ -982,9 +984,9 @@ html[data-theme-mode="light"] .history-action-btn--chevron {
   font-kerning: none;
   font-variant-ligatures: none;
   font-synthesis: none;
-  font-size: clamp(7rem, 30vw, 10.5rem) !important;
-  font-size: clamp(112px, round(30vw, 11px), 168px) !important;
-  line-height: 0.82 !important;
+  font-size: clamp(4.8rem, 20vw, 6.8rem) !important;
+  font-size: clamp(77px, round(20vw, 11px), 110px) !important;
+  line-height: 0.88 !important;
   letter-spacing: -0.04em;
   color: var(--pl-ink) !important;
   text-shadow: none !important;
@@ -1001,10 +1003,15 @@ html[data-theme-mode="dark"] .rest-timer-digits {
 .rest-timer-digits--urgent {
   color: var(--pl-err-text) !important;
   text-shadow: none !important;
+  animation: rest-urgent-pulse 1.2s ease-in-out infinite;
+}
+@keyframes rest-urgent-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 .rest-timer-unit { display:inline-flex; justify-content:center; align-items:center; width:1ch; min-width:1ch; max-width:1ch; text-align:center; letter-spacing:0; font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; font-kerning:none; }
 .rest-timer-separator { display:inline-flex !important; flex-direction:column !important; justify-content:center !important; align-items:center !important; gap:14px !important; margin:0 14px !important; vertical-align:middle !important; height:auto !important; }
-.timer-dot { display:block !important; width:16px !important; height:16px !important; background:currentColor !important; border-radius:3px !important; opacity:0.95 !important; }
+.timer-dot { display:block !important; width:16px !important; height:16px !important; background:currentColor !important; border-radius:0 !important; opacity:0.95 !important; }
 .rest-timer-controls {
   width: 100%;
   padding: 6px 12px 14px;
@@ -1105,7 +1112,7 @@ html[data-theme-mode="dark"] .rest-timer-icon-btn--skip .mud-icon-root {
 }
 .rest-timer-controls .mud-icon-button { width:100% !important; min-width:0 !important; height:48px !important; border-radius:var(--radius) !important; border:1.5px solid var(--pl-ink-border) !important; background: var(--pl-chip) !important; color:var(--pl-ink) !important; box-shadow:2px 2px 0 var(--pl-plate-shadow-color) !important; }
 .rest-timer-controls .mud-icon-button[aria-label*="Pause"] { background:color-mix(in srgb, var(--pl-amber) 25%, var(--pl-chip)) !important; border-color:var(--pl-warn-text) !important; color:var(--pl-ink) !important; }
-.rest-timer-controls .mud-button { height:48px !important; width:100% !important; min-width:0 !important; flex:1 1 0 !important; border-radius:var(--radius) !important; font-family:var(--font-mono) !important; font-size:0.8125rem !important; font-weight:700 !important; letter-spacing:0.12em !important; text-transform:uppercase !important; border:1.5px solid var(--pl-ink-border) !important; box-shadow:2px 2px 0 var(--pl-plate-shadow-color) !important; }
+.rest-timer-controls .mud-button { height:48px !important; width:100% !important; min-width:0 !important; flex:1 1 0 !important; border-radius:var(--radius) !important; font-family:var(--font-mono) !important; font-size:11px !important; font-weight:700 !important; letter-spacing:0.12em !important; text-transform:uppercase !important; border:1.5px solid var(--pl-ink-border) !important; box-shadow:2px 2px 0 var(--pl-plate-shadow-color) !important; }
 .rest-timer-edge-track { flex-shrink:0; height:8px; margin:0; background:var(--pl-chip-2); border-top:1.5px solid var(--pl-ink-border); position:relative; overflow:hidden; }
 .rest-timer-edge-fill { width:100%; height:100%; background:var(--pl-volt-fill); border-radius:0; transform:scaleX(0); transform-origin:left; will-change:transform; transition: transform 1s linear; }
 html[data-theme-mode="dark"] .rest-timer-edge-fill { background: var(--pl-yellow); }
@@ -1593,7 +1600,7 @@ html[data-theme-mode="light"] .mud-chip.mud-chip-color-error {
   }
   .exercise-progress-chart .settings-card__title,
   .bodyweight-chart-panel .settings-card__title {
-    font-size: 15px !important;
+    font-size: 16px !important;
     line-height: 1.2 !important;
   }
 }
@@ -1725,7 +1732,7 @@ textarea { font-size:max(16px, 1em); }
   min-height: 38px !important;
   padding: 6px 12px !important;
   border-bottom: 1px solid var(--pl-hairline);
-  transition: all 100ms ease !important;
+  transition: background-color 100ms ease, color 100ms ease !important;
   box-sizing: border-box !important;
   max-width: 100% !important;
   min-width: 0 !important;
@@ -1933,7 +1940,7 @@ html.app-ime-open .mud-dialog {
 }
 .dialog-header-bar__title {
   font-family: var(--font-display) !important;
-  font-size: 1.0625rem !important;
+  font-size: 18px !important;
   font-weight: 900 !important;
   letter-spacing: 0.02em !important;
   text-transform: uppercase !important;
@@ -1946,7 +1953,7 @@ html.app-ime-open .mud-dialog {
 }
 .mud-dialog-title .mud-typography-h6 {
   font-family: var(--font-display) !important;
-  font-size: 1.0625rem !important;
+  font-size: 18px !important;
   font-weight: 900 !important;
   letter-spacing: 0.02em !important;
   text-transform: uppercase !important;
@@ -2024,17 +2031,17 @@ html:has(.mud-dialog) .app-fab:not(.dialog-fab),
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: 36px !important;
-  height: 36px !important;
-  min-width: 36px !important;
-  min-height: 36px !important;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
   border-radius: var(--radius) !important;
   border: var(--hairline-strong) !important;
   background: var(--pl-chip) !important;
   color: var(--pl-ink) !important;
   cursor: pointer !important;
   box-shadow: none !important;
-  transition: all 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
   box-sizing: border-box;
 }
 .modal-close-btn:hover {
@@ -2137,7 +2144,7 @@ html[data-theme-mode="dark"] .dialog-title-icon-box--success .mud-icon-root {
   border: 1.5px solid var(--pl-volt-edge) !important;
   border-radius: var(--radius);
   cursor: pointer;
-  transition: all 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, filter 120ms ease, opacity 120ms ease;
 }
 .plan-sheet-save-btn:hover:not(:disabled) {
   filter: brightness(1.1);
@@ -2165,8 +2172,8 @@ html[data-theme-mode="dark"] .dialog-title-icon-box--success .mud-icon-root {
   border: 1.5px solid var(--pl-ink-border) !important;
   border-radius: var(--radius) !important;
   font-family: var(--font-display) !important;
-  font-size: 15px !important;
-  font-weight: 900 !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
   letter-spacing: 0.05em !important;
   line-height: 1.2 !important;
   text-transform: uppercase !important;
@@ -2208,8 +2215,8 @@ html[data-theme-mode="dark"] .dialog-title-icon-box--success .mud-icon-root {
   border: 1.5px solid var(--pl-ink-border) !important;
   border-radius: var(--radius) !important;
   font-family: var(--font-display) !important;
-  font-size: 15px !important;
-  font-weight: 900 !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
   letter-spacing: 0.05em !important;
   line-height: 1.2 !important;
   text-transform: uppercase !important;
@@ -2218,7 +2225,7 @@ html[data-theme-mode="dark"] .dialog-title-icon-box--success .mud-icon-root {
   box-shadow: var(--pl-plate-shadow-sm) !important;
 }
 
-/* Section titles pair a 15px label with an icon. The icon matches the
+/* Section titles pair an 18px label with an icon. The icon matches the
    text cap-height (16px) so the row reads as one aligned stamp. */
 .section-plate-title .mud-icon-root,
 .history-section-header__title .mud-icon-root {
@@ -2326,7 +2333,7 @@ button.plan-card__start,
   background: var(--pl-volt-fill) !important;
   background-color: var(--pl-volt-fill) !important;
   color: var(--pl-volt-fg) !important;
-  border: 1.5px solid var(--pl-ink-border) !important;
+  border: 1.5px solid var(--pl-volt-edge) !important;
   border-radius: var(--radius) !important;
   box-shadow: var(--pl-plate-shadow-sm) !important;
 }
@@ -2338,8 +2345,9 @@ button.plan-card__start,
 }
 .plan-card__start:hover,
 .plan-card-icon-btn.plan-card__start:hover {
-  filter: brightness(1.12) !important;
-  background-color: var(--pl-yellow) !important;
+  background-color: var(--pl-volt-fill) !important;
+  border-color: var(--pl-volt-edge) !important;
+  color: var(--pl-volt-fg) !important;
 }
 
 /* Rest Timer Panel & Controls */
@@ -2356,7 +2364,7 @@ button.plan-card__start,
   background: var(--pl-chip-2);
   color: var(--pl-ink);
   cursor: pointer;
-  transition: all 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 .rest-timer-icon-btn:hover {
   background: color-mix(in srgb, var(--pl-yellow) 10%, var(--pl-chip-2));
@@ -2368,7 +2376,7 @@ button.plan-card__start,
 /* Title must stay on one line: 10 glyphs x 0.6em advance + tracking has to fit
    the narrowest supported panel (~256px at 320px viewport), hence 11vw max. */
 .rest-timer-display--complete { min-height:clamp(4rem,18vw,5.8rem) !important; display:flex !important; align-items:center; justify-content:center; min-width:0; }
-.rest-timer-complete-content { display:flex; align-items:center; justify-content:center; width:100%; min-width:0; padding:10px 16px; box-sizing:border-box; animation:rest-complete-bounce 350ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.rest-timer-complete-content { display:flex; align-items:center; justify-content:center; width:100%; min-width:0; padding:10px 16px; box-sizing:border-box; }
 .rest-timer-complete-icon-box {
   display: inline-grid !important;
   place-items: center;
@@ -2388,7 +2396,7 @@ button.plan-card__start,
   color: var(--pl-paper) !important;
   fill: var(--pl-paper) !important;
 }
-.rest-timer-complete-title { font-family:'Departure Mono','JetBrains Mono',monospace; font-size:clamp(26px, 7.8vw, 66px); font-weight:900; letter-spacing:0.015em; line-height:1; color:var(--pl-ok-text); text-align:center; white-space:normal; overflow-wrap:anywhere; max-width:100%; min-width:0; }
+.rest-timer-complete-title { font-family:'Departure Mono','JetBrains Mono',monospace; font-size:clamp(33px, round(8vw, 11px), 66px); font-weight:900; letter-spacing:0.015em; line-height:1; color:var(--pl-ok-text); text-align:center; white-space:normal; overflow-wrap:anywhere; max-width:100%; min-width:0; }
 .rest-timer-complete-subtitle { font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:var(--pl-stone); text-align:center; max-width:100%; }
 @media (max-width: 360px) {
   .rest-timer-complete-content { padding:8px 10px; }
@@ -2517,7 +2525,7 @@ html[data-theme-mode="dark"] .plan-empty-card__icon {
 }
 .plan-empty-card__title {
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
   color: var(--pl-ink);
   line-height: 1.25;
@@ -2675,7 +2683,7 @@ body:has(.mud-dialog) .app-main-scroll::-webkit-scrollbar,
   display:flex; flex-direction:column; gap:10px;
 }
 .bodyweight-panel__header { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:nowrap; }
-.bodyweight-panel__title { font-family:var(--font-display) !important; font-size:15px !important; font-weight:900 !important; letter-spacing:0.05em !important; text-transform:uppercase !important; margin:0 !important; color:var(--pl-ink); }
+.bodyweight-panel__title { font-family:var(--font-display) !important; font-size:18px !important; font-weight:800 !important; letter-spacing:0.05em !important; text-transform:uppercase !important; margin:0 !important; color:var(--pl-ink); }
 .bodyweight-panel__latest-row {
   display: flex;
   align-items: center;
@@ -2759,7 +2767,7 @@ body:has(.mud-dialog) .app-main-scroll::-webkit-scrollbar,
   .bodyweight-log-row .set-metric-stepper__input--compact {
     height: 48px !important;
     min-height: 48px !important;
-    font-size: 19px !important;
+    font-size: 18px !important;
   }
 }
 .bodyweight-log-row__log-btn {
@@ -2896,7 +2904,7 @@ html[data-theme-mode="dark"] .share-card__footer { border-top-color: var(--pl-ha
 .history-detail-plan-warmup { display:inline-flex; align-items:center; margin-left:4px; padding:0 4px; border-radius:var(--radius); font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; background:color-mix(in srgb, var(--pl-amber) 20%, transparent); color:var(--pl-warn-text); border:1px solid color-mix(in srgb, var(--pl-warn-text) 50%, transparent); vertical-align:middle; }
 .history-infinite-scroll-loading { display:flex; justify-content:center; padding:12px; }
 .history-infinite-scroll-sentinel { height:1px; width:100%; }
-.history-detail-table__input { width:100%; max-width:64px; height:36px; min-height:36px; padding:2px 6px; font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; border:var(--hairline-strong); border-radius:var(--radius); background:var(--pl-chip); color:var(--pl-ink); box-sizing:border-box; text-align:right; }
+.history-detail-table__input { width:100%; max-width:64px; height:36px; min-height:36px; padding:2px 6px; font-family:var(--font-mono); font-size:16px; font-weight:700; border:var(--hairline-strong); border-radius:var(--radius); background:var(--pl-chip); color:var(--pl-ink); box-sizing:border-box; text-align:right; }
 @media (pointer: coarse), (max-width: 768px) {
   /* 16px stops iOS zoom. 44px keeps the inline edit target thumb-sized. */
   .history-detail-table__input { font-size:16px !important; height:44px !important; min-height:44px !important; }
@@ -2917,11 +2925,11 @@ html[data-theme-mode="dark"] .share-card__footer { border-top-color: var(--pl-ha
 /* Plan Exercise List and Rows */
 .plan-exercise-list { display:flex; flex-direction:column; gap:8px; width:100%; min-width:0; }
 .plan-exercise-group { border:1.5px solid var(--pl-hairline-strong); margin-bottom:4px; background:var(--pl-chip); overflow:hidden; border-radius:var(--radius); }
-.plan-exercise-group--superset { border-left:3px solid var(--pl-cyan); }
-.plan-exercise-group[data-group="A"] { border-left-color: var(--pl-cyan); }
-.plan-exercise-group[data-group="B"] { border-left-color: var(--pl-plate-red); }
-.plan-exercise-group[data-group="C"] { border-left-color: var(--pl-plate-blue); }
-.plan-exercise-group[data-group="D"] { border-left-color: var(--pl-plate-gold); }
+.plan-exercise-group--superset { box-shadow: inset 0 0 0 2px var(--pl-cyan); }
+.plan-exercise-group[data-group="A"] { box-shadow: inset 0 0 0 2px var(--pl-cyan); }
+.plan-exercise-group[data-group="B"] { box-shadow: inset 0 0 0 2px var(--pl-plate-red); }
+.plan-exercise-group[data-group="C"] { box-shadow: inset 0 0 0 2px var(--pl-plate-blue); }
+.plan-exercise-group[data-group="D"] { box-shadow: inset 0 0 0 2px var(--pl-plate-gold); }
 .plan-exercise-group__header { padding:6px 12px; background:var(--pl-chip-2); border-bottom:1px solid var(--pl-hairline); font-family:var(--font-mono); font-size:11px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--pl-ink); display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .plan-exercise-group__count { color:var(--pl-stone); font-weight:700; }
 .plan-exercise-group .plan-exercise-row { border:none !important; border-radius:0 !important; margin:0 !important; box-shadow:none !important; }
@@ -3123,7 +3131,7 @@ html[data-theme-mode="dark"] .share-card__footer { border-top-color: var(--pl-ha
 .plan-card--chosen {
   border-color: var(--pl-yellow) !important;
   background: color-mix(in srgb, var(--pl-yellow) 13%, var(--pl-chip)) !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.12) !important;
+  box-shadow: var(--pl-plate-shadow-md) !important;
 }
 
 .plan-exercise-row--drag,
@@ -3134,7 +3142,7 @@ html[data-theme-mode="dark"] .share-card__footer { border-top-color: var(--pl-ha
   transform: rotate(0.7deg) scale(1.02);
   border-color: var(--pl-yellow) !important;
   background: var(--pl-chip) !important;
-  box-shadow: 0 12px 24px rgba(0,0,0,0.20), 0 4px 8px rgba(0,0,0,0.14) !important;
+  box-shadow: var(--pl-plate-shadow-lg) !important;
   z-index: 1200;
 }
 
@@ -3352,7 +3360,7 @@ html[data-theme-mode="dark"] .set-progress-pill--completed { color:#10111A !impo
   border-radius: var(--radius);
   background: var(--pl-chip-2);
   border: 1.5px solid var(--pl-hairline-strong);
-  transition: all 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   color: var(--pl-ink);
 }
 .settings-panel__icon .mud-icon-root {
@@ -3409,7 +3417,7 @@ html[data-theme-mode="dark"] .settings-card__icon {
   color: var(--pl-cyan) !important;
 }
 .settings-panel__text { display:flex; flex-direction:column; gap:2px; min-width:0; flex:1 1 auto; max-width:100%; overflow:hidden; }
-.settings-panel__title { font-family:var(--font-display); font-size:1rem; font-weight:800; letter-spacing:0.02em; text-transform:uppercase; color:var(--pl-ink); line-height:1.2; overflow-wrap:break-word; word-break:break-word; white-space:normal !important; }
+.settings-panel__title { font-family:var(--font-display); font-size:18px; font-weight:800; letter-spacing:0.02em; text-transform:uppercase; color:var(--pl-ink); line-height:1.2; overflow-wrap:break-word; word-break:break-word; white-space:normal !important; }
 .settings-panel__subtitle { font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--pl-stone); line-height:1.35; white-space:normal !important; overflow-wrap:break-word !important; word-break:break-word !important; }
 html[data-theme-mode="light"] .settings-panel__subtitle { color: var(--pl-ink-2); }
 html[data-theme-mode="light"] .settings-tab { color: var(--pl-ink-2); }
@@ -3429,7 +3437,7 @@ html[data-theme-mode="light"] .mud-text-secondary { color: var(--pl-ink-2) !impo
 .ai-bridge-action-btn.mud-button-root { height:44px !important; min-height:44px !important; }
 .settings-local-banner { border:var(--hairline) !important; background:color-mix(in srgb, var(--pl-success) 8%, var(--pl-chip)) !important; }
 .settings-schedule-days { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:3px; margin-top:4px; }
-.settings-schedule-day { display:grid; place-items:center; height:44px; border:var(--hairline); border-radius:var(--radius); background:var(--pl-chip-2); color:var(--pl-stone); font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; cursor:pointer; transition:transform 90ms cubic-bezier(0.2, 0, 0, 1), box-shadow 90ms cubic-bezier(0.2, 0, 0, 1), border-color 120ms ease, color 120ms ease, background 120ms ease !important; user-select:none; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+.settings-schedule-day { display:grid; place-items:center; height:44px; border:var(--hairline); border-radius:var(--radius); background:var(--pl-chip-2); color:var(--pl-stone); font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; cursor:pointer; transition:transform 90ms cubic-bezier(0.2, 0, 0, 1), box-shadow 90ms cubic-bezier(0.2, 0, 0, 1), border-color 120ms ease, color 120ms ease, background 120ms ease !important; user-select:none; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .settings-schedule-day:hover { border-color:var(--pl-hairline-strong); color:var(--pl-ink); background:var(--pl-chip-2); }
 .settings-schedule-day:active { transform: translate(1px, 1px); }
 .settings-schedule-day[aria-pressed="true"] { background:var(--pl-accent-bg) !important; color:var(--pl-accent-fg) !important; border-color:var(--pl-ink) !important; font-weight:900 !important; box-shadow: var(--pl-plate-shadow-sm) !important; }
@@ -3463,7 +3471,7 @@ html[data-theme-mode="light"] .mud-text-secondary { color: var(--pl-ink-2) !impo
 .history-select-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; border:var(--hairline-strong) !important; border-radius:var(--radius) !important; background:var(--pl-chip-2) !important; margin-bottom:8px; flex-wrap:wrap; }
 .history-select-bar__left, .history-select-bar__right { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
 .history-select-bar__count { font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--pl-ink); }
-.history-select-bar__btn { display:inline-flex; align-items:center; gap:6px; height:44px; min-height:44px; padding:0 12px; font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; border:var(--hairline); border-radius:var(--radius); background:var(--pl-chip-2); color:var(--pl-ink); cursor:pointer; transition:transform 90ms cubic-bezier(0.2, 0, 0, 1), box-shadow 90ms ease, background 120ms ease, border-color 120ms ease, color 120ms ease !important; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+.history-select-bar__btn { display:inline-flex; align-items:center; gap:6px; height:44px; min-height:44px; padding:0 12px; font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; border:var(--hairline); border-radius:var(--radius); background:var(--pl-chip-2); color:var(--pl-ink); cursor:pointer; transition:transform 90ms cubic-bezier(0.2, 0, 0, 1), box-shadow 90ms ease, background 120ms ease, border-color 120ms ease, color 120ms ease !important; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .history-select-bar__btn:hover { background:var(--pl-chip-2); border-color:var(--pl-ink); }
 .history-select-bar__btn:active:not(:disabled) { transform: translate(1px, 1px); }
 .history-select-bar__btn--delete { color:var(--pl-err-text) !important; border-color:color-mix(in srgb, var(--pl-err-text) 45%, transparent) !important; }
@@ -3501,7 +3509,7 @@ html[data-theme-mode="dark"] .history-session-card--selected { border-color:var(
 .exercise-progress-date__pr-icon.mud-icon-root { font-size:14px !important; width:14px !important; height:14px !important; color:var(--pl-warn-text) !important; fill:var(--pl-warn-text) !important; line-height:1 !important; }
 html[data-theme-mode="dark"] .exercise-progress-date__pr { background:color-mix(in srgb, var(--pl-yellow) 14%, transparent); border-color:color-mix(in srgb, var(--pl-yellow) 40%, transparent); }
 html[data-theme-mode="dark"] .exercise-progress-date__pr-icon.mud-icon-root { color:var(--pl-yellow) !important; fill:var(--pl-yellow) !important; }
-.infinite-table-row--pr { box-shadow:inset 3px 0 0 var(--pl-yellow) !important; background:color-mix(in srgb, var(--pl-yellow) 6%, var(--pl-chip-2)) !important; }
+.infinite-table-row--pr { box-shadow:inset 0 0 0 2px var(--pl-yellow) !important; background:color-mix(in srgb, var(--pl-yellow) 6%, var(--pl-chip-2)) !important; }
 
 /* Exercise progress chart. Clean padding on mobile. */
 .exercise-progress-chart { overflow:hidden !important; }
@@ -3517,7 +3525,7 @@ html[data-theme-mode="dark"] .exercise-progress-date__pr-icon.mud-icon-root { co
 }
 @media (max-width:360px) {
   .exercise-metric-tabs { gap:6px; padding:5px; }
-  .exercise-metric-tab { font-size:0.65625rem; letter-spacing:0.03em; padding:0 4px; }
+  .exercise-metric-tab { font-size:0.6875rem; letter-spacing:0.08em; padding:0 4px; font-weight:700; }
 }
 
 /* Infinite Table List. One compact density shared by the session sets table,
@@ -3572,7 +3580,7 @@ html[data-theme-mode="dark"] .exercise-progress-date__pr-icon.mud-icon-root { co
 
 /* Progress Exercise Grid */
 .progress-exercise-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:8px; margin-top:8px; }
-.progress-exercise-card { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:10px 12px; min-height:44px; border:var(--hairline); border-radius:var(--radius); background:var(--pl-chip-2); color:var(--pl-ink); cursor:pointer; text-align:left; transition:all 120ms ease; }
+.progress-exercise-card { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:10px 12px; min-height:44px; border:var(--hairline); border-radius:var(--radius); background:var(--pl-chip-2); color:var(--pl-ink); cursor:pointer; text-align:left; transition:transform 120ms ease, background-color 120ms ease, border-color 120ms ease, color 120ms ease; }
 .progress-exercise-card:hover { background:var(--pl-chip); border-color:var(--pl-ink); }
 .progress-exercise-card__name { font-family:var(--font-body); font-size:0.875rem; font-weight:600; line-height:1.2; }
 .progress-exercise-card__chevron { color:var(--pl-stone); flex-shrink:0; }
@@ -3695,9 +3703,9 @@ html.app-ime-open .ai-chat-view--dialog {
 .heatmap-legend { display:flex; flex-wrap:wrap; align-items:center; column-gap:12px; row-gap:4px; }
 .hm-key { display:inline-flex; align-items:center; gap:5px; }
 .hm-glyph { display:inline-block; width:10px; height:10px; flex-shrink:0; border-radius:var(--radius); }
-.hm-glyph--today { border-radius:50%; border:2px solid var(--pl-volt-fill); background:transparent; box-shadow:0 0 0 1px var(--pl-paper); }
+.hm-glyph--today { border-radius:0; border:0; background:transparent; box-shadow:inset 0 0 0 2px var(--pl-volt-fill), 0 0 0 1px var(--pl-paper); }
 .hm-glyph--scheduled { border:1.5px dashed var(--pl-stone-2); background:var(--pl-paper-2); }
-.hm-glyph--missed { border:1.5px solid var(--pl-stone-2); background:repeating-linear-gradient(-45deg, transparent 0 2px, color-mix(in srgb, var(--pl-stone-2) 20%, transparent) 2px 6px); }
+.hm-glyph--missed { border:1.5px solid var(--pl-stone-2); background:repeating-linear-gradient(-45deg, transparent 0 2px, color-mix(in srgb, var(--pl-stone-2) 34%, transparent) 2px 5px); }
 
 .mono-token { font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; color:var(--pl-stone); }
 
@@ -3769,11 +3777,11 @@ html body span.rest-timer-complete-title {
   font-family: 'Departure Mono', 'JetBrains Mono', monospace !important;
 }
 
-/* AI chat markdown uses a proportional stack for readability.
-   Timer and stat values stay mono per DESIGN.md. Code stays mono. */
+/* AI chat markdown uses the one family (var(--font-body)) per DESIGN.md.
+   Timer and stat values stay mono. Code stays mono. */
 .ai-msg--assistant .markdown-body,
 .ai-msg--assistant .ai-msg__content {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+  font-family: var(--font-body) !important;
   font-size: 14px !important;
   line-height: 1.6 !important;
   font-variant-numeric: tabular-nums lining-nums;
@@ -3798,7 +3806,7 @@ html body span.rest-timer-complete-title {
 .ai-msg--assistant .markdown-body h1,
 .ai-msg--assistant .markdown-body h2,
 .ai-msg--assistant .markdown-body h3,
-.ai-msg--assistant .markdown-body h4 { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important; line-height: 1.35 !important; letter-spacing: -0.01em !important; text-transform: none !important; }
+.ai-msg--assistant .markdown-body h4 { font-family: var(--font-body) !important; line-height: 1.35 !important; letter-spacing: -0.01em !important; text-transform: none !important; }
 .ai-msg--assistant .markdown-body blockquote { border-left: 3px solid var(--pl-hairline-strong) !important; margin: 8px 0 !important; padding: 6px 12px !important; color: var(--pl-stone) !important; }
 .ai-msg--assistant .markdown-body a { text-decoration: underline !important; }
 
@@ -3913,10 +3921,10 @@ html body span.rest-timer-complete-title {
   line-height: 1;
 }
 .ai-msg__copy.mud-icon-button {
-  width: 32px !important;
-  height: 32px !important;
-  min-width: 32px !important;
-  min-height: 32px !important;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
   flex-shrink: 0 !important;
   box-shadow: none !important;
   border: 1px solid var(--pl-hairline) !important;
@@ -5121,53 +5129,19 @@ html[data-theme-mode="light"] .ai-bridge-action-card {
    - Press physics: volt CTAs translate into their shadow on press.
    ================================================================== */
 :root {
-  --pl-plate-shadow-color: #1B1E33; /* deep ink plate shadow for paper */
   --pl-plate-shadow-sm: 4px 4px 0 var(--pl-plate-shadow-color);
   --pl-plate-shadow-md: 6px 6px 0 var(--pl-plate-shadow-color);
   --pl-plate-shadow-lg: 10px 10px 0 var(--pl-plate-shadow-color);
   --pl-bevel-highlight: rgba(255, 255, 255, 0.65);
-  --pl-volt-fill: #FAFF00; /* volt fill in light too; ink text keeps 15:1 on it */
 }
+/* Slab color is derived per mode in the COLOR AND DEPTH PASS at the end of this file. */
 html[data-theme-mode="dark"] {
-  --pl-plate-shadow-color: #1B1E33;
-  --pl-plate-shadow-sm: 4px 4px 0 #1B1E33;
-  --pl-plate-shadow-md: 6px 6px 0 #1B1E33;
-  --pl-plate-shadow-lg: 10px 10px 0 #1B1E33;
   --pl-bevel-highlight: rgba(192, 202, 245, 0.07);
-  --pl-volt-fill: #FAFF00;
-}
-/* System dark fallback before JS sets data-theme: shadows paint correctly on first frame */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme-mode="light"]) {
-    --pl-plate-shadow-color: #1B1E33;
-    --pl-plate-shadow-sm: 4px 4px 0 #1B1E33;
-    --pl-plate-shadow-md: 6px 6px 0 #1B1E33;
-    --pl-plate-shadow-lg: 10px 10px 0 #1B1E33;
-    --pl-bevel-highlight: rgba(192, 202, 245, 0.07);
-  }
 }
 
-/* Aurora grounds: one cool wash per theme under the 24px grid. Static, cheap,
-   decorative only. */
-html[data-theme-mode="dark"] .app-shell {
-  background-image:
-    radial-gradient(1000px 500px at 85% -8%, rgba(122, 162, 247, 0.08), transparent 62%),
-    radial-gradient(800px 460px at 4% 108%, rgba(187, 154, 247, 0.06), transparent 62%),
-    linear-gradient(to right, var(--pl-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--pl-grid-line) 1px, transparent 1px);
-}
-html[data-theme-mode="dark"] .app-main-scroll {
-  background: transparent;
-}
-html[data-theme-mode="light"] .app-shell {
-  background-image:
-    radial-gradient(820px 420px at 8% -6%, rgba(14, 116, 144, 0.07), transparent 58%),
-    radial-gradient(1100px 520px at 50% -12%, rgba(255, 252, 235, 0.52), transparent 62%),
-    radial-gradient(900px 520px at 98% 108%, rgba(124, 58, 237, 0.09), transparent 58%),
-    radial-gradient(700px 400px at 18% 102%, rgba(250, 255, 0, 0.06), transparent 60%),
-    linear-gradient(to right, var(--pl-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--pl-grid-line) 1px, transparent 1px);
-}
+/* Ground: the 24px grid only. Washes and auroras were removed so color comes
+   from solid plates, not from the background. */
+html[data-theme-mode="dark"] .app-main-scroll,
 html[data-theme-mode="light"] .app-main-scroll {
   background: transparent;
 }
@@ -5266,7 +5240,6 @@ html[data-theme-mode="light"] .app-main-scroll {
 .home-hero__continue.mud-button-root,
 .home-plans-new-btn.mud-button-root,
 .plan-sheet-save-btn,
-.plan-card-icon-btn.plan-card__start,
 .bodyweight-log-row__log-btn,
 .ai-chat-send-button,
 .history-card-continue-btn,
@@ -5865,9 +5838,9 @@ html[data-theme-mode="light"] .stat-card:nth-child(1) .stat-card__value {
   color: var(--pl-yellow-text);
 }
 
-/* Heatmap done cells: machined gloss over the green fill. */
+/* Heatmap done cells: flat success fill (see the base heatmap-on rule). */
 button.heatmap-cell.heatmap-on {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%) !important;
+  background: var(--pl-success) !important;
 }
 
 /* Colored load dots get a painted lip. */
@@ -5877,14 +5850,10 @@ button.heatmap-cell.heatmap-on {
 
 /* Urgent edge track: solid error red with the pre-existing pulse. */
 
-/* AI surfaces: user bubble rides the volt sheen, empty-state plate gets the
+/* AI surfaces: user bubble rides the flat volt fill, empty-state plate gets the
    dot matrix and a mini shadow. */
 .ai-msg--user .ai-msg__bubble {
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--pl-volt-fill) 80%, #FFFFFF) 0%,
-    var(--pl-volt-fill) 100%
-  );
+  background: var(--pl-volt-fill);
   box-shadow: var(--pl-plate-shadow-sm);
 }
 .ai-chat-empty__icon-plate {
@@ -5897,6 +5866,20 @@ button.heatmap-cell.heatmap-on {
 .app-splash {
   position: relative;
   overflow: hidden;
+  --splash-plate: var(--pl-chip, #24283B);
+  --splash-border: var(--pl-hairline-strong, #646E9B);
+  --splash-shadow: var(--pl-plate-shadow-color, #000000);
+  --splash-icon: var(--pl-volt-fill, #FF9E64);
+  --splash-icon-shadow: var(--pl-volt-fg, #15161E);
+  --splash-bevel: rgba(192, 202, 245, 0.12);
+}
+html[data-theme-mode="light"] .app-splash {
+  --splash-plate: var(--pl-chip, #F3F4F9);
+  --splash-border: var(--pl-ink-border, #343B58);
+  --splash-shadow: var(--pl-plate-shadow-color, #1B1E33);
+  --splash-icon: var(--pl-volt-fill, #BA5600);
+  --splash-icon-shadow: var(--pl-paper-3, #C8CAD2);
+  --splash-bevel: rgba(255, 255, 255, 0.75);
 }
 .app-splash::after {
   content: '';
@@ -5967,7 +5950,10 @@ button.heatmap-cell.heatmap-on {
   .ai-chat-composer, .ai-bridge-card, .app-nav-pill__inner, .app-fab, .workout-undo-fab,
   .mud-dialog, .mud-snackbar, .mud-popover.mud-popover-open,
   .mud-button-filled, .mud-button-outlined, .mud-icon-button,
-  .workout-actions-row .premium-btn-filled, .workout-actions-row .premium-btn-error-outlined {
+  .workout-actions-row .premium-btn-filled, .workout-actions-row .premium-btn-error-outlined,
+  .plan-exercise-row--chosen, .plan-card--chosen,
+  .plan-exercise-row--drag, .plan-card--drag,
+  .plan-exercise-row--fallback, .plan-card--fallback {
     box-shadow: none !important;
   }
   .workout-top--with-timer { box-shadow: none; }
@@ -6008,10 +5994,21 @@ button.heatmap-cell.heatmap-on {
   }
 }
 
-/* CHROME CLEARANCE: bottom fade removed per brutalist request. Crisp hard edges, no gradient haze.
-   The sticky session strip and the nav pill cast their own hard shadows, so no fade is needed. */
+/* Chrome clearance: paper fade under the fixed nav pill and FABs so
+   scrolling rows exit cleanly (DESIGN.md). Removed under prefers-contrast. */
 .app-chrome-fade {
-  display: none !important;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 96px;
+  background: linear-gradient(to top, var(--pl-paper) 0%, transparent 100%);
+  pointer-events: none;
+  z-index: 1000;
+}
+.app-shell--immersive .app-chrome-fade { display: none; }
+@media (prefers-contrast: more) {
+  .app-chrome-fade { display: none !important; }
 }
 
 /* Session end controls: plain row at the bottom, not sticky */
@@ -6119,8 +6116,8 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
   border: 1.5px solid var(--pl-ink-border) !important;
   border-radius: var(--radius) !important;
   font-family: var(--font-display) !important;
-  font-size: 15px !important;
-  font-weight: 900 !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
   letter-spacing: 0.05em !important;
   line-height: 1.2 !important;
   text-transform: uppercase !important;
@@ -6134,7 +6131,7 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
   min-width: 36px !important;
   padding: 6px 10px !important;
   font-family: var(--font-mono) !important;
-  font-size: 15px !important;
+  font-size: 18px !important;
   flex-shrink: 0 !important;
 }
 .home-plans-header .home-plans-header__title,
@@ -6170,8 +6167,8 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
   border-radius: var(--radius) !important;
   box-shadow: var(--pl-plate-shadow-sm) !important;
   font-family: var(--font-display) !important;
-  font-size: 15px !important;
-  font-weight: 900 !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
   letter-spacing: 0.05em !important;
   line-height: 1.2 !important;
   text-transform: uppercase !important;
@@ -6189,8 +6186,8 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
   border-left: 0 !important;
   border-radius: 0 !important;
   font-family: var(--font-display) !important;
-  font-size: 15px !important;
-  font-weight: 900 !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
   letter-spacing: 0.04em !important;
   line-height: 1.2 !important;
   color: var(--pl-ink) !important;
@@ -6430,23 +6427,7 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
   transition: transform 120ms ease, border-color 150ms ease, background-color 120ms ease !important;
 }
 
-/* Fallback hard shadow via pseudo-element for titles where box-shadow is clipped by overflow:hidden ancestors.
-   Box-shadow is kept as primary, pseudo-element ensures visibility even if ancestor clips.
-   Only the volt plate header needs the fallback; row titles inside cards stay flat so the
-   dark pseudo never lands behind dark ink and reads as a black block. */
-.page-header__title {
-  position: relative !important;
-}
-.page-header__title::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--pl-plate-shadow-color);
-  border-radius: var(--radius);
-  z-index: -1;
-  pointer-events: none;
-  transform: translate(5px, 5px);
-}
+/* Page titles are plain ink: no plate, no shadow (DESIGN.md). */
 .history-session-card__title,
 .plan-card-name,
 .plan-exercise-row__name,
@@ -6495,7 +6476,7 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
   padding-bottom: 8px;
 }
 
-/* Header, machined plate, volt kicker */
+/* Header, machined plate */
 .workout-brutal__header {
   display: flex;
   align-items: flex-start;
@@ -6522,7 +6503,7 @@ html[data-theme-mode="dark"] .workout-actions-row .premium-btn-error-outlined:ho
 .workout-brutal__title {
   margin: 0;
   font-family: var(--font-display) !important;
-  font-size: 20px !important;
+  font-size: 22px !important;
   font-weight: 900 !important;
   letter-spacing: 0.02em !important;
   line-height: 1 !important;
@@ -6658,7 +6639,7 @@ html[data-theme-mode="dark"] .workout-brutal__alert-btn { background: var(--pl-v
 }
 .workout-hud__bar-label {
   font-family: var(--font-mono);
-  font-size: 12px !important;
+  font-size: 11px !important;
   font-weight: 900 !important;
   letter-spacing: 0.10em;
   text-transform: uppercase;
@@ -6685,15 +6666,9 @@ html[data-theme-mode="dark"] .workout-brutal__alert-btn { background: var(--pl-v
   height: 100%;
   background: var(--pl-volt-fill);
   border-right: 1.5px solid var(--pl-volt-edge);
-  transition: width 360ms cubic-bezier(.19,1,.22,1);
+  transition: width 220ms cubic-bezier(.19,1,.22,1);
   position: relative;
   z-index: 1;
-}
-.workout-hud__fill::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(255,255,255,0.22) 0%, transparent 45%);
 }
 .workout-hud__bar-grid {
   position: absolute;
@@ -6727,7 +6702,7 @@ html[data-theme-mode="dark"] .workout-brutal__alert-btn { background: var(--pl-v
   font-weight: 800;
   color: var(--pl-stone);
   position: relative;
-  transition: all 140ms ease;
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 .workout-hud__dot--done {
   background: var(--pl-success);
@@ -6738,16 +6713,16 @@ html[data-theme-mode="dark"] .workout-hud__dot--done {
   color: #10111A !important;
 }
 .workout-hud__dot--active {
-  background: var(--pl-volt-fill);
-  color: var(--pl-volt-fg);
-  border-color: var(--pl-volt-edge);
+  background: var(--pl-ink);
+  color: var(--pl-paper);
+  border-color: var(--pl-ink);
   box-shadow: var(--pl-plate-shadow-sm);
   transform: translate(-1px, -1px);
 }
 .workout-hud__dot--active .workout-hud__dot-pulse {
   position: absolute;
   inset: -4px;
-  border: 1.5px solid var(--pl-volt-fill);
+  border: 1.5px solid var(--pl-ink);
   opacity: 0.6;
 }
 .workout-hud__dot-check { font-size: 14px; line-height: 1; font-weight: 900; }
@@ -6791,14 +6766,8 @@ html[data-theme-mode="dark"] .workout-hud__dot--done {
 .workout-focus__edge-fill {
   height: 100%;
   background: linear-gradient(90deg, var(--pl-cyan), var(--pl-volt-fill));
-  transition: width 300ms cubic-bezier(.19,1,.22,1);
+  transition: width 220ms cubic-bezier(.19,1,.22,1);
   position: relative;
-}
-.workout-focus__edge-fill::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2));
 }
 /* Time's up banner: one hue only. Green-tinted plate with a green edge,
    green stamp title, neutral set badge, neutral buttons except READY,
@@ -6813,13 +6782,8 @@ html[data-theme-mode="dark"] .workout-hud__dot--done {
   border-bottom: 2px solid var(--pl-success);
   color: var(--pl-ink);
   box-shadow: inset 0 1px 0 var(--pl-bevel-highlight);
-  animation: timesup-banner-slide 220ms cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   overflow: hidden;
-}
-@keyframes timesup-banner-slide {
-  from { transform: translateY(-8px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
 }
 .workout-timesup-banner__main {
   display: flex;
@@ -6864,12 +6828,6 @@ html[data-theme-mode="dark"] .workout-timesup-banner__badge .mud-icon-root {
   min-width: 0;
   flex: 1 1 auto;
 }
-.workout-timesup-banner__kicker-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
 .workout-timesup-banner__title {
   font-family: var(--font-mono) !important;
   font-size: 11px;
@@ -6881,7 +6839,7 @@ html[data-theme-mode="dark"] .workout-timesup-banner__badge .mud-icon-root {
 }
 .workout-timesup-banner__set-badge {
   font-family: var(--font-mono) !important;
-  font-size: 13px !important;
+  font-size: 11px !important;
   font-weight: 900 !important;
   letter-spacing: 0.12em !important;
   text-transform: uppercase !important;
@@ -6924,7 +6882,7 @@ html[data-theme-mode="dark"] .workout-timesup-banner__badge .mud-icon-root {
   border-radius: var(--radius);
   cursor: pointer;
   font-family: var(--font-mono) !important;
-  font-size: 12px !important;
+  font-size: 11px !important;
   font-weight: 900 !important;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -7045,22 +7003,14 @@ html[data-theme-mode="light"] .workout-focus__superset {
   padding: 10px 12px;
   background: var(--pl-chip-2);
   border-top: 1.5px solid var(--pl-hairline);
-  border-left: 3px solid var(--pl-cyan);
+  box-shadow: inset 0 0 0 2px var(--pl-cyan);
 }
-.workout-focus__superset-partner[data-group="B"] { border-left-color: var(--pl-plate-red); }
-.workout-focus__superset-partner[data-group="C"] { border-left-color: var(--pl-plate-blue); }
-.workout-focus__superset-partner[data-group="D"] { border-left-color: var(--pl-plate-gold); }
+.workout-focus__superset-partner[data-group="B"] { box-shadow: inset 0 0 0 2px var(--pl-plate-red); }
+.workout-focus__superset-partner[data-group="C"] { box-shadow: inset 0 0 0 2px var(--pl-plate-blue); }
+.workout-focus__superset-partner[data-group="D"] { box-shadow: inset 0 0 0 2px var(--pl-plate-gold); }
 .workout-focus__superset[data-group="B"] { background: var(--pl-plate-red); }
 .workout-focus__superset[data-group="C"] { background: var(--pl-plate-blue); color: #FFFFFF; }
 .workout-focus__superset[data-group="D"] { background: var(--pl-plate-gold); }
-.workout-focus__superset-partner__kicker {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--pl-stone);
-}
 .workout-focus__superset-partner__name {
   font-family: var(--font-display);
   font-size: 14px;
@@ -7470,28 +7420,6 @@ html[data-theme-mode="dark"] .workout-focus__dot--done {
   gap: 8px;
   width: 100%;
 }
-.workout-next__kicker {
-  display: inline-flex;
-  align-items: center;
-  font-family: var(--font-mono);
-  font-size: 11px !important;
-  font-weight: 900 !important;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  line-height: 1;
-  color: #10111A !important;
-  background: #FAFF00 !important;
-  border: 1.5px solid #10111A !important;
-  padding: 2px 8px;
-  border-radius: var(--radius);
-  box-shadow: 1.5px 1.5px 0 var(--pl-plate-shadow-color);
-  flex-shrink: 0;
-}
-html[data-theme-mode="dark"] .workout-next__kicker {
-  color: #10111A !important;
-  background: #FAFF00 !important;
-  border-color: #10111A !important;
-}
 .workout-next__set-badge {
   display: inline-flex;
   align-items: center;
@@ -7727,20 +7655,6 @@ html[data-theme-mode="dark"] .workout-next__preview {
   background: var(--pl-chip-2);
   border-bottom: 2px solid var(--pl-ink-border);
 }
-.workout-rest-takeover__kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.10em;
-  text-transform: uppercase;
-  color: var(--pl-ink);
-}
-html[data-theme-mode="dark"] .workout-rest-takeover__kicker {
-  color: #C0CAF5;
-}
 .workout-rest-takeover__dot {
   width: 9px;
   height: 9px;
@@ -7762,8 +7676,8 @@ html[data-theme-mode="dark"] .workout-rest-takeover__kicker {
   background: var(--pl-chip) !important;
 }
 .workout-rest-takeover .rest-timer-digits {
-  font-size: clamp(110px, 30vw, 144px) !important;
-  font-size: clamp(110px, round(30vw, 11px), 176px) !important;
+  font-size: clamp(77px, 20vw, 110px) !important;
+  font-size: clamp(77px, round(20vw, 11px), 110px) !important;
   padding: 18px 0 10px !important;
   color: var(--pl-ink) !important;
   text-shadow: none !important;
@@ -7814,22 +7728,6 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
   width: 100%;
   gap: 8px;
   margin-bottom: 2px;
-}
-.workout-rest-takeover__next-kicker {
-  display: inline-flex;
-  align-items: center;
-  font-family: var(--font-mono);
-  font-size: 11px !important;
-  font-weight: 900 !important;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--pl-volt-fg) !important;
-  background: var(--pl-volt-fill) !important;
-  border: 1.5px solid var(--pl-volt-edge) !important;
-  box-shadow: 2px 2px 0 var(--pl-plate-shadow-color);
-  padding: 3px 10px;
-  border-radius: var(--radius);
-  line-height: 1;
 }
 .workout-rest-takeover__next-set {
   display: inline-flex;
@@ -8450,13 +8348,13 @@ html[data-theme-mode="dark"] .workout-done__plate {
 @media (max-width: 380px) {
   .workout-brutal { gap: 8px; }
   .workout-brutal__title { font-size: 18px !important; }
-  .workout-hud__value { font-size: 15px !important; }
-  .workout-focus__name { font-size: 20px !important; padding: 12px 10px 10px; }
+  .workout-hud__value { font-size: 14px !important; }
+  .workout-focus__name { font-size: 18px !important; padding: 12px 10px 10px; }
   .workout-focus__controls { padding: 10px; gap: 6px; }
   .workout-focus__log { width: 68px !important; min-width: 68px !important; }
   .workout-focus__log-label { font-size: 11px !important; letter-spacing: 0.1em !important; }
-  .workout-focus__stepper .set-metric-stepper__btn--compact { width: 56px !important; min-width: 56px !important; height: 56px !important; font-size: 28px !important; }
-  .workout-focus__stepper .set-metric-stepper__value--compact { height: 56px !important; font-size: 20px !important; }
+  .workout-focus__stepper .set-metric-stepper__btn--compact { width: 56px !important; min-width: 56px !important; height: 56px !important; font-size: 22px !important; }
+  .workout-focus__stepper .set-metric-stepper__value--compact { height: 56px !important; font-size: 18px !important; }
 }
 
 /* Removed duplicates: hide legacy expand labels and duplicated strips */
@@ -8478,7 +8376,7 @@ html[data-theme-mode="dark"] .workout-done__plate {
 @media (min-width: 640px) {
   .workout-brutal { max-width: 520px; }
   .workout-brutal__title { font-size: 22px !important; }
-  .workout-focus__name { font-size: 26px !important; }
+  .workout-focus__name { font-size: 22px !important; }
 }
 
 /* prefers-contrast: strip shadows, keep brutal borders */
@@ -8490,7 +8388,10 @@ html[data-theme-mode="dark"] .workout-done__plate {
   .workout-completed-rail,
   .workout-actions__btn,
   .workout-focus__log,
-  .workout-sequence-strip__item--active {
+  .workout-sequence-strip__item--active,
+  .plan-exercise-row--chosen, .plan-card--chosen,
+  .plan-exercise-row--drag, .plan-card--drag,
+  .plan-exercise-row--fallback, .plan-card--fallback {
     box-shadow: none !important;
     transform: none !important;
   }
@@ -8843,39 +8744,61 @@ html[data-theme-mode="light"] .workout-focus__log:hover {
   overflow: visible !important;
   text-overflow: clip !important;
 }
-/* The box itself: small brutalist square, not a 44px plate.
-   Use #app prefix to beat the brutalist plate's 0,7,1 specificity. */
+/* The checkbox button keeps a 44px touch target. Use the #app prefix to
+   beat the brutalist plate's 0,7,1 specificity for the plate styling. */
 #app .mud-checkbox .mud-icon-button,
 #app .mud-checkbox .mud-button-root.mud-icon-button,
 html #app .mud-checkbox .mud-icon-button,
 html[data-theme-mode="light"] #app .mud-checkbox .mud-icon-button,
 html[data-theme-mode="dark"] #app .mud-checkbox .mud-icon-button {
-  width: 20px !important;
-  min-width: 20px !important;
-  max-width: 20px !important;
-  height: 20px !important;
-  min-height: 20px !important;
-  max-height: 20px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
   padding: 0 !important;
   border-radius: 0 !important;
-  background: var(--pl-chip) !important;
-  border: 1.5px solid var(--pl-hairline-strong) !important;
+  background: transparent !important;
+  border: none !important;
   box-shadow: none !important;
   transform: none !important;
   flex-shrink: 0 !important;
+  position: relative !important;
+}
+#app .mud-checkbox .mud-icon-button::before,
+#app .mud-checkbox .mud-button-root.mud-icon-button::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: 20px !important;
+  height: 20px !important;
+  background: var(--pl-chip) !important;
+  border: 1.5px solid var(--pl-hairline-strong) !important;
 }
 #app .mud-checkbox .mud-icon-button:hover,
 html #app .mud-checkbox .mud-icon-button:hover {
-  border-color: var(--pl-ink) !important;
-  background: var(--pl-chip) !important;
   box-shadow: none !important;
   transform: none !important;
 }
+#app .mud-checkbox .mud-icon-button:hover::before,
+html #app .mud-checkbox .mud-icon-button:hover::before {
+  border-color: var(--pl-ink) !important;
+}
 html[data-theme-mode="light"] #app .mud-checkbox .mud-icon-button,
 html[data-theme-mode="light"] #app .mud-checkbox .mud-button-root.mud-icon-button {
-  background: var(--pl-chip-2) !important;
-  border: 1.5px solid var(--pl-ink-border) !important;
+  background: transparent !important;
+  border: none !important;
   box-shadow: none !important;
+}
+html[data-theme-mode="light"] #app .mud-checkbox .mud-icon-button::before,
+html[data-theme-mode="light"] #app .mud-checkbox .mud-button-root.mud-icon-button::before {
+  background: var(--pl-chip-2) !important;
+  border-color: var(--pl-ink-border) !important;
+}
+#app .mud-checkbox .mud-icon-button.mud-checked::before,
+#app .mud-checkbox .mud-icon-button.mud-checkbox-true::before,
+#app .mud-checkbox .mud-icon-button:has(.mud-checkbox-input:checked)::before {
+  background: var(--pl-volt-fill) !important;
+  border-color: var(--pl-volt-edge) !important;
 }
 html #app .mud-checkbox .mud-icon-button.mud-checked,
 html #app .mud-checkbox .mud-button-root.mud-icon-button.mud-checked,
@@ -8897,6 +8820,7 @@ html[data-theme-mode="dark"] #app .mud-checkbox .mud-icon-button.mud-checkbox-tr
   font-size: 14px !important;
   width: 14px !important;
   height: 14px !important;
+  position: relative !important;
 }
 #app .mud-checkbox .mud-icon-button.mud-checked .mud-icon-root,
 #app .mud-checkbox .mud-icon-button.mud-checkbox-true .mud-icon-root,
@@ -9683,12 +9607,357 @@ html[data-theme-mode="light"] .workout-focus__history-steppers .set-metric-stepp
   .settings-tab {
     padding: 0 2px !important;
     gap: 2px !important;
-    font-size: 0.625rem !important;
-    letter-spacing: 0.04em !important;
+    font-size: 0.6875rem !important;
+    letter-spacing: 0.08em !important;
+    font-weight: 700 !important;
   }
   .settings-tab .mud-icon-root {
     width: 12px !important;
     height: 12px !important;
     font-size: 12px !important;
   }
+}
+
+/* ==================================================================
+   COLOR AND DEPTH PASS.
+   Solid color blocks, never gradients. Every plate is a slab: a lit
+   top edge, a 2px edge, and a hard offset shadow tinted by the theme.
+   Color is assigned by role through the --pl-fill-* tokens:
+     blue   page titles, info, secondary calls to action
+     orange the live/primary action (--pl-volt-fill)
+     amber / cyan / purple / green   stat tiles and category plates
+     red    destructive
+   Text on a fill uses --pl-on-fill. Last in the file on purpose.
+   ================================================================== */
+html[data-theme-mode] {
+  --pl-plate-shadow-sm: 3px 3px 0 var(--pl-plate-shadow-color);
+  --pl-plate-shadow-md: 5px 5px 0 var(--pl-plate-shadow-color);
+  --pl-plate-shadow-lg: 8px 8px 0 var(--pl-plate-shadow-color);
+  --pl-lift-sm: inset 0 2px 0 var(--pl-bevel-highlight), var(--pl-plate-shadow-sm);
+  --pl-lift-md: inset 0 2px 0 var(--pl-bevel-highlight), var(--pl-plate-shadow-md);
+  --pl-lift-lg: inset 0 2px 0 var(--pl-bevel-highlight), var(--pl-plate-shadow-lg);
+}
+html[data-theme-mode="dark"] {
+  --pl-plate-shadow-color: color-mix(in srgb, var(--pl-accent-bg) 44%, #05060B);
+  --pl-bevel-highlight: color-mix(in srgb, var(--pl-ink) 18%, transparent);
+  --pl-edge: color-mix(in srgb, var(--pl-ink) 36%, var(--pl-chip));
+}
+html[data-theme-mode="light"] {
+  --pl-plate-shadow-color: color-mix(in srgb, var(--pl-ink) 90%, var(--pl-accent-bg));
+  --pl-bevel-highlight: rgba(255, 255, 255, 0.95);
+  --pl-edge: var(--pl-ink-border);
+}
+
+/* ---- Plates --------------------------------------------------------- */
+html[data-theme-mode] :is(
+  .plate-card, .stat-card.mud-paper, .home-hero.mud-paper, .plan-card.mud-card,
+  .history-session-card, .bodyweight-panel.mud-paper, .rest-timer-panel.mud-paper,
+  .workout-session-stats, .exercise-progress-chart, .bodyweight-chart-panel,
+  .history-heatmap-panel.mud-paper, .home-heatmap-panel.mud-paper, .activity-heatmap-card,
+  .settings-card.mud-paper, .settings-panel.mud-expand-panel, .plan-details-card,
+  .history-filter-bar, .ai-chat-messages, .ai-chat-composer, .ai-bridge-card
+) {
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-lift-md) !important;
+}
+html[data-theme-mode] .app-nav-pill__inner {
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-lift-lg) !important;
+}
+html[data-theme-mode] .mud-dialog {
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-lift-lg) !important;
+}
+html[data-theme-mode] .mud-snackbar {
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-lift-md) !important;
+}
+
+/* ---- Page and section titles: solid color blocks --------------------- */
+html[data-theme-mode] .page-header__title {
+  background: var(--pl-fill-blue) !important;
+  color: var(--pl-on-fill) !important;
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-lift-md) !important;
+  padding: 8px 14px !important;
+}
+html[data-theme-mode] .page-header {
+  border-bottom: 2px solid var(--pl-edge) !important;
+  padding-bottom: 14px !important;
+}
+html[data-theme-mode] :is(
+  .home-plans-header__title, .section-plate-title, .history-section-header__title,
+  .plan-section-header__title, .bodyweight-panel__title
+) {
+  background: var(--pl-fill-purple) !important;
+  color: var(--pl-on-fill) !important;
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-lift-sm) !important;
+}
+html[data-theme-mode] .home-plans-count-chip {
+  background: var(--pl-chip-2) !important;
+  color: var(--pl-ink) !important;
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-lift-sm) !important;
+}
+
+/* ---- Stat tiles: one solid fill per tile ---------------------------- */
+html[data-theme-mode] .stat-card.mud-paper {
+  background: var(--pl-chip) !important;
+  overflow: hidden !important;
+}
+html[data-theme-mode] .stat-card .stat-card__value {
+  background-image: none !important;
+  color: var(--pl-on-fill) !important;
+  border-bottom: 2px solid var(--pl-edge) !important;
+  font-weight: 900 !important;
+}
+html[data-theme-mode] .stat-card:nth-child(4n+1) .stat-card__value { background: var(--pl-fill-amber) !important; }
+html[data-theme-mode] .stat-card:nth-child(4n+2) .stat-card__value { background: var(--pl-fill-cyan) !important; }
+html[data-theme-mode] .stat-card:nth-child(4n+3) .stat-card__value { background: var(--pl-fill-purple) !important; }
+html[data-theme-mode] .stat-card:nth-child(4n+4) .stat-card__value { background: var(--pl-fill-green) !important; }
+html[data-theme-mode] .stat-card .stat-card__label {
+  background: var(--pl-chip-2) !important;
+  border-top: 0 !important;
+  color: var(--pl-ink) !important;
+}
+
+/* ---- Hero: a solid plate, the in-progress badge carries the color ----- */
+html[data-theme-mode] .home-hero.mud-paper {
+  background-image: none !important;
+  background-color: var(--pl-chip) !important;
+}
+
+/* ---- Navigation ----------------------------------------------------- */
+html[data-theme-mode] .app-nav-tab {
+  color: var(--pl-ink-2);
+}
+html[data-theme-mode] .app-nav-tab + .app-nav-tab {
+  border-left: 2px solid var(--pl-edge);
+}
+html[data-theme-mode] .app-nav-tab--active {
+  background: var(--pl-volt-fill) !important;
+  background-image: none !important;
+  color: var(--pl-volt-fg) !important;
+  box-shadow: none !important;
+}
+
+/* ---- Primary actions: flat fill, hard shadow, press into the slab ----- */
+html[data-theme-mode] :is(
+  .log-set-btn, .home-hero__continue.mud-button-root, .plan-sheet-save-btn,
+  .bodyweight-log-row__log-btn, .history-card-continue-btn, .app-fab--primary,
+  .ai-mode-tab--active, .app-nav-tab--active
+) {
+  background-image: none !important;
+}
+html[data-theme-mode] :is(
+  .settings-tab--active, .settings-tab--active:hover:not(:active),
+  .exercise-metric-tab--active, .settings-schedule-day[aria-pressed="true"],
+  .history-filter-chip--selected
+) {
+  background: var(--pl-volt-fill) !important;
+  color: var(--pl-volt-fg) !important;
+  border-color: var(--pl-edge) !important;
+  box-shadow: var(--pl-lift-sm) !important;
+}
+html[data-theme-mode] .mud-switch-span:has(.mud-checked) .mud-switch-track {
+  background-image: none !important;
+}
+html[data-theme-mode] :is(.infinite-table-head, .mud-table .mud-table-head .mud-table-cell) {
+  background-image: none !important;
+}
+
+/* ---- Slab depth: stronger offset, wells go in, plates come out ------- */
+html[data-theme-mode="dark"] {
+  --pl-plate-shadow-color: color-mix(in srgb, var(--pl-accent-bg) 52%, #05060B);
+}
+html[data-theme-mode] {
+  --pl-well: inset 3px 3px 0 color-mix(in srgb, #000 28%, transparent);
+}
+html[data-theme-mode="light"] {
+  --pl-well: inset 3px 3px 0 color-mix(in srgb, var(--pl-ink) 16%, transparent);
+}
+/* Recessed wells: value readouts and text inputs sit below the plate. */
+html[data-theme-mode] :is(
+  .set-metric-stepper__value, .set-metric-stepper__input, .plan-details-card__name-input,
+  .ai-chat-input__field
+) {
+  box-shadow: var(--pl-well) !important;
+}
+html[data-theme-mode] .mud-input-outlined .mud-input-outlined-border {
+  border-width: 2px !important;
+}
+
+/* ---- Primary actions are orange everywhere (the live color) ---------- */
+html[data-theme-mode] .mud-button-filled-primary:not(:disabled):not(.mud-button-filled-disabled),
+html[data-theme-mode] .home-hero__continue.mud-button-root,
+html[data-theme-mode] .home-plans-new-btn.mud-button-root {
+  background: var(--pl-volt-fill) !important;
+  background-image: none !important;
+  color: var(--pl-volt-fg) !important;
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-lift-sm) !important;
+}
+html[data-theme-mode] .mud-button-filled-primary:not(:disabled):hover,
+html[data-theme-mode] .home-hero__continue.mud-button-root:hover,
+html[data-theme-mode] .home-plans-new-btn.mud-button-root:hover {
+  filter: brightness(1.08);
+}
+html[data-theme-mode] .mud-button-filled-primary .mud-icon-root,
+html[data-theme-mode] .home-hero__continue .mud-icon-root,
+html[data-theme-mode] .home-plans-new-btn .mud-icon-root {
+  color: inherit !important;
+  fill: currentColor !important;
+}
+html[data-theme-mode] .mud-button-filled-secondary:not(:disabled):not(.mud-button-filled-disabled),
+html[data-theme-mode] .mud-button-outlined:not(:disabled):not(.mud-button-outlined-disabled) {
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-lift-sm) !important;
+}
+html[data-theme-mode] .mud-button-filled-info:not(:disabled):not(.mud-button-filled-disabled) {
+  background: var(--pl-fill-blue) !important;
+  color: var(--pl-on-fill) !important;
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-lift-sm) !important;
+}
+html[data-theme-mode] .mud-button-filled-error:not(:disabled):not(.mud-button-filled-disabled) {
+  background: var(--pl-fill-red) !important;
+  color: var(--pl-on-fill) !important;
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-lift-sm) !important;
+}
+html[data-theme-mode] .mud-button-filled-success:not(:disabled):not(.mud-button-filled-disabled) {
+  background: var(--pl-fill-green) !important;
+  color: var(--pl-on-fill) !important;
+  border: 2px solid var(--pl-edge) !important;
+}
+
+/* ---- Badges and chips: solid fills ----------------------------------- */
+html[data-theme-mode] .workout-focus__badge {
+  background: var(--pl-fill-cyan) !important;
+  color: var(--pl-on-fill) !important;
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-plate-shadow-sm) !important;
+}
+html[data-theme-mode] .workout-focus__badge--warmup {
+  background: var(--pl-fill-amber) !important;
+}
+html[data-theme-mode] :is(.plan-card__meta-chip, .plan-card__last-done-chip) {
+  background: var(--pl-fill-green) !important;
+  color: var(--pl-on-fill) !important;
+  border: 2px solid var(--pl-edge) !important;
+}
+html[data-theme-mode] .plan-card__last-done-chip {
+  background: var(--pl-fill-cyan) !important;
+}
+html[data-theme-mode] .plan-exercise-row__index {
+  background: var(--pl-fill-blue) !important;
+  color: var(--pl-on-fill) !important;
+  border: 2px solid var(--pl-edge) !important;
+}
+html[data-theme-mode] .plan-exercise-row__metric--warmup {
+  background: var(--pl-fill-amber) !important;
+  color: var(--pl-on-fill) !important;
+  border-color: var(--pl-edge) !important;
+}
+html[data-theme-mode] .plan-exercise-row__metric--weight {
+  background: var(--pl-fill-cyan) !important;
+  color: var(--pl-on-fill) !important;
+  border-color: var(--pl-edge) !important;
+}
+html[data-theme-mode] .plan-exercise-row__metric--rest {
+  background: var(--pl-fill-purple) !important;
+  color: var(--pl-on-fill) !important;
+  border-color: var(--pl-edge) !important;
+}
+html[data-theme-mode] .plan-exercise-row__metric--warmup *,
+html[data-theme-mode] .plan-exercise-row__metric--weight *,
+html[data-theme-mode] .plan-exercise-row__metric--rest * {
+  color: inherit !important;
+}
+html[data-theme-mode] .home-hero__label {
+  background: var(--pl-volt-fill) !important;
+  color: var(--pl-volt-fg) !important;
+  border: 2px solid var(--pl-edge) !important;
+}
+html[data-theme-mode] .home-hero__dot {
+  background: var(--pl-volt-fg) !important;
+}
+
+/* ---- Card header bars: a tint of the role color ----------------------- */
+html[data-theme-mode] :is(.plan-card__header-bar, .plan-details-card__header, .workout-focus__head) {
+  background: color-mix(in srgb, var(--pl-fill-blue) 26%, var(--pl-chip)) !important;
+  border-bottom: 2px solid var(--pl-edge) !important;
+}
+
+/* ---- Settings rows: one hue per category ------------------------------ */
+html[data-theme-mode] .settings-panel__icon {
+  color: var(--pl-on-fill) !important;
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-plate-shadow-sm) !important;
+}
+html[data-theme-mode] .settings-panel__icon .mud-icon-root { color: inherit !important; fill: currentColor !important; }
+html[data-theme-mode] .settings-panel__icon--appearance { background: var(--pl-fill-purple) !important; }
+html[data-theme-mode] .settings-panel__icon--units { background: var(--pl-fill-cyan) !important; }
+html[data-theme-mode] .settings-panel__icon--timer { background: var(--pl-fill-amber) !important; }
+html[data-theme-mode] .settings-panel__icon--profiles { background: var(--pl-fill-blue) !important; }
+html[data-theme-mode] .settings-panel__icon--schedule { background: var(--pl-fill-green) !important; }
+html[data-theme-mode] .settings-panel__icon--account { background: var(--pl-fill-red) !important; }
+
+/* ---- Progress bars carry the live color ------------------------------- */
+html[data-theme-mode] .workout-hud__fill {
+  background: var(--pl-volt-fill) !important;
+  background-image: none !important;
+}
+
+/* ---- Dialogs: colored title band ------------------------------------- */
+html[data-theme-mode] .mud-dialog-title {
+  background: var(--pl-fill-blue) !important;
+  color: var(--pl-on-fill) !important;
+  border-bottom: 2px solid var(--pl-edge) !important;
+}
+html[data-theme-mode] .mud-dialog-title * {
+  color: inherit;
+}
+html[data-theme-mode] .mud-dialog:has(.dialog-title-icon-box--error) .mud-dialog-title { background: var(--pl-fill-red) !important; }
+html[data-theme-mode] .mud-dialog:has(.dialog-title-icon-box--warning) .mud-dialog-title { background: var(--pl-fill-amber) !important; }
+html[data-theme-mode] .mud-dialog:has(.dialog-title-icon-box--success) .mud-dialog-title { background: var(--pl-fill-green) !important; }
+html[data-theme-mode] .settings-panel__icon { background: var(--pl-fill-blue); }
+html[data-theme-mode] .settings-panel__icon--ai { background: var(--pl-volt-fill) !important; color: var(--pl-volt-fg) !important; }
+html[data-theme-mode] .settings-panel__icon--backup { background: var(--pl-fill-green) !important; }
+html[data-theme-mode] .settings-panel__icon--update { background: var(--pl-fill-cyan) !important; }
+html[data-theme-mode] .settings-panel__icon--danger { background: var(--pl-fill-red) !important; }
+html[data-theme-mode] .ai-mode-tab--active {
+  background: var(--pl-volt-fill) !important;
+  color: var(--pl-volt-fg) !important;
+  border-color: var(--pl-edge) !important;
+}
+html[data-theme-mode] .ai-chat-empty__icon-plate {
+  background: var(--pl-fill-blue) !important;
+  background-image: none !important;
+  border: 2px solid var(--pl-edge) !important;
+  color: var(--pl-on-fill) !important;
+}
+html[data-theme-mode] .ai-chat-empty__icon-plate .mud-icon-root { color: inherit !important; fill: currentColor !important; }
+html[data-theme-mode] .mud-dialog-title :is(.mud-typography-h6, .dialog-header-bar__title) {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--pl-on-fill) !important;
+  padding-left: 0 !important;
+}
+html[data-theme-mode] .mud-dialog .mud-dialog-title .dialog-title-icon-box {
+  background: var(--pl-chip) !important;
+  background-image: none !important;
+  color: var(--pl-ink) !important;
+  border: 2px solid var(--pl-edge) !important;
+  box-shadow: var(--pl-plate-shadow-sm) !important;
+}
+html[data-theme-mode] .mud-dialog .mud-dialog-title .dialog-title-icon-box .mud-icon-root { color: var(--pl-ink) !important; fill: var(--pl-ink) !important; }
+html[data-theme-mode] .mud-dialog-title .mud-button-close,
+html[data-theme-mode] .mud-dialog-title .mud-icon-button { color: var(--pl-ink) !important; }
+html[data-theme-mode] .mud-button-outlined.mud-button-outlined-primary {
+  background: color-mix(in srgb, var(--pl-volt-fill) 14%, var(--pl-chip)) !important;
+  border-color: var(--pl-volt-fill) !important;
+  color: var(--pl-ink) !important;
 }

@@ -1,19 +1,22 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-    <!-- Splash - void background is theme-aware, this SVG is the centered plate -->
-    <!-- Yellow plate 220 with 8px violet-grey shadow and bevel, centered figure (fits round icon mask) -->
-    <!-- Plate shadow - violet-grey 8px hard offset -->
-    <rect x="150" y="150" width="220" height="220" fill="#414770"/>
-    <rect x="142" y="142" width="220" height="220" fill="#FAFF00" stroke="#10111A" stroke-width="4"/>
-    <path d="M142 142 H362 V146 H142 Z" fill="white" opacity="0.42"/>
-    <path d="M142 142 V362 H146 V142 Z" fill="white" opacity="0.42"/>
-    <!-- Figure shadow #414770 6px hard offset -->
-    <g fill="#414770" transform="translate(6,6)">
-        <rect x="234" y="182" width="36" height="46"/>
-        <polygon points="185,234 319,234 279,324 225,324"/>
+    <!-- Tokyo Night splash plate (used on non-Android platforms over #1A1B26 ground).
+         Matches Platforms/Android/Resources/drawable/splash_logo.xml and HTML/Blazor splash. -->
+    <!-- Hard-offset plate shadow (#000000, 8px) -->
+    <rect x="150" y="150" width="220" height="220" fill="#000000" />
+    <!-- Tokyo Night chip plate (#24283B) with hairline-strong border (#646E9B) -->
+    <rect x="142" y="142" width="220" height="220" fill="#24283B" stroke="#646E9B" stroke-width="4" />
+    <!-- Subtle top-left machined bevel -->
+    <path d="M144 144 H360 V148 H144 Z" fill="#C0CAF5" opacity="0.12" />
+    <path d="M144 144 V360 H148 V144 Z" fill="#C0CAF5" opacity="0.12" />
+    <!-- Emblem hard shadow (#15161E, 5px) -->
+    <g fill="#15161E" transform="translate(5,5)">
+        <rect x="236" y="182" width="32" height="34" />
+        <polygon points="193,225 311,225 277,328 227,328" />
     </g>
-    <g fill="#10111A">
-        <rect x="234" y="182" width="36" height="46"/>
-        <polygon points="185,234 319,234 279,324 225,324"/>
+    <!-- Emblem in Tokyo Night primary accent (#FF9E64) -->
+    <g fill="#FF9E64">
+        <rect x="236" y="182" width="32" height="34" />
+        <polygon points="193,225 311,225 277,328 227,328" />
     </g>
 </svg>

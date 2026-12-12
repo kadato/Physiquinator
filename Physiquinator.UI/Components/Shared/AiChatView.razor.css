@@ -179,7 +179,10 @@
 	position: sticky;
 	bottom: 10px;
 	z-index: 5;
-	display: block;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
 	width: max-content;
 	margin: 0 auto;
 	padding: 6px 14px;

@@ -133,11 +133,11 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <!-- App Icon - 06 Square Bald Big: volt #FAFF00 plate, #10111A ink figure, #414770 10px violet-grey shadow -->
-        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#FAFF00" />
+        <!-- App Icon - Tokyo Night machined plate (#1F2335) + primary orange (#FF9E64) V-taper emblem -->
+        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#1F2335" />
 
-        <!-- Splash Screen - void background with volt plate centered: matches app shell void + yellow plate -->
-        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0E0F17" BaseSize="168,168" />
+        <!-- Splash Screen - Tokyo Night ground (#1A1B26) with centered chip plate and orange emblem -->
+        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#1A1B26" BaseSize="168,168" />
 
         <!-- Images -->
         <MauiImage Include="Resources\Images\*" />

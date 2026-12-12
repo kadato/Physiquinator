@@ -279,7 +279,7 @@ html[data-theme-mode="light"] .set-metric-stepper__btn--inc:hover {
 }
 
 .set-metric-stepper__value-unit {
-    font-size: 0.85rem;
+    font-size: 14px;
     font-weight: 600;
     opacity: 1;
     margin-left: 0.25rem;

@@ -4,41 +4,39 @@
     android:height="512dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
-    <!-- Plate shadow 8dp hard offset - violet-grey (fits within adaptive circular mask) -->
+    <!-- Hard-offset plate shadow (8px, fits within Android 12+ circular splash mask) -->
     <path
         android:fillColor="@color/maui_splash_shadow_color"
         android:pathData="M150,150 h220 v220 h-220 z" />
-    <!-- Yellow plate -->
+    <!-- Theme-aware Tokyo Night / Tokyo Day chip plate -->
     <path
         android:fillColor="@color/maui_splash_plate_color"
-        android:strokeColor="#10111A"
+        android:strokeColor="@color/maui_splash_border_color"
         android:strokeWidth="4"
         android:pathData="M142,142 h220 v220 h-220 z" />
-    <!-- Bevel highlight -->
+    <!-- Subtle top-left machined bevel -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M142,142 h220 v4 h-220 z"
-        android:fillAlpha="0.42" />
+        android:fillColor="@color/maui_splash_bevel_color"
+        android:pathData="M144,144 h216 v4 h-216 z" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M142,142 v220 h4 v-220 z"
-        android:fillAlpha="0.42" />
-    <!-- Figure shadow #414770 -->
+        android:fillColor="@color/maui_splash_bevel_color"
+        android:pathData="M144,144 v216 h4 v-216 z" />
+    <!-- Emblem hard shadow (5px offset) -->
     <group
-        android:translateX="6"
-        android:translateY="6">
+        android:translateX="5"
+        android:translateY="5">
         <path
-            android:fillColor="@color/maui_splash_shadow_color"
-            android:pathData="M234,182 h36 v46 h-36 z" />
+            android:fillColor="@color/maui_splash_icon_shadow_color"
+            android:pathData="M236,182 h32 v34 h-32 z" />
         <path
-            android:fillColor="@color/maui_splash_shadow_color"
-            android:pathData="M185,234 L319,234 L279,324 L225,324 Z" />
+            android:fillColor="@color/maui_splash_icon_shadow_color"
+            android:pathData="M193,225 L311,225 L277,328 L227,328 Z" />
     </group>
-    <!-- Figure #10111A - bald square head 36x46 + V body, centered in plate -->
+    <!-- Primary accent V-taper emblem -->
     <path
         android:fillColor="@color/maui_splash_icon_color"
-        android:pathData="M234,182 h36 v46 h-36 z" />
+        android:pathData="M236,182 h32 v34 h-32 z" />
     <path
         android:fillColor="@color/maui_splash_icon_color"
-        android:pathData="M185,234 L319,234 L279,324 L225,324 Z" />
+        android:pathData="M193,225 L311,225 L277,328 L227,328 Z" />
 </vector>

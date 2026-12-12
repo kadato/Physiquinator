@@ -1,18 +1,18 @@
 
 <div class="app-splash" role="status" aria-live="polite" aria-busy="@(ErrorMessage is null ? "true" : "false")">
     <div class="app-splash__logo" aria-hidden="true">
-        <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Physiquinator">
-            <rect x="150" y="150" width="220" height="220" fill="#414770"/>
-            <rect x="142" y="142" width="220" height="220" fill="#FAFF00" stroke="#10111A" stroke-width="4"/>
-            <path d="M142 142 H362 V146 H142 Z" fill="white" opacity="0.42"/>
-            <path d="M142 142 V362 H146 V142 Z" fill="white" opacity="0.42"/>
-            <g fill="#414770" transform="translate(6,6)">
-                <rect x="234" y="182" width="36" height="46"/>
-                <polygon points="185,234 319,234 279,324 225,324"/>
+        <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="150" y="150" width="220" height="220" fill="var(--splash-shadow, #000000)"/>
+            <rect x="142" y="142" width="220" height="220" fill="var(--splash-plate, #24283B)" stroke="var(--splash-border, #646E9B)" stroke-width="4"/>
+            <path d="M144 144 H360 V148 H144 Z" fill="var(--splash-bevel, rgba(192,202,245,0.12))"/>
+            <path d="M144 144 V360 H148 V144 Z" fill="var(--splash-bevel, rgba(192,202,245,0.12))"/>
+            <g fill="var(--splash-icon-shadow, #15161E)" transform="translate(5,5)">
+                <rect x="236" y="182" width="32" height="34"/>
+                <polygon points="193,225 311,225 277,328 227,328"/>
             </g>
-            <g fill="#10111A">
-                <rect x="234" y="182" width="36" height="46"/>
-                <polygon points="185,234 319,234 279,324 225,324"/>
+            <g fill="var(--splash-icon, #FF9E64)">
+                <rect x="236" y="182" width="32" height="34"/>
+                <polygon points="193,225 311,225 277,328 227,328"/>
             </g>
         </svg>
     </div>
@@ -20,7 +20,7 @@
     @if (ErrorMessage is not null)
     {
         <p class="app-splash__status app-splash__status--error">@ErrorMessage</p>
-        <button type="button" class="app-splash__retry" @onclick="OnRetryAsync">@("Try again")</button>
+        <button type="button" class="app-splash__retry" @onclick="OnRetryAsync">@("Retry loading")</button>
     }
     else if (StatusMessage is not null)
     {

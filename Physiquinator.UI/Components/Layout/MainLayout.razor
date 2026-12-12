@@ -35,22 +35,6 @@
 {
     <div class="@appShellClasses">
         <a class="skip-link" href="#main-content" @onclick="OnSkipClicked">@("Skip to content")</a>
-        <header class="app-rail">
-            <span class="app-rail__mark">PHYSIQUINATOR</span>
-            <nav class="app-rail__tabs" aria-label="@("Primary")">
-                <NavLink href="@AppRoutes.Home" class="app-nav-tab app-rail-tab" Match="NavLinkMatch.All" ActiveClass="app-nav-tab--active">
-                    <span class="app-rail-tab__label">@("Home")</span>
-                </NavLink>
-                <NavLink href="@AppRoutes.History" class="app-nav-tab app-rail-tab" Match="NavLinkMatch.Prefix" ActiveClass="app-nav-tab--active">
-                    <span class="app-rail-tab__label">@("History")</span>
-                </NavLink>
-                <NavLink href="@AppRoutes.Settings" class="app-nav-tab app-rail-tab" Match="NavLinkMatch.Prefix" ActiveClass="app-nav-tab--active">
-                    <span class="app-rail-tab__label">@("Settings")</span>
-                </NavLink>
-            </nav>
-            <span class="app-rail__lights" aria-hidden="true"><i></i><i></i><i></i></span>
-        </header>
-
         <main class="app-main-scroll" id="main-content" tabindex="-1">
             <MudContainer MaxWidth="MaxWidth.Small" Class="pb-4 app-page-container">
                 @Body

@@ -49,8 +49,8 @@
         }
     </style>
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="_content/Physiquinator.UI/css/tokens.css?v=107" />
-    <link rel="stylesheet" href="_content/Physiquinator.UI/css/app-overrides.css?v=110" />
+    <link rel="stylesheet" href="_content/Physiquinator.UI/css/tokens.css?v=108" />
+    <link rel="stylesheet" href="_content/Physiquinator.UI/css/app-overrides.css?v=111" />
     <link rel="stylesheet" href="Physiquinator.styles.css?v=105" />
     <style>
         /* MAUI WebView2 fallback. Shell only if stylesheets fail to load */
@@ -65,7 +65,7 @@
            clips overflow. It reappears when the stylesheets fail to load. Hide
            it explicitly here, in the inline block that always applies. */
         #blazor-error-ui { display: none; }
-        /* Startup splash - void #0E0F17 with volt plate centered: matches native MauiSplashScreen */
+        /* Startup splash - Tokyo Night / Tokyo Day theme-aware plate: matches native MauiSplashScreen */
         .app-splash {
             position: fixed;
             inset: 0;
@@ -82,6 +82,12 @@
             color: #C0CAF5;
             min-height: 100vh;
             min-height: 100dvh;
+            --splash-plate: #24283B;
+            --splash-border: #646E9B;
+            --splash-shadow: #000000;
+            --splash-icon: #FF9E64;
+            --splash-icon-shadow: #15161E;
+            --splash-bevel: rgba(192, 202, 245, 0.12);
         }
         .app-splash__logo {
             display: flex;
@@ -94,7 +100,16 @@
             height: min(68vmin, 320px);
             display: block;
         }
-        html[data-theme-mode="light"] .app-splash { color: #343B58; background-color: #D5D6DB; }
+        html[data-theme-mode="light"] .app-splash {
+            color: #343B58;
+            background-color: #D5D6DB;
+            --splash-plate: #F3F4F9;
+            --splash-border: #343B58;
+            --splash-shadow: #1B1E33;
+            --splash-icon: #BA5600;
+            --splash-icon-shadow: #C8CAD2;
+            --splash-bevel: rgba(255, 255, 255, 0.75);
+        }
         /* Per-theme splash paper: the pre-paint boot script already resolved
            data-theme, so the HTML splash matches the Blazor splash
            (var(--pl-paper)) and the app content exactly - one continuous
@@ -155,9 +170,9 @@
             height: 100%;
         }
     </style>
-    <link rel="icon" type="image/svg+xml" href="_content/Physiquinator.UI/favicon.svg?v=2" />
-    <link rel="icon" type="image/png" sizes="32x32" href="_content/Physiquinator.UI/favicon.png?v=2" />
-    <link rel="apple-touch-icon" sizes="180x180" href="_content/Physiquinator.UI/apple-touch-icon.png?v=2" />
+    <link rel="icon" type="image/svg+xml" href="_content/Physiquinator.UI/favicon.svg?v=3" />
+    <link rel="icon" type="image/png" sizes="32x32" href="_content/Physiquinator.UI/favicon.png?v=3" />
+    <link rel="apple-touch-icon" sizes="180x180" href="_content/Physiquinator.UI/apple-touch-icon.png?v=3" />
 </head>
 
 <body>
@@ -167,19 +182,19 @@
     <div id="app">
         <output class="app-splash" aria-live="polite" aria-busy="true" aria-label="Loading application">
             <div class="app-splash__logo" aria-hidden="true">
-                <!-- Volt plate #FAFF00 with centered figure, matches Resources/Splash/splash.svg and Android splash_logo.xml -->
+                <!-- Tokyo Night / Tokyo Day theme-aware splash plate, matches Resources/Splash/splash.svg and Android splash_logo.xml -->
                 <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Physiquinator">
-                    <rect x="150" y="150" width="220" height="220" fill="#414770"/>
-                    <rect x="142" y="142" width="220" height="220" fill="#FAFF00" stroke="#10111A" stroke-width="4"/>
-                    <path d="M142 142 H362 V146 H142 Z" fill="white" opacity="0.42"/>
-                    <path d="M142 142 V362 H146 V142 Z" fill="white" opacity="0.42"/>
-                    <g fill="#414770" transform="translate(6,6)">
-                        <rect x="234" y="182" width="36" height="46"/>
-                        <polygon points="185,234 319,234 279,324 225,324"/>
+                    <rect x="150" y="150" width="220" height="220" fill="var(--splash-shadow, #000000)"/>
+                    <rect x="142" y="142" width="220" height="220" fill="var(--splash-plate, #24283B)" stroke="var(--splash-border, #646E9B)" stroke-width="4"/>
+                    <path d="M144 144 H360 V148 H144 Z" fill="var(--splash-bevel, rgba(192,202,245,0.12))"/>
+                    <path d="M144 144 V360 H148 V144 Z" fill="var(--splash-bevel, rgba(192,202,245,0.12))"/>
+                    <g fill="var(--splash-icon-shadow, #15161E)" transform="translate(5,5)">
+                        <rect x="236" y="182" width="32" height="34"/>
+                        <polygon points="193,225 311,225 277,328 227,328"/>
                     </g>
-                    <g fill="#10111A">
-                        <rect x="234" y="182" width="36" height="46"/>
-                        <polygon points="185,234 319,234 279,324 225,324"/>
+                    <g fill="var(--splash-icon, #FF9E64)">
+                        <rect x="236" y="182" width="32" height="34"/>
+                        <polygon points="193,225 311,225 277,328 227,328"/>
                     </g>
                 </svg>
             </div>

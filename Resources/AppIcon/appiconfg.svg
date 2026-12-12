@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-    <!-- 06 Square Bald Big - bigger centered at 256,256 - top 94 bottom 418 = 324 tall -->
-    <!-- Shadow in #414770 violet-grey, 10px hard offset, zero blur -->
-    <g fill="#414770" transform="translate(10,10)">
-        <rect x="224" y="94" width="64" height="82"/>
-        <polygon points="136,186 376,186 304,418 208,418"/>
-    </g>
-    <!-- Figure in #10111A ink, radius 0 -->
-    <g fill="#10111A">
-        <rect x="224" y="94" width="64" height="82"/>
-        <polygon points="136,186 376,186 304,418 208,418"/>
+    <!-- Tokyo Night primary accent (#FF9E64) V-taper physique emblem.
+         Sized to 236px tall (46% of canvas) inside the Android 66dp adaptive safe circle
+         so it has clean breathing room in circle, squircle, rounded-square, teardrop,
+         square, and Android 13+ monochrome themed icon displays. -->
+    <g fill="#FF9E64">
+        <rect x="230" y="138" width="52" height="54" />
+        <polygon points="160,206 352,206 296,374 216,374" />
     </g>
 </svg>

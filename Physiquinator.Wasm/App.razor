@@ -12,17 +12,17 @@ else
     <output class="app-splash" aria-live="polite" aria-busy="true" aria-label="Loading application">
         <div class="app-splash__logo" aria-hidden="true">
             <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Physiquinator">
-                <rect x="150" y="150" width="220" height="220" fill="#414770"/>
-                <rect x="142" y="142" width="220" height="220" fill="#FAFF00" stroke="#10111A" stroke-width="4"/>
-                <path d="M142 142 H362 V146 H142 Z" fill="white" opacity="0.42"/>
-                <path d="M142 142 V362 H146 V142 Z" fill="white" opacity="0.42"/>
-                <g fill="#414770" transform="translate(6,6)">
-                    <rect x="234" y="182" width="36" height="46"/>
-                    <polygon points="185,234 319,234 279,324 225,324"/>
+                <rect x="150" y="150" width="220" height="220" fill="var(--splash-shadow, #000000)"/>
+                <rect x="142" y="142" width="220" height="220" fill="var(--splash-plate, #24283B)" stroke="var(--splash-border, #646E9B)" stroke-width="4"/>
+                <path d="M144 144 H360 V148 H144 Z" fill="var(--splash-bevel, rgba(192,202,245,0.12))"/>
+                <path d="M144 144 V360 H148 V144 Z" fill="var(--splash-bevel, rgba(192,202,245,0.12))"/>
+                <g fill="var(--splash-icon-shadow, #15161E)" transform="translate(5,5)">
+                    <rect x="236" y="182" width="32" height="34"/>
+                    <polygon points="193,225 311,225 277,328 227,328"/>
                 </g>
-                <g fill="#10111A">
-                    <rect x="234" y="182" width="36" height="46"/>
-                    <polygon points="185,234 319,234 279,324 225,324"/>
+                <g fill="var(--splash-icon, #FF9E64)">
+                    <rect x="236" y="182" width="32" height="34"/>
+                    <polygon points="193,225 311,225 277,328 227,328"/>
                 </g>
             </svg>
         </div>
@@ -31,8 +31,8 @@ else
         {
             <p class="app-splash__error" style="max-width:32rem;color:#7a1f1f;background:#fff3f3;border:1px solid #e0a0a0;padding:0.75rem;border-radius:0.5rem;">@_error</p>
             <div style="display:flex;gap:0.75rem;flex-wrap:wrap;justify-content:center;">
-                <button class="app-splash__retry" @onclick="RetryAsync" style="padding:0.6rem 1rem;border:1px solid #10111A;background:#fff;color:#10111A;cursor:pointer;">Retry</button>
-                <button class="app-splash__clear" @onclick="ClearAndReloadAsync" style="padding:0.6rem 1rem;border:1px solid #10111A;background:#10111A;color:#FAFF00;cursor:pointer;">Clear local data and reload</button>
+                <button class="app-splash__retry" @onclick="RetryAsync">Retry</button>
+                <button class="app-splash__clear" @onclick="ClearAndReloadAsync">Clear local data and reload</button>
             </div>
         }
     </output>

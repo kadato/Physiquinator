@@ -151,7 +151,7 @@ html[data-theme-mode="dark"] .progress-line-chart__readout-item--secondary {
 .progress-line-chart__marker::after {
     content: "";
     position: absolute;
-    inset: -14px;
+    inset: -18px;
 }
 
 .progress-line-chart__marker--selected,

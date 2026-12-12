@@ -6,8 +6,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0E0F17",
-  "theme_color": "#FAFF00",
+  "background_color": "#1A1B26",
+  "theme_color": "#1A1B26",
   "categories": ["health", "fitness", "sports"],
   "icons": [
     { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" },

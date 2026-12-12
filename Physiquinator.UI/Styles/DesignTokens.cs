@@ -58,8 +58,8 @@ public static class DesignTokens
         public const string HairlineStrong = "#646E9B";
         public const string Chip = "#24283B";
         public const string Chip2 = "#2D324A";
-        public const string VoltFill = "#FAFF00";
-        public const string VoltFg = "#1A1B26";
+        public const string VoltFill = "#FF9E64";
+        public const string VoltFg = "#15161E";
         public const string Yellow = "#E0AF68";
         public const string Purple = "#BB9AF7";
         public const string Cyan = "#7DCFFF";
@@ -78,7 +78,7 @@ public static class DesignTokens
         public const string HairlineStrong = "#565F89";
         public const string Chip = "#1F2335";
         public const string Chip2 = "#292E42";
-        public const string VoltFill = "#FAFF00";
+        public const string VoltFill = "#FF9E64";
         public const string VoltFg = "#1A1B26";
         public const string Yellow = "#E0AF68";
         public const string Purple = "#BB9AF7";
@@ -98,7 +98,7 @@ public static class DesignTokens
         public const string HairlineStrong = "#444A73";
         public const string Chip = "#2F334D";
         public const string Chip2 = "#444A73";
-        public const string VoltFill = "#FAFF00";
+        public const string VoltFill = "#FF966C";
         public const string VoltFg = "#1E2030";
         public const string Yellow = "#FFC777";
         public const string Purple = "#C099FF";
@@ -116,9 +116,9 @@ public static class DesignTokens
         public const string Stone = "#444A6B";
         public const string Hairline = "#A6AAB8";
         public const string HairlineStrong = "#646B8C";
-        public const string Chip = "#E9E9EC";
-        public const string Chip2 = "#DCDEE4";
-        public const string VoltFill = "#005A8A";
+        public const string Chip = "#F3F4F9";
+        public const string Chip2 = "#E2E4EE";
+        public const string VoltFill = "#BA5600";
         public const string VoltFg = "#FFFFFF";
         public const string Yellow = "#5A4000";
         public const string Purple = "#6B21C5";

@@ -3,7 +3,7 @@
     border-radius: var(--radius) !important;
     border: var(--hairline-strong) !important;
     background: var(--pl-chip) !important;
-    box-shadow: none !important;
+    box-shadow: var(--pl-plate-shadow-md) !important;
     transition: border-color 150ms ease, background 150ms ease;
     overflow: hidden;
     position: relative;
@@ -193,8 +193,9 @@ html[data-theme-mode="light"] .plan-card-icon-btn:hover .mud-icon-root {
 }
 
 .plan-card-icon-btn.plan-card__start:hover {
-    filter: brightness(1.12);
     background: var(--pl-volt-fill) !important;
+    border-color: var(--pl-volt-edge) !important;
+    color: var(--pl-volt-fg) !important;
 }
 
 html[data-theme-mode="light"] .plan-card__meta-chip {

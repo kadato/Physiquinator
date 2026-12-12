@@ -61,9 +61,10 @@
     display: grid;
     grid-template-rows: 1fr 28px;
     min-height: 72px;
-    border: 1.5px solid var(--pl-hairline-strong);
+    border: 2px solid var(--pl-edge, var(--pl-hairline-strong));
     border-radius: var(--radius);
     background: var(--pl-chip);
+    box-shadow: var(--pl-lift-sm, var(--pl-plate-shadow-sm));
     overflow: hidden;
 }
 
@@ -74,49 +75,26 @@
     padding: 4px 6px;
     font-family: var(--font-display);
     font-size: 1.125rem;
-    font-weight: 800;
+    font-weight: 900;
     line-height: 1.1;
     letter-spacing: 0.02em;
     font-variant-numeric: tabular-nums lining-nums;
     overflow-wrap: anywhere;
-    color: var(--pl-ink);
+    color: var(--pl-on-fill);
+    border-bottom: 2px solid var(--pl-edge, var(--pl-hairline-strong));
 }
 
 .wsd__stat-value--duration {
-    color: var(--pl-yellow);
-    background: rgba(250, 255, 0, 0.12);
-    border-bottom: 3px solid var(--pl-yellow);
+    background: var(--pl-fill-amber);
 }
 
 .wsd__stat-value--volume {
-    color: var(--pl-cyan);
-    background: rgba(0, 229, 255, 0.12);
-    border-bottom: 3px solid var(--pl-cyan);
+    background: var(--pl-fill-cyan);
     font-size: 1rem;
 }
 
 .wsd__stat-value--sets {
-    color: var(--pl-purple);
-    background: rgba(192, 132, 252, 0.12);
-    border-bottom: 3px solid var(--pl-purple);
-}
-
-html[data-theme-mode="light"] .wsd__stat-value--duration {
-    color: var(--pl-yellow-text);
-    background: color-mix(in srgb, var(--pl-amber) 10%, transparent);
-    border-bottom: 3px solid var(--pl-amber);
-}
-
-html[data-theme-mode="light"] .wsd__stat-value--volume {
-    color: var(--pl-cyan-text);
-    background: color-mix(in srgb, var(--pl-cyan) 10%, transparent);
-    border-bottom: 3px solid var(--pl-cyan);
-}
-
-html[data-theme-mode="light"] .wsd__stat-value--sets {
-    color: var(--pl-purple-text);
-    background: color-mix(in srgb, var(--pl-purple) 10%, transparent);
-    border-bottom: 3px solid var(--pl-purple);
+    background: var(--pl-fill-purple);
 }
 
 .wsd__stat-label {

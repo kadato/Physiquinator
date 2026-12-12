@@ -1,14 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-    <rect width="512" height="512" fill="#FAFF00"/>
-    <path d="M0 0 H512 V7 H0 Z" fill="white" opacity="0.42"/>
-    <path d="M0 0 V512 H7 V0 Z" fill="white" opacity="0.42"/>
-    <!-- 06 Square Bald Big - bigger centered -->
-    <g fill="#414770" transform="translate(10,10)">
-        <rect x="224" y="94" width="64" height="82"/>
-        <polygon points="136,186 376,186 304,418 208,418"/>
+    <!-- Tokyo Night machined plate ground (#1F2335) with subtle hairline grid (#292E42) -->
+    <rect width="512" height="512" fill="#1F2335"/>
+    <g stroke="#292E42" stroke-width="2" opacity="0.65">
+        <line x1="64" y1="0" x2="64" y2="512"/>
+        <line x1="128" y1="0" x2="128" y2="512"/>
+        <line x1="192" y1="0" x2="192" y2="512"/>
+        <line x1="256" y1="0" x2="256" y2="512"/>
+        <line x1="320" y1="0" x2="320" y2="512"/>
+        <line x1="384" y1="0" x2="384" y2="512"/>
+        <line x1="448" y1="0" x2="448" y2="512"/>
+        <line x1="0" y1="64" x2="512" y2="64"/>
+        <line x1="0" y1="128" x2="512" y2="128"/>
+        <line x1="0" y1="192" x2="512" y2="192"/>
+        <line x1="0" y1="256" x2="512" y2="256"/>
+        <line x1="0" y1="320" x2="512" y2="320"/>
+        <line x1="0" y1="384" x2="512" y2="384"/>
+        <line x1="0" y1="448" x2="512" y2="448"/>
     </g>
-    <g fill="#10111A">
-        <rect x="224" y="94" width="64" height="82"/>
-        <polygon points="136,186 376,186 304,418 208,418"/>
+    <!-- Tokyo Night primary accent (#FF9E64) V-taper physique emblem (sized for square & tab legibility) -->
+    <g fill="#FF9E64">
+        <rect x="222" y="102" width="68" height="70"/>
+        <polygon points="130,190 382,190 308,410 204,410"/>
     </g>
 </svg>

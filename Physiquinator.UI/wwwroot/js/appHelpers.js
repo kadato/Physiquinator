@@ -108,75 +108,12 @@
         }
     };
 
-    // Hide the floating back button while the page scrolls down so it cannot
-    // sit on top of section headers or rows. It returns on scroll up, and is
-    // always visible at the top of the page.
-    window.physiquinatorFab = window.physiquinatorFab || (function () {
-        var root = document.documentElement;
-        var main = null;
-        var lastY = 0;
-        var ticking = false;
-        var threshold = 10;
-        var top = 24;
-
-        function setHidden(hidden) {
-            root.classList.toggle('app-fab-scroll-hidden', hidden);
-            document.querySelectorAll('.app-fab--back').forEach(function (btn) {
-                btn.setAttribute('aria-hidden', hidden ? 'true' : 'false');
-                btn.tabIndex = hidden ? -1 : 0;
-            });
-        }
-
-        function update() {
-            ticking = false;
-            if (!main) return;
-            var y = main.scrollTop;
-            if (y <= top) {
-                setHidden(false);
-                lastY = y;
-                return;
-            }
-
-            // Compare against the last direction change, not the last frame, so
-            // slow scrolling accumulates past the threshold instead of resetting
-            // it on every small movement.
-            var delta = y - lastY;
-            if (delta > threshold) {
-                setHidden(true);
-                lastY = y;
-            } else if (delta < -threshold) {
-                setHidden(false);
-                lastY = y;
-            }
-        }
-
-        function onScroll() {
-            if (!ticking) {
-                ticking = true;
-                window.requestAnimationFrame(update);
-            }
-        }
-
-        return {
-            attach: function (element) {
-                var target = element || document.querySelector('.app-main-scroll');
-                if (!target || typeof target.addEventListener !== 'function') return false;
-                if (target === main) return true;
-                if (main && typeof main.removeEventListener === 'function') {
-                    main.removeEventListener('scroll', onScroll);
-                }
-                main = target;
-                lastY = main.scrollTop;
-                setHidden(false);
-                main.addEventListener('scroll', onScroll, { passive: true });
-                return true;
-            },
-            reset: function () {
-                setHidden(false);
-                if (main) lastY = main.scrollTop;
-            }
-        };
-    })();
+    // FABs always stay visible (DESIGN.md): they never scroll-hide.
+    // MainLayout still calls attach/reset, so keep the API as no-ops.
+    window.physiquinatorFab = window.physiquinatorFab || {
+        attach: function () { return true; },
+        reset: function () {}
+    };
 
     function fallbackCopy(text) {
         try {

@@ -230,11 +230,15 @@ async function configureAiSettings(page) {
     // filling the mock server URL and API key.
     try {
         await page.getByLabel('Provider preset').click({ timeout: 5000 });
-        await page.locator('.mud-list-item:has-text("Custom (OpenAI compatible)")').click({ timeout: 5000 });
+        await page.locator('.mud-list-item:has-text("Custom, OpenAI compatible")').click({ timeout: 5000 });
         await delay(500);
     } catch {
         console.log('Provider preset select not found, keeping default.');
     }
+    // A preset miss leaves the MudSelect popover open over the form, which
+    // then intercepts every later click. Close it either way.
+    await page.keyboard.press('Escape');
+    await delay(400);
 
     await page.getByLabel('API Base URL').fill(`http://127.0.0.1:${AI_PORT}/v1`);
     await page.getByLabel('API Key', { exact: false }).fill('dummy-key-for-screenshots');
@@ -246,7 +250,9 @@ async function configureAiSettings(page) {
         await delay(300);
         const customBtn = page.locator('.ai-model-custom-btn');
         if (await customBtn.isVisible().catch(() => false)) {
-            await customBtn.click();
+            // The model dropdown popover can still cover this button; a
+            // direct DOM click applies the custom ID regardless.
+            await customBtn.evaluate(el => el.click());
             await delay(300);
         }
     }

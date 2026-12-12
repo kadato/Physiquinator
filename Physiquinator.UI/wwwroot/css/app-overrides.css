@@ -1901,42 +1901,52 @@ html.app-ime-open .mud-dialog {
 .mud-dialog-title > * {
   width: 100% !important;
 }
-/* The MudBlazor close button is absolutely positioned; keep it anchored to
-   the dialog and at tap-target size instead of stretched by the rule above. */
+/* The MudBlazor close button is absolutely positioned by default, which
+   lets it straddle the title band when the band is shorter than the button.
+   Keep it in flow at the same fixed square size as the title icon plate so
+   it always sits fully inside the band. */
 .mud-dialog {
   position: relative !important;
 }
 .mud-dialog-title > .mud-button-close {
+  position: static !important;
+  flex: 0 0 44px !important;
   width: 44px !important;
   height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  align-self: center !important;
 }
 .dialog-header-bar {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
   width: 100% !important;
+  min-width: 0 !important;
   gap: 12px !important;
 }
 .dialog-header-bar__left {
   display: flex !important;
-  align-items: stretch !important;
+  align-items: center !important;
   gap: 10px !important;
   min-width: 0 !important;
   flex: 1 !important;
 }
-/* The icon plate always matches its title plate exactly: stretch to the row
-   height (fixed comfortable width), so the two boxes share top/bottom edges
-   on one line or wrapped. */
+/* The icon plate is a fixed square, the same size as the close button.
+   Never stretch it to the row height: with no title text beside it, the
+   row collapses and the plate comes out a wide, short rectangle. */
 .dialog-header-bar__left > .dialog-title-icon-box,
 .mud-dialog-title > .d-flex:has(.dialog-title-icon-box) > .dialog-title-icon-box {
   width: 44px !important;
+  height: 44px !important;
   min-width: 44px !important;
-  height: auto !important;
-  min-height: 0 !important;
-  align-self: stretch !important;
+  min-height: 44px !important;
+  flex: 0 0 44px !important;
+  align-self: center !important;
 }
 .mud-dialog-title > .d-flex:has(.dialog-title-icon-box) {
-  align-items: stretch !important;
+  align-items: center !important;
 }
 .dialog-header-bar__title {
   font-family: var(--font-display) !important;

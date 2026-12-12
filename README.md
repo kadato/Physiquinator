@@ -109,6 +109,24 @@ First launch seeds sample plans and workouts.
 </picture>
 </p>
 
+<p align="center">
+<strong>Floating rest timer</strong>, <strong>Compact floating timer</strong>, <strong>Log a set from the overlay</strong><br><br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/overlay-expanded-dark.png">
+  <img alt="Floating rest timer overlay over the home screen" src="./docs/overlay-expanded-light.png" width="190">
+</picture>
+&nbsp;&nbsp;
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/overlay-compact-dark.png">
+  <img alt="Compact floating rest timer" src="./docs/overlay-compact-light.png" width="190">
+</picture>
+&nbsp;&nbsp;
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/overlay-ready-dark.png">
+  <img alt="Ready overlay with weight and reps steppers and log button" src="./docs/overlay-ready-light.png" width="190">
+</picture>
+</p>
+
 </div>
 
 ## Features
@@ -184,7 +202,7 @@ dotnet test Physiquinator.Tests/Physiquinator.Tests.csproj
 dotnet run --project Physiquinator.Web --urls http://localhost:8080  # then: cd tools/web-e2e && npm test
 ```
 
-To target another host, set `PLAYWRIGHT_BASE_URL`. To regenerate the docs screenshots, build `Physiquinator.Web` once, then run `node tools/screenshot-generator/screenshot-web.js`.
+To target another host, set `PLAYWRIGHT_BASE_URL`. To regenerate the docs screenshots, build `Physiquinator.Web` once, then run `node tools/screenshot-generator/screenshot-web.js`. The floating-timer shots come from a phone: install the Android debug build, then run `node tools/screenshot-generator/screenshot-overlay.js` (see the header of that file for the `ADB` and `ADB_SERIAL` settings).
 
 ## More
 

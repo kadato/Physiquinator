@@ -5,6 +5,7 @@ using Microsoft.JSInterop;
 using MudBlazor.Services;
 using Physiquinator.Core.Data;
 using Physiquinator.Core.Services;
+using Physiquinator.Core.Services.Sync;
 using Physiquinator.UI.Services;
 using Physiquinator.Wasm;
 using Physiquinator.Wasm.Services;
@@ -54,6 +55,7 @@ builder.Services.AddSingleton<INotificationService, NoopNotificationService>();
 builder.Services.AddSingleton<IVibrationService, NoopVibrationService>();
 builder.Services.AddSingleton<IAppUpdateService, WasmNoopUpdateService>();
 builder.Services.AddSingleton<IFileTransferService, WasmFileTransferService>();
+builder.Services.AddSingleton<IGoogleAuthProvider, WasmGoogleAuthProvider>();
 
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 

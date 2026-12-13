@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Physiquinator.Core.Data;
 using Physiquinator.Core.Services.Ai;
 using Physiquinator.Core.Services.Ai.Tools;
+using Physiquinator.Core.Services.Sync;
 
 namespace Physiquinator.Core.Services;
 
@@ -55,6 +56,7 @@ public static class PhysiquinatorServiceCollectionExtensions
                 databasePathProvider.GetDatabasePath(GetActiveProfileId(preferences))));
         }
 
+        AddStatefulService<SyncChangeNotifier>();
         AddStatefulService<WorkoutPlanRepository>();
         AddStatefulService<WorkoutHistoryRepository>();
         AddStatefulService<WorkoutHistoryService>();
@@ -72,6 +74,20 @@ public static class PhysiquinatorServiceCollectionExtensions
         AddStatefulService<BackupRestoreService>();
         services.TryAddSingleton<IBackupSyncDestination, NoopBackupSyncDestination>();
         AddStatefulService<LocalAutoBackupService>();
+        services.TryAddSingleton<IGoogleAuthProvider, NoopGoogleAuthProvider>();
+        services.TryAddSingleton<IGoogleDriveClient>(_ => new GoogleDriveAppFolderClient(new HttpClient
+        {
+            Timeout = TimeSpan.FromSeconds(30)
+        }));
+        if (scopeStatefulServicesPerCircuit)
+        {
+            services.TryAddScoped<ISecureTokenStore, PreferenceTokenStore>();
+        }
+        else
+        {
+            services.TryAddSingleton<ISecureTokenStore, PreferenceTokenStore>();
+        }
+        AddStatefulService<CloudSyncService>();
         services.AddScoped<ThemeService>();
         services.AddScoped<IThemeInitialization>(sp => sp.GetRequiredService<ThemeService>());
         services.AddScoped<AppInitializationService>();

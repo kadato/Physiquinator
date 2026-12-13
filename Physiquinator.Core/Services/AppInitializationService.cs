@@ -1,3 +1,5 @@
+using Physiquinator.Core.Services.Sync;
+
 namespace Physiquinator.Core.Services;
 
 /// <summary>
@@ -8,7 +10,8 @@ public sealed class AppInitializationService(
     DemoDataSeeder demoSeeder,
     IDemoSeedPreferences preferences,
     WorkoutScheduleService scheduleService,
-    LocalAutoBackupService? autoBackup = null)
+    LocalAutoBackupService? autoBackup = null,
+    CloudSyncService? cloudSync = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private Task? _initializationTask;
@@ -76,6 +79,13 @@ public sealed class AppInitializationService(
 
             IsReady = true;
             NotifyProgress();
+
+            // Run cloud sync in the background after the UI is ready so offline
+            // launches are never delayed waiting on the network.
+            if (cloudSync is not null)
+            {
+                _ = cloudSync.SyncIfConnectedAsync();
+            }
         }
         finally
         {

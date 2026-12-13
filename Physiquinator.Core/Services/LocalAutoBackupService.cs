@@ -85,7 +85,7 @@ public sealed class LocalAutoBackupService(
             if (string.Equals(incomingHash, lastHash, StringComparison.Ordinal))
                 return null;
 
-            var result = await backupRestore.ImportAllDataAsync(snapshot.Json).ConfigureAwait(false);
+            var result = await backupRestore.MergeAllDataAsync(snapshot.Json).ConfigureAwait(false);
             preferences.Set(PreferenceKeys.AutoLocalBackupHash, incomingHash);
             LastError = null;
             Changed?.Invoke();

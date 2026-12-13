@@ -68,7 +68,8 @@ public sealed class LocalAutoBackupServiceTests : IAsyncLifetime
         var remotePlan = new WorkoutPlan { Id = Guid.NewGuid(), Name = "Synced From PC", Exercises = [] };
         await _planService.SavePlanAsync(remotePlan);
         var json = await _backupRestore.ExportAllDataAsync();
-        await _planService.DeletePlanAsync(remotePlan.Id);
+        await _db.ClearAllUserDataAsync();
+        _planService.InvalidatePlanCache();
 
         _destination.Seed(LocalAutoBackupService.BackupFileName, json);
 

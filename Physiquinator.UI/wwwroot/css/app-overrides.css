@@ -967,6 +967,10 @@ html[data-theme-mode="light"] .history-action-btn--chevron {
 .rest-timer-panel--active.mud-paper { padding:0 !important; }
 .rest-timer-display {
   background: var(--pl-chip) !important;
+  /* Reserve the counting display's height in every state (digits, TIME'S UP)
+     so the card below never jumps when the panel flips state. 32px is the
+     digits' vertical padding (18px top + 14px bottom). */
+  min-height: calc(clamp(112px, round(30vw, 11px), 168px) * 0.82 + 32px);
 }
 .rest-timer-digits {
   display: flex;
@@ -984,9 +988,9 @@ html[data-theme-mode="light"] .history-action-btn--chevron {
   font-kerning: none;
   font-variant-ligatures: none;
   font-synthesis: none;
-  font-size: clamp(4.8rem, 20vw, 6.8rem) !important;
-  font-size: clamp(77px, round(20vw, 11px), 110px) !important;
-  line-height: 0.88 !important;
+  font-size: clamp(7rem, 30vw, 10.5rem) !important;
+  font-size: clamp(112px, round(30vw, 11px), 168px) !important;
+  line-height: 0.82 !important;
   letter-spacing: -0.04em;
   color: var(--pl-ink) !important;
   text-shadow: none !important;
@@ -2385,7 +2389,7 @@ button.plan-card__start,
 /* Rest Timer Complete State */
 /* Title must stay on one line: 10 glyphs x 0.6em advance + tracking has to fit
    the narrowest supported panel (~256px at 320px viewport), hence 11vw max. */
-.rest-timer-display--complete { min-height:clamp(4rem,18vw,5.8rem) !important; display:flex !important; align-items:center; justify-content:center; min-width:0; }
+.rest-timer-display--complete { min-height:calc(clamp(112px, round(30vw, 11px), 168px) * 0.82 + 32px) !important; display:flex !important; align-items:center; justify-content:center; min-width:0; }
 .rest-timer-complete-content { display:flex; align-items:center; justify-content:center; width:100%; min-width:0; padding:10px 16px; box-sizing:border-box; }
 .rest-timer-complete-icon-box {
   display: inline-grid !important;
@@ -6884,6 +6888,8 @@ html[data-theme-mode="dark"] .workout-timesup-banner__badge .mud-icon-root {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
   min-height: 40px;
   padding: 0 12px;
   background: var(--pl-chip) !important;
@@ -7304,11 +7310,14 @@ html[data-theme-mode="dark"] .workout-focus__dot--done {
   gap: 6px;
 }
 .workout-focus__stepper .set-metric-stepper__btn--compact {
-  width: 60px !important;
-  min-width: 60px !important;
-  height: 60px !important;
-  min-height: 60px !important;
-  font-size: 30px !important;
+  /* flex-basis is what sizes the button in the row; the scoped compact CSS
+     pins it to 56px, so width alone did not shrink the buttons. */
+  flex-basis: 48px !important;
+  width: 48px !important;
+  min-width: 48px !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  font-size: 24px !important;
   font-weight: 900 !important;
   background: var(--pl-chip-2) !important;
   border: 1.5px solid var(--pl-hairline-strong) !important;
@@ -7333,8 +7342,8 @@ html[data-theme-mode="dark"] .workout-focus__dot--done {
   color: var(--pl-yellow) !important;
 }
 .workout-focus__stepper .set-metric-stepper__value--compact {
-  height: 60px !important;
-  min-height: 60px !important;
+  height: 48px !important;
+  min-height: 48px !important;
   font-size: 22px !important;
   font-weight: 900 !important;
   background: var(--pl-chip) !important;
@@ -7346,6 +7355,12 @@ html[data-theme-mode="dark"] .workout-focus__dot--done {
   color: var(--pl-stone);
   font-size: 11px !important;
   letter-spacing: 0.06em;
+}
+/* The edit input matches the value box; the global stepper rules pin it to
+   56px/22px, which made it taller than the row it opens in. */
+.workout-focus__stepper .set-metric-stepper__input--compact {
+  height: 48px !important;
+  min-height: 48px !important;
 }
 .workout-focus__log {
   width: 84px;
@@ -7684,13 +7699,31 @@ html[data-theme-mode="dark"] .workout-next__preview {
 .workout-rest-takeover .rest-timer-display {
   padding: 10px 0 6px;
   background: var(--pl-chip) !important;
+  /* Same reserved height as the counting digits (44px = 16px display padding
+     + 28px digits padding), so TIME'S UP does not shrink the card. The 99px
+     floor follows the 11px ladder at 320px instead of forcing 110px, which
+     clipped two-digit minutes on narrow phones. */
+  min-height: calc(clamp(99px, round(30vw, 11px), 176px) * 0.82 + 44px) !important;
 }
 .workout-rest-takeover .rest-timer-digits {
-  font-size: clamp(77px, 20vw, 110px) !important;
-  font-size: clamp(77px, round(20vw, 11px), 110px) !important;
+  font-size: clamp(99px, 30vw, 176px) !important;
+  font-size: clamp(99px, round(30vw, 11px), 176px) !important;
   padding: 18px 0 10px !important;
   color: var(--pl-ink) !important;
   text-shadow: none !important;
+}
+/* Narrow phones: two-digit minutes (10:56) at the 30vw size overflow the
+   320px panel by a few px and clip against the card border. Step the size
+   down so four digit slots plus the separator always fit, and keep the
+   reserved display height in step with the smaller digits. */
+@media (max-width: 360px) {
+  .workout-rest-takeover .rest-timer-digits {
+    font-size: clamp(77px, 26vw, 99px) !important;
+    font-size: clamp(77px, round(26vw, 11px), 99px) !important;
+  }
+  .workout-rest-takeover .rest-timer-display {
+    min-height: calc(clamp(77px, round(26vw, 11px), 99px) * 0.82 + 44px) !important;
+  }
 }
 html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
   color: var(--pl-yellow) !important;
@@ -8361,10 +8394,17 @@ html[data-theme-mode="dark"] .workout-done__plate {
   .workout-hud__value { font-size: 14px !important; }
   .workout-focus__name { font-size: 18px !important; padding: 12px 10px 10px; }
   .workout-focus__controls { padding: 10px; gap: 6px; }
-  .workout-focus__log { width: 68px !important; min-width: 68px !important; }
+  .workout-focus__log { width: 56px !important; min-width: 56px !important; }
   .workout-focus__log-label { font-size: 11px !important; letter-spacing: 0.1em !important; }
-  .workout-focus__stepper .set-metric-stepper__btn--compact { width: 56px !important; min-width: 56px !important; height: 56px !important; font-size: 22px !important; }
-  .workout-focus__stepper .set-metric-stepper__value--compact { height: 56px !important; font-size: 18px !important; }
+  /* Narrow phones: 44px stepper buttons (the touch-target floor) and 16px
+     digits leave the value box enough room for values like 102.5 KG. The
+     digit span needs its own rule because the scoped compact CSS pins it
+     to 22px, overriding the smaller size set on the value button. */
+  .workout-focus__stepper .set-metric-stepper__btn--compact { flex-basis: 44px !important; width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; font-size: 24px !important; }
+  .workout-focus__stepper .set-metric-stepper__value--compact { height: 44px !important; min-height: 44px !important; font-size: 16px !important; padding: 0 4px !important; }
+  .workout-focus__stepper .set-metric-stepper__value--compact > span:not(.set-metric-stepper__value-unit) { font-size: 16px !important; }
+  .workout-focus__stepper .set-metric-stepper__value-unit { margin-left: 2px; }
+  .workout-focus__stepper .set-metric-stepper__input--compact { height: 44px !important; min-height: 44px !important; font-size: 16px !important; padding: 0 4px !important; }
 }
 
 /* Removed duplicates: hide legacy expand labels and duplicated strips */

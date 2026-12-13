@@ -49,9 +49,9 @@ typography:
     lineHeight: 1.5
   timer:
     fontFamily: "'Departure Mono', 'JetBrains Mono', ui-monospace, monospace"
-    fontSize: "clamp(4.8rem, 20vw, 6.8rem)"
+    fontSize: "clamp(7rem, 30vw, 10.5rem)"
     fontWeight: 900
-    lineHeight: 0.88
+    lineHeight: 0.82
     fontFeature: "tnum, lnum"
   scale:
     micro: "11px"
@@ -218,7 +218,7 @@ One family carries every role. Departure Mono is a pixel monospace in the termin
 
 Departure Mono is drawn on an 11px unit. **Set the font size to increments of 11px: 11, 22, 33, 44.** At those sizes every pixel lands on the layout grid and glyphs render cleanly. At other sizes the renderer resamples the bitmap grid and strokes go soft.
 
-New styles must snap to the 11px ladder. The ladder is in force everywhere the type is a label, a title, a stat, or a timer readout: buttons and micro-labels render at 11px, page titles and stat values at 22px, and the timer digits use `round(20vw, 11px)` so they land on the ladder at every viewport width. Grandfathered off-ladder sizes are the reading sizes the ladder cannot express without doubling: body text at 14px, plan and exercise names at 16px, section headers at 18px, the 16px input floor that keeps iOS Safari from zooming, and the 7px stamps inside the 14px load dots, which are drawn glyphs rather than text.
+New styles must snap to the 11px ladder. The ladder is in force everywhere the type is a label, a title, a stat, or a timer readout: buttons and micro-labels render at 11px, page titles and stat values at 22px, and the timer digits use `round(30vw, 11px)` so they land on the ladder at every viewport width. Grandfathered off-ladder sizes are the reading sizes the ladder cannot express without doubling: body text at 14px, plan and exercise names at 16px, section headers at 18px, the 16px input floor that keeps iOS Safari from zooming, and the 7px stamps inside the 14px load dots, which are drawn glyphs rather than text.
 
 ### Hierarchy
 
@@ -227,7 +227,7 @@ New styles must snap to the 11px ladder. The ladder is in force everywhere the t
 - **Stat** (800, 22px, line-height 1.1): stat card values. Tabular numerals, one accent color per card.
 - **Body** (400 to 700, 14px, line-height 1.5): reading text, AI chat messages, descriptions.
 - **Label** (700 to 800, 11px, letter-spacing 0.08 to 0.14em, uppercase): micro-labels under stats, button text, table heads, chips, badges. This is the system's signature voice: tiny, wide-tracked, shouting politely.
-- **Timer** (900, clamp(77px, round(20vw, 11px), 110px), line-height 0.88): rest timer digits. The round() snaps the viewport-relative size onto the 11px ladder at every width. Each digit sits in a fixed 1ch slot so the countdown never shifts. `font-synthesis: none` keeps the digits clean.
+- **Timer** (900, clamp(112px, round(30vw, 11px), 168px), line-height 0.82; the rest takeover allows 176px): rest timer digits. The round() snaps the viewport-relative size onto the 11px ladder at every width. Each digit sits in a fixed 1ch slot so the countdown never shifts. The display reserves the digits' height in every state, TIME'S UP included, so the card below never jumps when the panel flips. `font-synthesis: none` keeps the digits clean.
 
 ### Named rules
 
@@ -330,7 +330,7 @@ Header row on chip-well with 11px uppercase mono labels at +0.12em and a hairlin
 
 ### Rest timer (signature)
 
-The page's hero. Digits render in Departure Mono at clamp(4.8rem, 20vw, 6.8rem), weight 900, line-height 0.88, each digit in a fixed 1ch slot. Color walks volt to magenta to red as time runs out (in light the volt step prints as #6E6400 and the final red is #BE123C), with a 220ms color transition and a 1.2s urgent pulse under 10 seconds. A 6px edge track fills via composited scaleX. Controls are 44px secondary buttons: +30s, reset, skip. On completion the panel flips to a green-tinted plate with a 70px "TIME'S UP" stamp.
+The page's hero. Digits render in Departure Mono at clamp(112px, round(30vw, 11px), 168px) (176px max in the rest takeover), weight 900, line-height 0.82, each digit in a fixed 1ch slot. Color walks volt to magenta to red as time runs out (in light the volt step prints as #6E6400 and the final red is #BE123C), with a 220ms color transition and a 1.2s urgent pulse under 10 seconds. A 6px edge track fills via composited scaleX. Controls are 44px secondary buttons: +30s, reset, skip. On completion the panel flips to a green-tinted plate with a "TIME'S UP" stamp at clamp(33px, round(8vw, 11px), 66px), in a display that keeps the counting height so nothing below it moves.
 
 ### Workout logging (signature)
 

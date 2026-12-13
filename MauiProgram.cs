@@ -5,6 +5,7 @@ using MudBlazor;
 using MudBlazor.Services;
 using Physiquinator.Core.Data;
 using Physiquinator.Core.Services;
+using Physiquinator.Core.Services.Sync;
 using Physiquinator.Services;
 using Physiquinator.UI.Services;
 using Plugin.LocalNotification;
@@ -85,6 +86,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<IVibrationService, MauiVibrationService>();
         builder.Services.AddSingleton<IFileTransferService, FileTransferService>();
         builder.Services.AddSingleton<IBackupSyncDestination, LocalFolderBackupSyncDestination>();
+        builder.Services.AddSingleton<ISecureTokenStore, MauiSecureTokenStore>();
+        builder.Services.AddSingleton<IGoogleAuthProvider, MauiGoogleAuthProvider>();
 
         builder.Services.AddSingleton(_ =>
         {

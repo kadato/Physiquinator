@@ -1,10 +1,12 @@
 @using Physiquinator.Core.Services
+@using Physiquinator.Core.Services.Sync
 @using Physiquinator.UI.Components.Shared
 @using Physiquinator.UI.Services
 @inject WorkoutPlanService PlanService
 @inject WorkoutHistoryService HistoryService
 @inject BackupRestoreService BackupRestore
 @inject LocalAutoBackupService AutoBackup
+@inject CloudSyncService CloudSync
 @inject WorkoutStatsService StatsService
 @inject IFileTransferService FileTransfer
 @inject IDialogService DialogService
@@ -15,37 +17,149 @@
 <MudExpansionPanel Class="settings-panel" Expanded="true">
     <TitleContent>
         <div class="settings-panel__header">
-            <span class="settings-panel__icon settings-panel__icon--backup"><MudIcon Icon="@Icons.Material.Outlined.Backup" Size="Size.Small" /></span>
+            <span class="settings-panel__icon settings-panel__icon--backup"><MudIcon Icon="@Icons.Material.Outlined.CloudSync" Size="Size.Small" /></span>
             <span class="settings-panel__text">
-                <span class="settings-panel__title" role="heading" aria-level="2">@("Backup")</span>
-                <span class="settings-panel__subtitle">@("Export or import plans and history")</span>
+                <span class="settings-panel__title" role="heading" aria-level="2">@("Sync & Backup")</span>
+                <span class="settings-panel__subtitle">@("Sync across devices or export data")</span>
             </span>
         </div>
     </TitleContent>
     <ChildContent>
         <div class="settings-panel__content">
+            @if (CloudSync.IsSupported)
+            {
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                    <div>
+                        <span class="section-plate-tag">@("Cloud sync (Google Drive)")</span>
+                    </div>
+                    <MudChip T="string"
+                             Size="Size.Small"
+                             Variant="Variant.Outlined"
+                             Color="@GetCloudStatusColor()">
+                        @GetCloudStatusLabel()
+                    </MudChip>
+                </div>
+
+                @if (CloudSync.IsConnected)
+                {
+                    <MudText Typo="Typo.body2" Class="mb-1">
+                        @(string.IsNullOrWhiteSpace(CloudSync.AccountEmail) ? "Connected to Google Drive" : CloudSync.AccountEmail)
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
+                        @GetCloudSyncDetailText()
+                    </MudText>
+
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                        <div>
+                            <MudText Typo="Typo.body2">@("Auto-sync")</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                                @("Syncs automatically after changes and on app launch")
+                            </MudText>
+                        </div>
+                        <MudSwitch T="bool"
+                                   Value="CloudSync.AutoSyncEnabled"
+                                   ValueChanged="OnCloudAutoSyncToggled"
+                                   Color="Color.Primary"
+                                   aria-label="Auto-sync" />
+                    </div>
+
+                    <div class="settings-btn-group mb-2">
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   Disabled="@(_cloudBusy || CloudSync.State == CloudSyncState.Syncing)"
+                                   OnClick="SyncCloudNowAsync"
+                                   StartIcon="@Icons.Material.Filled.Sync">
+                            @(CloudSync.State == CloudSyncState.Syncing ? "Syncing..." : "Sync now")
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Default"
+                                   Disabled="@(_cloudBusy || CloudSync.State == CloudSyncState.Syncing)"
+                                   OnClick="DisconnectCloudAsync"
+                                   StartIcon="@Icons.Material.Filled.LinkOff">
+                            @("Disconnect")
+                        </MudButton>
+                    </div>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+                        @("Sync plans, workouts, bodyweight, and schedule privately using your own Google Drive app folder. Free, with no account on our servers.")
+                    </MudText>
+
+                    @if (!string.IsNullOrWhiteSpace(CloudSync.LastError))
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+                            @CloudSync.LastError
+                        </MudAlert>
+                    }
+
+                    <div class="settings-btn-group mb-2">
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   Disabled="@(_cloudBusy || CloudSync.State == CloudSyncState.Syncing)"
+                                   OnClick="ConnectCloudAsync"
+                                   StartIcon="@Icons.Material.Filled.CloudDone">
+                            @(CloudSync.State == CloudSyncState.Syncing ? "Connecting..." : "Connect Google Drive")
+                        </MudButton>
+                        <MudButton Variant="Variant.Text"
+                                   Size="Size.Small"
+                                   OnClick="@(() => _showClientIdSetup = !_showClientIdSetup)"
+                                   StartIcon="@Icons.Material.Outlined.Settings">
+                            @(_showClientIdSetup ? "Hide setup" : "Sync setup")
+                        </MudButton>
+                    </div>
+                }
+
+                @if (_showClientIdSetup || (!CloudSync.IsConnected && !CloudSync.HasClientId))
+                {
+                    <MudPaper Outlined="true" Class="pa-3 mt-2 mb-2">
+                        <MudText Typo="Typo.subtitle2" Class="mb-1">@("Google OAuth Client ID")</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
+                            @("Create a free OAuth 2.0 Client ID in Google Cloud Console with the Google Drive API enabled (scope: drive.appdata), then paste it below.")
+                        </MudText>
+                        <div class="d-flex align-items-center gap-2">
+                            <MudTextField T="string"
+                                          @bind-Value="_clientIdInput"
+                                          Label="@("Client ID")"
+                                          Placeholder="1234567890-xxxx.apps.googleusercontent.com"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense"
+                                          FullWidth="true" />
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Primary"
+                                       OnClick="SaveClientId">
+                                @("Save")
+                            </MudButton>
+                        </div>
+                    </MudPaper>
+                }
+
+                <MudDivider Class="my-4" />
+            }
+
             <MudAlert Severity="Severity.Info" Class="mb-3 settings-local-banner">
                 <div class="d-flex align-items-center gap-2">
                     <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" />
-                    <span>@("All data is stored locally on this device.")</span>
+                    <span>@(CloudSync.IsConnected ? "Data stays on your device and syncs only to your private Google Drive app folder." : "All data is stored locally on this device.")</span>
                 </div>
             </MudAlert>
+
             @if (AutoBackup.IsSupported)
             {
                 <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
                     <div>
                         <MudText Typo="Typo.body2">
-                            @("Automatic backup")
+                            @("Device folder backup")
                         </MudText>
                         <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                            @("Your chosen device folder")
+                            @AutoBackup.DisplayLocation
                         </MudText>
                     </div>
                     <MudSwitch T="bool"
                                Value="AutoBackup.IsEnabled"
                                ValueChanged="OnAutoBackupToggled"
                                Color="Color.Primary"
-                               aria-label="Automatic backup" />
+                               aria-label="Device folder backup" />
                 </div>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
                     @GetAutoBackupStatusText()
@@ -67,11 +181,12 @@
 
                 <MudDivider Class="my-4" />
             }
-            <span class="section-plate-tag">@("All data backup")</span>
+
+            <span class="section-plate-tag">@("Manual export & import")</span>
             <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                @("Export plans, history, bodyweight, schedule, and settings.")
+                @("Export or import JSON snapshots for plans, history, bodyweight, schedule, and settings.")
             </MudText>
-            <div class="settings-btn-group">
+            <div class="settings-btn-group mb-3">
                 <MudButton Variant="Variant.Outlined"
                            OnClick="ExportAllData"
                            StartIcon="@Icons.Material.Filled.Upload">
@@ -82,45 +197,44 @@
                 </MudButton>
             </div>
 
-            <MudDivider Class="my-4" />
-
-            <span class="section-plate-tag">@("Workout plans")</span>
-            <div class="settings-btn-group">
+            <div class="settings-btn-group mb-2">
                 <MudButton Variant="Variant.Outlined"
+                           Size="Size.Small"
                            Disabled="@(_planCount == 0)"
                            OnClick="ExportAllPlans"
                            StartIcon="@Icons.Material.Filled.Upload">
                     @("Export plans")
                 </MudButton>
-                <MudButton Variant="Variant.Outlined" OnClick="ImportPlans" StartIcon="@Icons.Material.Filled.Download">
+                <MudButton Variant="Variant.Outlined"
+                           Size="Size.Small"
+                           OnClick="ImportPlans"
+                           StartIcon="@Icons.Material.Filled.Download">
                     @("Import plans")
                 </MudButton>
             </div>
             @if (_planCount == 0)
             {
-                <MudText Typo="Typo.caption" Class="mt-2 d-block mud-text-secondary">@("Create a plan first to enable export.")</MudText>
+                <MudText Typo="Typo.caption" Class="mb-2 d-block mud-text-secondary">@("Create a plan first to enable plan export.")</MudText>
             }
 
-            <MudDivider Class="my-4" />
-
-            <span class="section-plate-tag">@("Workout history")</span>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                @("Export or import workout history. Importing merges matching sessions.")
-            </MudText>
             <div class="settings-btn-group">
                 <MudButton Variant="Variant.Outlined"
+                           Size="Size.Small"
                            Disabled="@(_historySessionCount == 0)"
                            OnClick="ExportHistory"
                            StartIcon="@Icons.Material.Filled.Upload">
                     @("Export history")
                 </MudButton>
-                <MudButton Variant="Variant.Outlined" OnClick="ImportHistory" StartIcon="@Icons.Material.Filled.Download">
+                <MudButton Variant="Variant.Outlined"
+                           Size="Size.Small"
+                           OnClick="ImportHistory"
+                           StartIcon="@Icons.Material.Filled.Download">
                     @("Import history")
                 </MudButton>
             </div>
             @if (_historySessionCount == 0)
             {
-                <MudText Typo="Typo.caption" Class="mt-2 d-block mud-text-secondary">@("Finish at least one workout to enable export.")</MudText>
+                <MudText Typo="Typo.caption" Class="mt-1 d-block mud-text-secondary">@("Finish at least one workout to enable history export.")</MudText>
             }
         </div>
     </ChildContent>
@@ -130,19 +244,135 @@
     private int _planCount;
     private int _historySessionCount;
     private bool _autoBackupBusy;
+    private bool _cloudBusy;
+    private bool _showClientIdSetup;
+    private string _clientIdInput = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
-        AutoBackup.Changed += OnAutoBackupChanged;
+        AutoBackup.Changed += OnSyncStateChanged;
+        CloudSync.Changed += OnSyncStateChanged;
+        _clientIdInput = CloudSync.ClientId;
         await RefreshPlanCountAsync();
         await RefreshHistoryCountAsync();
     }
 
-    public void Dispose() => AutoBackup.Changed -= OnAutoBackupChanged;
+    public void Dispose()
+    {
+        AutoBackup.Changed -= OnSyncStateChanged;
+        CloudSync.Changed -= OnSyncStateChanged;
+    }
 
-    private void OnAutoBackupChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnSyncStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnCloudAutoSyncToggled(bool enabled) => CloudSync.SetAutoSyncEnabled(enabled);
 
     private void OnAutoBackupToggled(bool enabled) => AutoBackup.SetEnabled(enabled);
+
+    private void SaveClientId()
+    {
+        CloudSync.SetClientId(_clientIdInput);
+        _showClientIdSetup = false;
+        UiFeedback.Success("Google OAuth Client ID saved.");
+    }
+
+    private Color GetCloudStatusColor() => CloudSync.State switch
+    {
+        CloudSyncState.Idle when CloudSync.IsConnected => Color.Success,
+        CloudSyncState.Syncing => Color.Info,
+        CloudSyncState.Error => Color.Warning,
+        _ => Color.Default
+    };
+
+    private string GetCloudStatusLabel() => CloudSync.State switch
+    {
+        CloudSyncState.Syncing => "Syncing",
+        CloudSyncState.Error => "Needs attention",
+        CloudSyncState.Idle when CloudSync.IsConnected => "Synced",
+        _ => "Not connected"
+    };
+
+    private string GetCloudSyncDetailText()
+    {
+        if (!string.IsNullOrWhiteSpace(CloudSync.LastError))
+            return CloudSync.LastError;
+
+        return CloudSync.LastSyncUtc is { } utc
+            ? $"Last synced: {utc.ToLocalTime():g}"
+            : "Connected. Tap Sync now to run your first sync.";
+    }
+
+    private async Task ConnectCloudAsync()
+    {
+        if (!CloudSync.HasClientId)
+        {
+            _showClientIdSetup = true;
+            UiFeedback.Info("Paste your Google OAuth Client ID first.");
+            return;
+        }
+
+        _cloudBusy = true;
+        try
+        {
+            var result = await CloudSync.ConnectAsync();
+            await RefreshPlanCountAsync();
+            await RefreshHistoryCountAsync();
+
+            if (result.Succeeded)
+                UiFeedback.Success("Connected and synced with Google Drive.");
+            else if (!string.IsNullOrWhiteSpace(result.ErrorMessage))
+                UiFeedback.Warning(result.ErrorMessage);
+        }
+        finally
+        {
+            _cloudBusy = false;
+        }
+    }
+
+    private async Task SyncCloudNowAsync()
+    {
+        _cloudBusy = true;
+        try
+        {
+            var result = await CloudSync.SyncNowAsync();
+            await RefreshPlanCountAsync();
+            await RefreshHistoryCountAsync();
+
+            if (result.Succeeded)
+            {
+                var summary = (result.PulledChanges, result.PushedChanges) switch
+                {
+                    (true, true) => "Synced: merged remote changes and uploaded updates.",
+                    (true, false) => "Synced: merged latest changes from Google Drive.",
+                    (false, true) => "Synced: uploaded your latest changes.",
+                    _ => "Already up to date."
+                };
+                UiFeedback.Success(summary);
+            }
+            else if (!string.IsNullOrWhiteSpace(result.ErrorMessage))
+            {
+                UiFeedback.Error(result.ErrorMessage);
+            }
+        }
+        finally
+        {
+            _cloudBusy = false;
+        }
+    }
+
+    private async Task DisconnectCloudAsync()
+    {
+        _cloudBusy = true;
+        try
+        {
+            await CloudSync.DisconnectAsync();
+            UiFeedback.Info("Disconnected from Google Drive. Your local data is untouched.");
+        }
+        finally
+        {
+            _cloudBusy = false;
+        }
+    }
 
     private string GetAutoBackupStatusText()
     {
@@ -253,9 +483,6 @@
                 return;
 
             var importedCount = 0;
-            // The file shape decides which importer runs. Falling back after a
-            // failed multi-plan import used to stack a single-plan import on top
-            // of a partially written batch and still report success.
             if (IsPlanArray(json))
             {
                 var plans = await PlanService.ImportPlansFromJsonAsync(json);

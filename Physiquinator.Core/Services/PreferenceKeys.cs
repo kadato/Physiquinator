@@ -24,6 +24,13 @@ public static class PreferenceKeys
     public const string AutoLocalBackupUtc = "auto_local_backup_utc";
     public const string AutoLocalBackupHash = "auto_local_backup_hash";
 
+    public const string CloudSyncEnabled = "cloud_sync_enabled";
+    public const string CloudSyncAutoEnabled = "cloud_sync_auto_enabled";
+    public const string CloudSyncLastUtc = "cloud_sync_last_utc";
+    public const string CloudSyncLastHash = "cloud_sync_last_hash";
+    public const string CloudSyncAccountEmail = "cloud_sync_account_email";
+    public const string CloudSyncGoogleClientId = "cloud_sync_google_client_id";
+
     public const string AiEnabled = "physiquinator_ai_enabled";
     public const string AiProvider = "physiquinator_ai_provider";
     public const string AiBaseUrl = "physiquinator_ai_base_url";

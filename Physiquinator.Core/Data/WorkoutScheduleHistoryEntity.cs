@@ -18,4 +18,6 @@ public class WorkoutScheduleHistoryEntity
     /// </summary>
     [Indexed]
     public string EffectiveFrom { get; set; } = string.Empty;
+
+    public DateTime UpdatedAtUtc { get; set; }
 }

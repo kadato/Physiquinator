@@ -15,8 +15,12 @@ namespace Physiquinator.Core.Services;
 public sealed class WorkoutScheduleService(
     IAppPreferences preferences,
     UserProfileService userProfileService,
-    AppDatabase database)
+    AppDatabase database,
+    TimeProvider? timeProvider = null,
+    SyncChangeNotifier? changeNotifier = null)
 {
+    private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+    private readonly SyncChangeNotifier? _changeNotifier = changeNotifier;
     private const string DateFormat = "yyyy-MM-dd";
 
     private static readonly IReadOnlySet<DayOfWeek> EmptySchedule = new HashSet<DayOfWeek>();
@@ -167,10 +171,12 @@ public sealed class WorkoutScheduleService(
         await _lock.WaitAsync().ConfigureAwait(false);
         try
         {
+            var nowUtc = _time.GetUtcNow().UtcDateTime;
             var existing = _cache.FirstOrDefault(x => x.EffectiveFrom == dateStr);
             if (existing != null)
             {
                 existing.DaysBitmask = mask;
+                existing.UpdatedAtUtc = nowUtc;
                 await database.Database.UpdateAsync(existing).ConfigureAwait(false);
                 RebuildEntries();
             }
@@ -179,7 +185,8 @@ public sealed class WorkoutScheduleService(
                 var entity = new WorkoutScheduleHistoryEntity
                 {
                     DaysBitmask = mask,
-                    EffectiveFrom = dateStr
+                    EffectiveFrom = dateStr,
+                    UpdatedAtUtc = nowUtc
                 };
                 await database.Database.InsertAsync(entity).ConfigureAwait(false);
                 _cache = [.. _cache, entity];
@@ -196,6 +203,7 @@ public sealed class WorkoutScheduleService(
         }
 
         Changed?.Invoke();
+        _changeNotifier?.NotifyDataChanged();
     }
 
     public bool IsScheduled(DateOnly date) => GetScheduleForDate(date).Contains(date.DayOfWeek);

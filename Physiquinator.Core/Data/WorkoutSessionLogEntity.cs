@@ -21,4 +21,6 @@ public class WorkoutSessionLogEntity
 
     /// <summary>JSON snapshot of the workout plan at session start.</summary>
     public string? PlanSnapshotJson { get; set; }
+
+    public DateTime UpdatedAtUtc { get; set; }
 }

@@ -16,5 +16,7 @@ public class WorkoutPlanEntity
 
     public DateTime CreatedAt { get; set; }
 
+    public DateTime UpdatedAtUtc { get; set; }
+
     public int SortOrder { get; set; }
 }

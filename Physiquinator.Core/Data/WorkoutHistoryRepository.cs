@@ -1,5 +1,6 @@
 using Physiquinator.Core.Models;
 using Physiquinator.Core.Serialization;
+using Physiquinator.Core.Services;
 using System.Globalization;
 using System.Text.Json;
 
@@ -27,7 +28,7 @@ public sealed record ExerciseProgressRow(
     int SetCount,
     double TotalVolumeKg);
 
-public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
+public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, SyncChangeNotifier? changeNotifier = null)
 {
 #pragma warning disable S1144 // Unused private types or members should be removed
 #pragma warning disable S3459 // Unassigned members should be removed
@@ -114,6 +115,7 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
         public DateTime SessionStartedAtUtc { get; set; }
         public DateTime? SessionEndedAtUtc { get; set; }
         public string? SessionPlanSnapshotJson { get; set; }
+        public DateTime SessionUpdatedAtUtc { get; set; }
         public string? SetId { get; set; }
         public string? SetSessionId { get; set; }
         public int SetExerciseIndex { get; set; }
@@ -129,25 +131,30 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
 
     private readonly AppDatabase _db = db;
     private readonly TimeProvider _time = time;
+    private readonly SyncChangeNotifier? _changeNotifier = changeNotifier;
 
     public async Task<string> BeginSessionAsync(Guid planId, string planName, string? planSnapshotJson = null)
     {
         await _db.EnsureInitializedAsync();
         var id = Guid.NewGuid().ToString();
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
         await _db.Database.InsertAsync(new WorkoutSessionLogEntity
         {
             Id = id,
             WorkoutPlanId = planId.ToString(),
             PlanName = planName,
-            StartedAtUtc = _time.GetUtcNow().UtcDateTime,
-            PlanSnapshotJson = planSnapshotJson
+            StartedAtUtc = nowUtc,
+            PlanSnapshotJson = planSnapshotJson,
+            UpdatedAtUtc = nowUtc
         });
+        _changeNotifier?.NotifyDataChanged();
         return id;
     }
 
     public async Task LogSetAsync(string sessionId, int exerciseIndex, string exerciseName, int setIndex, int? reps = null, double? weightKg = null, bool isWarmup = false)
     {
         await _db.EnsureInitializedAsync();
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
         await _db.Database.InsertAsync(new WorkoutSetLogEntity
         {
             Id = Guid.NewGuid().ToString(),
@@ -155,11 +162,16 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
             ExerciseIndex = exerciseIndex,
             ExerciseName = exerciseName,
             SetIndex = setIndex,
-            CompletedAtUtc = _time.GetUtcNow().UtcDateTime,
+            CompletedAtUtc = nowUtc,
             Reps = reps,
             WeightKg = weightKg,
             IsWarmup = isWarmup
         });
+        await _db.Database.ExecuteAsync(
+            "UPDATE WorkoutSessionLogs SET UpdatedAtUtc = ? WHERE Id = ?",
+            nowUtc,
+            sessionId);
+        _changeNotifier?.NotifyDataChanged();
     }
 
     public async Task EndSessionAsync(string? sessionId)
@@ -168,8 +180,11 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
         await _db.EnsureInitializedAsync();
         WorkoutSessionLogEntity row = await _db.Database.FindAsync<WorkoutSessionLogEntity>(sessionId);
         if (row == null) return;
-        row.EndedAtUtc = _time.GetUtcNow().UtcDateTime;
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
+        row.EndedAtUtc = nowUtc;
+        row.UpdatedAtUtc = nowUtc;
         await _db.Database.UpdateAsync(row);
+        _changeNotifier?.NotifyDataChanged();
     }
 
     public async Task<IReadOnlyList<WorkoutSessionLogEntity>> GetRecentSessionsAsync(int limit = 100, int offset = 0)
@@ -617,6 +632,11 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
             row.UpdatedAtUtc = nowUtc;
             await _db.Database.UpdateAsync(row);
         }
+
+        await _db.Database.ExecuteAsync(
+            "DELETE FROM SyncTombstones WHERE Key = ?",
+            SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeBodyweight, key));
+        _changeNotifier?.NotifyDataChanged();
     }
 
     /// <summary>Bodyweight log entries, newest day first (at most <paramref name="limit"/> entries).</summary>
@@ -703,9 +723,16 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
     public async Task<bool> DeleteBodyweightLogAsync(DateOnly localDate)
     {
         await _db.EnsureInitializedAsync();
-        BodyweightLogEntity row = await _db.Database.FindAsync<BodyweightLogEntity>(ToDateKey(localDate));
+        var key = ToDateKey(localDate);
+        BodyweightLogEntity row = await _db.Database.FindAsync<BodyweightLogEntity>(key);
         if (row == null) return false;
-        await _db.Database.DeleteAsync(row);
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
+        await _db.Database.RunInTransactionAsync(conn =>
+        {
+            conn.Delete(row);
+            conn.InsertOrReplace(SyncTombstoneEntity.Create(SyncTombstoneEntity.TypeBodyweight, key, nowUtc));
+        });
+        _changeNotifier?.NotifyDataChanged();
         return true;
     }
 
@@ -723,6 +750,7 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
                      sess.StartedAtUtc AS SessionStartedAtUtc,
                      sess.EndedAtUtc AS SessionEndedAtUtc,
                      sess.PlanSnapshotJson AS SessionPlanSnapshotJson,
+                     sess.UpdatedAtUtc AS SessionUpdatedAtUtc,
                      s.Id AS SetId,
                      s.SessionId AS SetSessionId,
                      s.ExerciseIndex AS SetExerciseIndex,
@@ -752,7 +780,10 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
                     PlanName = row.SessionPlanName,
                     StartedAtUtc = row.SessionStartedAtUtc,
                     EndedAtUtc = row.SessionEndedAtUtc,
-                    PlanSnapshotJson = row.SessionPlanSnapshotJson
+                    PlanSnapshotJson = row.SessionPlanSnapshotJson,
+                    UpdatedAtUtc = row.SessionUpdatedAtUtc == default
+                        ? (row.SessionEndedAtUtc ?? row.SessionStartedAtUtc)
+                        : row.SessionUpdatedAtUtc
                 };
                 entries.Add(new WorkoutHistoryBackupEntry { Session = currentSession, Sets = currentSets });
             }
@@ -806,6 +837,9 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
                     if (entry is null || string.IsNullOrWhiteSpace(entry.Date))
                         continue;
                     conn.InsertOrReplace(entry);
+                    conn.Execute(
+                        "DELETE FROM SyncTombstones WHERE Key = ?",
+                        SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeBodyweight, entry.Date));
                 }
             }
         });
@@ -817,6 +851,9 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
             return;
 
         conn.InsertOrReplace(entry.Session);
+        conn.Execute(
+            "DELETE FROM SyncTombstones WHERE Key = ?",
+            SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeSession, entry.Session.Id));
         InsertNormalizedSets(conn, entry.Session.Id, entry.Sets);
     }
 
@@ -1190,12 +1227,15 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
     {
         if (string.IsNullOrWhiteSpace(sessionId)) return;
         await _db.EnsureInitializedAsync();
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
 
         await _db.Database.RunInTransactionAsync(conn =>
         {
             conn.Table<WorkoutSetLogEntity>().Where(s => s.SessionId == sessionId).Delete();
             conn.Table<WorkoutSessionLogEntity>().Where(s => s.Id == sessionId).Delete();
+            conn.InsertOrReplace(SyncTombstoneEntity.Create(SyncTombstoneEntity.TypeSession, sessionId, nowUtc));
         }).ConfigureAwait(false);
+        _changeNotifier?.NotifyDataChanged();
     }
 
     public async Task DeleteSessionsAsync(IEnumerable<string> sessionIds)
@@ -1203,6 +1243,7 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
         var ids = sessionIds?.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         if (ids is null || ids.Count == 0) return;
         await _db.EnsureInitializedAsync();
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
 
         await _db.Database.RunInTransactionAsync(conn =>
         {
@@ -1210,8 +1251,10 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
             {
                 conn.Table<WorkoutSetLogEntity>().Where(s => s.SessionId == sessionId).Delete();
                 conn.Table<WorkoutSessionLogEntity>().Where(s => s.Id == sessionId).Delete();
+                conn.InsertOrReplace(SyncTombstoneEntity.Create(SyncTombstoneEntity.TypeSession, sessionId, nowUtc));
             }
         }).ConfigureAwait(false);
+        _changeNotifier?.NotifyDataChanged();
     }
 
     /// <summary>Re-inserts a deleted session together with its logged sets (undo support).</summary>
@@ -1219,12 +1262,17 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(session);
         await _db.EnsureInitializedAsync();
+        session.UpdatedAtUtc = _time.GetUtcNow().UtcDateTime;
 
         await _db.Database.RunInTransactionAsync(conn =>
         {
             conn.InsertOrReplace(session);
+            conn.Execute(
+                "DELETE FROM SyncTombstones WHERE Key = ?",
+                SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeSession, session.Id));
             InsertNormalizedSets(conn, session.Id, sets);
         });
+        _changeNotifier?.NotifyDataChanged();
     }
 
     /// <summary>Re-inserts deleted set logs of a session (undo support).</summary>

@@ -1,10 +1,16 @@
 using Physiquinator.Core.Models;
+using Physiquinator.Core.Services;
 
 namespace Physiquinator.Core.Data;
 
-public sealed class WorkoutPlanRepository(AppDatabase database)
+public sealed class WorkoutPlanRepository(
+    AppDatabase database,
+    TimeProvider? timeProvider = null,
+    SyncChangeNotifier? changeNotifier = null)
 {
     private readonly AppDatabase _database = database;
+    private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+    private readonly SyncChangeNotifier? _changeNotifier = changeNotifier;
 
     private static WorkoutPlan ToModel(WorkoutPlanEntity planEntity, List<ExercisePlanEntity> exercises) => new()
     {
@@ -13,6 +19,7 @@ public sealed class WorkoutPlanRepository(AppDatabase database)
         RestIntervalSeconds = planEntity.RestIntervalSeconds,
         DefaultSetCount = planEntity.DefaultSetCount,
         CreatedAt = planEntity.CreatedAt,
+        UpdatedAtUtc = planEntity.UpdatedAtUtc == default ? planEntity.CreatedAt : planEntity.UpdatedAtUtc,
         SortOrder = planEntity.SortOrder,
         Exercises = [.. exercises.Select(ToModel)]
     };
@@ -32,13 +39,14 @@ public sealed class WorkoutPlanRepository(AppDatabase database)
         LogType = (ExerciseLogType)e.LogType
     };
 
-    private static WorkoutPlanEntity ToEntity(WorkoutPlan plan) => new()
+    private static WorkoutPlanEntity ToEntity(WorkoutPlan plan, DateTime updatedAtUtc) => new()
     {
         Id = plan.Id.ToString(),
         Name = plan.Name,
         RestIntervalSeconds = plan.RestIntervalSeconds,
         DefaultSetCount = plan.DefaultSetCount,
         CreatedAt = plan.CreatedAt,
+        UpdatedAtUtc = updatedAtUtc,
         SortOrder = plan.SortOrder
     };
 
@@ -104,13 +112,17 @@ public sealed class WorkoutPlanRepository(AppDatabase database)
     public async Task SavePlanAsync(WorkoutPlan plan)
     {
         await _database.EnsureInitializedAsync().ConfigureAwait(false);
-        WorkoutPlanEntity planEntity = ToEntity(plan);
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
+        plan.UpdatedAtUtc = nowUtc;
+        WorkoutPlanEntity planEntity = ToEntity(plan, nowUtc);
 
         var planIdString = plan.Id.ToString();
+        var tombstoneKey = SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypePlan, planIdString);
 
         await _database.Database.RunInTransactionAsync(conn =>
         {
             conn.InsertOrReplace(planEntity);
+            conn.Execute("DELETE FROM SyncTombstones WHERE Key = ?", tombstoneKey);
 
             conn.Execute("DELETE FROM ExercisePlans WHERE WorkoutPlanId = ?", planIdString);
 
@@ -119,20 +131,31 @@ public sealed class WorkoutPlanRepository(AppDatabase database)
                 conn.Insert(ToEntity(exercise, planIdString));
             }
         }).ConfigureAwait(false);
+
+        _changeNotifier?.NotifyDataChanged();
     }
 
     /// <summary>Persists all plans and their exercises in a single transaction.</summary>
-    public async Task SavePlansAsync(IReadOnlyList<WorkoutPlan> plans)
+    public async Task SavePlansAsync(IReadOnlyList<WorkoutPlan> plans, bool preserveTimestamps = false)
     {
         ArgumentNullException.ThrowIfNull(plans);
         await _database.EnsureInitializedAsync().ConfigureAwait(false);
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
 
         await _database.Database.RunInTransactionAsync(conn =>
         {
             foreach (WorkoutPlan plan in plans)
             {
                 var planIdString = plan.Id.ToString();
-                conn.InsertOrReplace(ToEntity(plan));
+                var updatedAt = preserveTimestamps && plan.UpdatedAtUtc != default
+                    ? plan.UpdatedAtUtc
+                    : nowUtc;
+                plan.UpdatedAtUtc = updatedAt;
+
+                conn.InsertOrReplace(ToEntity(plan, updatedAt));
+                conn.Execute(
+                    "DELETE FROM SyncTombstones WHERE Key = ?",
+                    SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypePlan, planIdString));
 
                 conn.Execute("DELETE FROM ExercisePlans WHERE WorkoutPlanId = ?", planIdString);
 
@@ -142,19 +165,25 @@ public sealed class WorkoutPlanRepository(AppDatabase database)
                 }
             }
         }).ConfigureAwait(false);
+
+        if (!preserveTimestamps)
+            _changeNotifier?.NotifyDataChanged();
     }
 
     public async Task DeletePlanAsync(Guid id)
     {
         await _database.EnsureInitializedAsync().ConfigureAwait(false);
         var idString = id.ToString();
-        await _database.Database.Table<ExercisePlanEntity>()
-            .Where(e => e.WorkoutPlanId == idString)
-            .DeleteAsync().ConfigureAwait(false);
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
 
-        await _database.Database.Table<WorkoutPlanEntity>()
-            .Where(p => p.Id == idString)
-            .DeleteAsync().ConfigureAwait(false);
+        await _database.Database.RunInTransactionAsync(conn =>
+        {
+            conn.Execute("DELETE FROM ExercisePlans WHERE WorkoutPlanId = ?", idString);
+            conn.Execute("DELETE FROM WorkoutPlans WHERE Id = ?", idString);
+            conn.InsertOrReplace(SyncTombstoneEntity.Create(SyncTombstoneEntity.TypePlan, idString, nowUtc));
+        }).ConfigureAwait(false);
+
+        _changeNotifier?.NotifyDataChanged();
     }
 
     /// <summary>Persists a new relative ordering for the given plans in a single transaction.</summary>
@@ -162,13 +191,20 @@ public sealed class WorkoutPlanRepository(AppDatabase database)
     {
         ArgumentNullException.ThrowIfNull(orderedPlans);
         await _database.EnsureInitializedAsync().ConfigureAwait(false);
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
 
         await _database.Database.RunInTransactionAsync(conn =>
         {
             foreach ((Guid id, var sortOrder) in orderedPlans)
             {
-                conn.Execute("UPDATE WorkoutPlans SET SortOrder = ? WHERE Id = ?", sortOrder, id.ToString());
+                conn.Execute(
+                    "UPDATE WorkoutPlans SET SortOrder = ?, UpdatedAtUtc = ? WHERE Id = ?",
+                    sortOrder,
+                    nowUtc,
+                    id.ToString());
             }
         }).ConfigureAwait(false);
+
+        _changeNotifier?.NotifyDataChanged();
     }
 }

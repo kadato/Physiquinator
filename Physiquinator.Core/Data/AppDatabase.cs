@@ -62,6 +62,7 @@ public sealed class AppDatabase
         await _database.CreateTableAsync<WorkoutSetLogEntity>().ConfigureAwait(false);
         await _database.CreateTableAsync<BodyweightLogEntity>().ConfigureAwait(false);
         await _database.CreateTableAsync<WorkoutScheduleHistoryEntity>().ConfigureAwait(false);
+        await _database.CreateTableAsync<SyncTombstoneEntity>().ConfigureAwait(false);
         await MigrateAsync(_database).ConfigureAwait(false);
     }
 
@@ -108,7 +109,7 @@ public sealed class AppDatabase
         }
     }
 
-    private const int CurrentSchemaVersion = 1;
+    private const int CurrentSchemaVersion = 2;
 
 #pragma warning disable S1144 // Row type is populated via reflection by sqlite-net.
 #pragma warning disable S3459 // Unassigned members should be removed.
@@ -143,11 +144,14 @@ public sealed class AppDatabase
             "SELECT name AS Name FROM pragma_table_info('WorkoutPlans')").ConfigureAwait(false);
         List<PragmaColumnRow> setColumns = await db.QueryAsync<PragmaColumnRow>(
             "SELECT name AS Name FROM pragma_table_info('WorkoutSetLogs')").ConfigureAwait(false);
+        List<PragmaColumnRow> scheduleColumns = await db.QueryAsync<PragmaColumnRow>(
+            "SELECT name AS Name FROM pragma_table_info('WorkoutScheduleHistory')").ConfigureAwait(false);
 
         HashSet<string> sessionColumnNames = ToColumnSet(sessionColumns);
         HashSet<string> exerciseColumnNames = ToColumnSet(exerciseColumns);
         HashSet<string> planColumnNames = ToColumnSet(planColumns);
         HashSet<string> setColumnNames = ToColumnSet(setColumns);
+        HashSet<string> scheduleColumnNames = ToColumnSet(scheduleColumns);
 
         if (!sessionColumnNames.Contains("PlanSnapshotJson"))
             await db.ExecuteAsync("ALTER TABLE WorkoutSessionLogs ADD COLUMN PlanSnapshotJson TEXT").ConfigureAwait(false);
@@ -176,6 +180,15 @@ public sealed class AppDatabase
         if (!setColumnNames.Contains("IsWarmup"))
             await db.ExecuteAsync("ALTER TABLE WorkoutSetLogs ADD COLUMN IsWarmup INTEGER NOT NULL DEFAULT 0").ConfigureAwait(false);
 
+        if (!planColumnNames.Contains("UpdatedAtUtc"))
+            await db.ExecuteAsync("ALTER TABLE WorkoutPlans ADD COLUMN UpdatedAtUtc INTEGER NOT NULL DEFAULT 0").ConfigureAwait(false);
+
+        if (!sessionColumnNames.Contains("UpdatedAtUtc"))
+            await db.ExecuteAsync("ALTER TABLE WorkoutSessionLogs ADD COLUMN UpdatedAtUtc INTEGER NOT NULL DEFAULT 0").ConfigureAwait(false);
+
+        if (!scheduleColumnNames.Contains("UpdatedAtUtc"))
+            await db.ExecuteAsync("ALTER TABLE WorkoutScheduleHistory ADD COLUMN UpdatedAtUtc INTEGER NOT NULL DEFAULT 0").ConfigureAwait(false);
+
         // sqlite-net only creates indexed-column indexes on a freshly created
         // table, so pre-existing installs get their indexes here instead.
         // Aggregate queries (progress chart, heatmap, latest-metrics) rely on them.
@@ -200,6 +213,7 @@ public sealed class AppDatabase
         await EnsureInitializedAsync();
         await _database.RunInTransactionAsync(conn =>
         {
+            conn.Execute("DELETE FROM SyncTombstones");
             conn.Execute("DELETE FROM WorkoutScheduleHistory");
             conn.Execute("DELETE FROM BodyweightLogs");
             conn.Execute("DELETE FROM WorkoutSetLogs");

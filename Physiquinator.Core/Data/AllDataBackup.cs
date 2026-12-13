@@ -12,6 +12,9 @@ public sealed class AllDataBackup
     /// <summary>Bumped only when a breaking structural change makes old files unreadable.</summary>
     public int FormatVersion { get; set; } = 1;
 
+    /// <summary>UTC timestamp when this snapshot was exported.</summary>
+    public DateTime? ExportedAtUtc { get; set; }
+
     /// <summary>All workout plans belonging to the active profile.</summary>
     public List<Models.WorkoutPlan> Plans { get; set; } = [];
 
@@ -23,6 +26,12 @@ public sealed class AllDataBackup
     /// Preserves multi-period schedule history, not just the current setting.
     /// </summary>
     public List<WorkoutScheduleHistoryEntity> Schedules { get; set; } = [];
+
+    /// <summary>
+    /// Soft-delete tombstones used by multi-device sync so items deleted on one device
+    /// are not resurrected when merging with another device.
+    /// </summary>
+    public List<SyncTombstoneEntity> Tombstones { get; set; } = [];
 
     /// <summary>
     /// Key/value map of every app preference that belongs to the active profile.

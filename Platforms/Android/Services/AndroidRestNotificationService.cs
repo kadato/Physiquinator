@@ -241,18 +241,16 @@ public sealed class AndroidRestNotificationService(
         var resting = state.RestEndsAtUtc != null;
 
         string text;
-        if (resting)
+        if (state.NextExerciseName is { } next)
         {
-            // Keep a minimal, non-distracting description for the FGS notification.
-            text = state.NextExerciseName is { } next ? $"Next: {next}" : "Resting";
-        }
-        else if (state.NextExerciseName is { } next)
-        {
-            text = $"Next: {next} {state.NextSetIndex}/{state.NextSetTotal}";
+            var setLabel = state.NextSetNumber is { } setNumber && state.NextSetKindTotal is { } setTotal
+                ? $" · {(state.NextSetIsWarmup ? "Warm-up" : "Set")} {setNumber}/{setTotal}"
+                : string.Empty;
+            text = $"Next: {next}{setLabel}";
         }
         else
         {
-            text = "Workout complete";
+            text = resting ? "Resting" : "Workout complete";
         }
 
         Notification.Builder builder = BuildBaseNotification(context, SilentOngoingChannelId, state.PlanName ?? NotificationConstants.DefaultFallbackPlanName, text, publicVisibility: false)
@@ -349,8 +347,9 @@ public sealed class AndroidRestNotificationService(
             .PutExtra(RestOverlayService.ExtraTitle, state.PlanName ?? NotificationConstants.DefaultFallbackPlanName)
             .PutExtra(RestOverlayService.ExtraNextExerciseName, state.NextExerciseName ?? string.Empty)
             .PutExtra(RestOverlayService.ExtraNextExerciseIndex, state.NextExerciseIndex ?? -1)
-            .PutExtra(RestOverlayService.ExtraNextSetIndex, state.NextSetIndex ?? -1)
-            .PutExtra(RestOverlayService.ExtraNextSetTotal, state.NextSetTotal ?? -1);
+            .PutExtra(RestOverlayService.ExtraNextSetNumber, state.NextSetNumber ?? -1)
+            .PutExtra(RestOverlayService.ExtraNextSetKindTotal, state.NextSetKindTotal ?? -1)
+            .PutExtra(RestOverlayService.ExtraNextSetIsWarmup, state.NextSetIsWarmup);
 
         if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
             _context.StartForegroundService(intent);

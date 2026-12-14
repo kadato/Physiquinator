@@ -19,6 +19,10 @@ public class RestTimerCoordinatorTests
 
         public List<DateTime> ScheduledAlarms { get; } = [];
 
+        public List<string> ScheduledAlarmDescriptions { get; } = [];
+
+        public List<string> CompleteDescriptions { get; } = [];
+
         public int HideUiCalls { get; private set; }
 
         public int CancelAlarmCalls { get; private set; }
@@ -42,6 +46,7 @@ public class RestTimerCoordinatorTests
         public Task ShowRestCompleteNowAsync(string description)
         {
             ShowCompleteCalls++;
+            CompleteDescriptions.Add(description);
             return Task.CompletedTask;
         }
 
@@ -60,6 +65,7 @@ public class RestTimerCoordinatorTests
         public Task ScheduleRestEndAlarmAsync(DateTime restEndsAtUtc, string title, string description)
         {
             ScheduledAlarms.Add(restEndsAtUtc);
+            ScheduledAlarmDescriptions.Add(description);
             return Task.CompletedTask;
         }
 
@@ -147,8 +153,8 @@ public class RestTimerCoordinatorTests
         WorkoutTimerState state = Assert.Single(fix.Notifications.ShownStates);
         Assert.Equal("Test", state.PlanName);
         Assert.Equal("Squat", state.NextExerciseName);
-        Assert.Equal(1, state.NextSetIndex);
-        Assert.Equal(2, state.NextSetTotal);
+        Assert.Equal(1, state.NextSetNumber);
+        Assert.Equal(2, state.NextSetKindTotal);
         Assert.Null(state.RestEndsAtUtc);
         Assert.Empty(fix.Notifications.ScheduledAlarms);
     }
@@ -183,7 +189,7 @@ public class RestTimerCoordinatorTests
         WorkoutTimerState state = fix.Notifications.ShownStates[^1];
         Assert.Null(state.RestEndsAtUtc);
         Assert.Equal("Squat", state.NextExerciseName);
-        Assert.Equal(1, state.NextSetIndex);
+        Assert.Equal(1, state.NextSetNumber);
     }
 
     [Fact]
@@ -314,9 +320,43 @@ public class RestTimerCoordinatorTests
         WorkoutTimerState state = fix.Notifications.ShownStates[^1];
         Assert.Equal("Bench", state.NextExerciseName);
         Assert.Equal(1, state.NextExerciseIndex);
-        Assert.Equal(1, state.NextSetIndex);
-        Assert.Equal(2, state.NextSetTotal);
+        Assert.Equal(1, state.NextSetNumber);
+        Assert.Equal(2, state.NextSetKindTotal);
         Assert.NotNull(state.RestEndsAtUtc);
+    }
+
+    [Fact]
+    public void Warmup_up_next_is_flagged_in_state_and_rest_complete_description()
+    {
+        Fixture fix = Build(new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc));
+        fix.Session.StartWorkout(new WorkoutPlan
+        {
+            Id = Guid.NewGuid(),
+            Name = "Test",
+            Exercises =
+            [
+                new ExercisePlan { Name = "Squat", SetCount = 2, WarmupSetCount = 1, Order = 0, RestIntervalSeconds = 60 }
+            ]
+        });
+
+        WorkoutTimerState ready = fix.Notifications.ShownStates[^1];
+        Assert.True(ready.NextSetIsWarmup);
+        Assert.Equal(1, ready.NextSetNumber);
+        Assert.Equal(1, ready.NextSetKindTotal);
+
+        fix.Session.StartRest(60);
+        Assert.Equal("Next up: Squat · Warm-up 1/1", fix.Notifications.ScheduledAlarmDescriptions[^1]);
+
+        // After the warm-up set is logged, the rest-complete alert names the first working set.
+        fix.Session.CompleteSet(0, 0);
+        fix.Clock.Advance(TimeSpan.FromSeconds(1));
+        fix.Session.StartRest(60);
+
+        WorkoutTimerState working = fix.Notifications.ShownStates[^1];
+        Assert.False(working.NextSetIsWarmup);
+        Assert.Equal(1, working.NextSetNumber);
+        Assert.Equal(2, working.NextSetKindTotal);
+        Assert.Equal("Next up: Squat · Set 1/2", fix.Notifications.ScheduledAlarmDescriptions[^1]);
     }
 
     [Fact]

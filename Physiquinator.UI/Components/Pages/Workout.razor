@@ -96,7 +96,7 @@ else
                                         <span class="workout-timesup-banner__exercise-name">@FocusedExercise.Name</span>
                                     </div>
                                 </div>
-                                <span class="workout-timesup-banner__set-badge">SET @(FocusedActiveSetIndex + 1) / @FocusedTotalSets</span>
+                                <span class="workout-timesup-banner__set-badge @(IsFocusedWarmup ? "workout-timesup-banner__set-badge--warmup" : "")">@(IsFocusedWarmup ? "WARM-UP" : "SET") @FocusedSetNumber / @FocusedSetKindTotal</span>
                             </div>
                             <div class="workout-timesup-banner__actions">
                                 <button type="button"
@@ -134,11 +134,11 @@ else
                             }
                             @if (IsFocusedWarmup)
                             {
-                                <span class="workout-focus__badge workout-focus__badge--warmup">WARM-UP @(FocusedActiveSetIndex + 1)/@FocusedTotalSets</span>
+                                <span class="workout-focus__badge workout-focus__badge--warmup">WARM-UP @FocusedSetNumber/@FocusedSetKindTotal</span>
                             }
                             else
                             {
-                                <span class="workout-focus__badge workout-focus__badge--set">SET @(FocusedActiveSetIndex + 1)/@FocusedTotalSets</span>
+                                <span class="workout-focus__badge workout-focus__badge--set">SET @FocusedSetNumber/@FocusedSetKindTotal</span>
                             }
                         </div>
                         <div class="workout-focus__head-right">
@@ -215,16 +215,16 @@ else
                             <div class="workout-focus__history-list">
                             @foreach (var row in loggedRows)
                             {
-                                var isWarmupRow = row.SetIndex < FocusedExercise.WarmupSetCount;
+                                var isWarmupRow = FocusedExercise.IsWarmupSet(row.SetIndex);
                                 <div class="workout-focus__history-row @(isWarmupRow ? "workout-focus__history-row--warmup" : "")">
                                     <span class="workout-focus__history-set">
                                         @if (isWarmupRow)
                                         {
-                                            <span class="workout-focus__history-warmup">W@(row.SetIndex + 1)</span>
+                                            <span class="workout-focus__history-warmup">W@(FocusedExercise.GetSetNumber(row.SetIndex))</span>
                                         }
                                         else
                                         {
-                                            <span>S@(row.SetIndex + 1)</span>
+                                            <span>S@(FocusedExercise.GetSetNumber(row.SetIndex))</span>
                                         }
                                     </span>
                                     <div class="workout-focus__history-steppers">
@@ -515,7 +515,9 @@ else
     private (double? Weight, int? Reps) FocusedInputs => _setInputs.GetOrDefault(ActiveExerciseIndex, FocusedActiveSetIndex, (FocusedExercise?.DefaultWeightKg ?? 0.0, FocusedExercise?.DefaultReps ?? DefaultReps));
     private double FocusedDefaultWeight => FocusedInputs.Weight ?? FocusedExercise?.DefaultWeightKg ?? 0.0;
     private int FocusedDefaultReps => FocusedInputs.Reps ?? FocusedExercise?.DefaultReps ?? DefaultReps;
-    private bool IsFocusedWarmup => FocusedExercise != null && FocusedActiveSetIndex < FocusedExercise.WarmupSetCount;
+    private bool IsFocusedWarmup => FocusedExercise != null && FocusedExercise.IsWarmupSet(FocusedActiveSetIndex);
+    private int FocusedSetNumber => FocusedExercise?.GetSetNumber(FocusedActiveSetIndex) ?? FocusedActiveSetIndex + 1;
+    private int FocusedSetKindTotal => FocusedExercise?.GetSetKindTotal(FocusedActiveSetIndex) ?? 0;
     private int TotalSetsCount => SessionService.CurrentPlan?.Exercises.Sum(e => e.TotalSetCount) ?? 0;
     private int TotalCompletedSets
     {
@@ -648,7 +650,8 @@ else
         <div class="workout-rest-takeover__next-head">
             @if (exercise != null)
             {
-                <span class="workout-rest-takeover__next-set">SET @(setIndex + 1)/@(exercise.TotalSetCount)</span>
+                var isWarmup = exercise.IsWarmupSet(setIndex);
+                <span class="workout-rest-takeover__next-set @(isWarmup ? "workout-rest-takeover__next-set--warmup" : "")">@(isWarmup ? "WARM-UP" : "SET") @(exercise.GetSetNumber(setIndex))/@(exercise.GetSetKindTotal(setIndex))</span>
             }
         </div>
         <span class="workout-rest-takeover__next-name">@name</span>

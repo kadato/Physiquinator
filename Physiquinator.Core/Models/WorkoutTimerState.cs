@@ -5,6 +5,8 @@ namespace Physiquinator.Core.Models;
 /// notification, floating overlay) whenever it changes. Rest fields describe
 /// the running countdown when resting. The next-exercise fields describe the
 /// upcoming set so quick actions can log it from the background.
+/// <see cref="NextSetNumber"/> and <see cref="NextSetKindTotal"/> count within
+/// warm-ups or within working sets, never across both.
 /// </summary>
 public sealed record WorkoutTimerState(
     string? PlanName,
@@ -12,5 +14,6 @@ public sealed record WorkoutTimerState(
     int RestRemainingSeconds,
     string? NextExerciseName,
     int? NextExerciseIndex,
-    int? NextSetIndex,
-    int? NextSetTotal);
+    int? NextSetNumber,
+    int? NextSetKindTotal,
+    bool NextSetIsWarmup = false);

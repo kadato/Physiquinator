@@ -40,8 +40,9 @@ public sealed class RestOverlayService : Service
     public const string ExtraTitle = "title";
     public const string ExtraNextExerciseName = "nextExerciseName";
     public const string ExtraNextExerciseIndex = "nextExerciseIndex";
-    public const string ExtraNextSetIndex = "nextSetIndex";
-    public const string ExtraNextSetTotal = "nextSetTotal";
+    public const string ExtraNextSetNumber = "nextSetNumber";
+    public const string ExtraNextSetKindTotal = "nextSetKindTotal";
+    public const string ExtraNextSetIsWarmup = "nextSetIsWarmup";
 
     private const long TickerIntervalMs = 1000;
     private const string ExpandedPrefKey = "physiquinator_rest_overlay_expanded";
@@ -1522,8 +1523,10 @@ public sealed class RestOverlayService : Service
         ExerciseLogType logType)
     {
         var isWarmup = nextSetIndex.HasValue && nextSetIndex.Value <= warmupCount;
+        var setNumber = nextSetIndex.HasValue ? (isWarmup ? nextSetIndex.Value : nextSetIndex.Value - warmupCount) : 0;
+        var setKindTotal = nextSetTotal.HasValue ? (isWarmup ? warmupCount : nextSetTotal.Value - warmupCount) : 0;
         var setLabel = nextSetIndex.HasValue && nextSetTotal.HasValue
-            ? (isWarmup ? $"WARM-UP {nextSetIndex}/{nextSetTotal}" : $"SET {nextSetIndex}/{nextSetTotal}")
+            ? (isWarmup ? $"WARM-UP {setNumber}/{setKindTotal}" : $"SET {setNumber}/{setKindTotal}")
             : string.Empty;
 
         if (session.IsResting)
@@ -1642,6 +1645,8 @@ public sealed class RestOverlayService : Service
         int warmupCount)
     {
         var isWarmup = nextSetIndex.HasValue && nextSetIndex.Value <= warmupCount;
+        var setNumber = nextSetIndex.HasValue ? (isWarmup ? nextSetIndex.Value : nextSetIndex.Value - warmupCount) : 0;
+        var setKindTotal = nextSetTotal.HasValue ? (isWarmup ? warmupCount : nextSetTotal.Value - warmupCount) : 0;
 
         if (session.IsResting)
         {
@@ -1660,7 +1665,7 @@ public sealed class RestOverlayService : Service
             if (_compactSubText != null)
             {
                 var setPart = nextSetIndex.HasValue && nextSetTotal.HasValue
-                    ? (isWarmup ? $"W{nextSetIndex}/{nextSetTotal}" : $"{nextSetIndex}/{nextSetTotal}")
+                    ? (isWarmup ? $"W{setNumber}/{setKindTotal}" : $"{setNumber}/{setKindTotal}")
                     : string.Empty;
                 var namePart = (nextExerciseName ?? string.Empty).ToUpperInvariant();
                 _compactSubText.Text = string.IsNullOrEmpty(namePart)
@@ -1683,7 +1688,7 @@ public sealed class RestOverlayService : Service
             if (_compactPrimaryText != null)
             {
                 _compactPrimaryText.Text = nextSetIndex.HasValue && nextSetTotal.HasValue
-                    ? (isWarmup ? $"W{nextSetIndex}/{nextSetTotal}" : $"SET {nextSetIndex}/{nextSetTotal}")
+                    ? (isWarmup ? $"W{setNumber}/{setKindTotal}" : $"SET {setNumber}/{setKindTotal}")
                     : "READY";
                 _compactPrimaryText.SetTextSize(ComplexUnitType.Sp, 14);
                 _compactPrimaryText.SetTextColor(theme.Ink);
@@ -1866,8 +1871,9 @@ public sealed class RestOverlayService : Service
         var title = intent.GetStringExtra(ExtraTitle) ?? "Physiquinator";
         var nextExercise = intent.GetStringExtra(ExtraNextExerciseName) ?? string.Empty;
         var nextExerciseIndex = intent.GetIntExtra(ExtraNextExerciseIndex, -1);
-        var nextSetIndex = intent.GetIntExtra(ExtraNextSetIndex, -1);
-        var nextSetTotal = intent.GetIntExtra(ExtraNextSetTotal, -1);
+        var nextSetNumber = intent.GetIntExtra(ExtraNextSetNumber, -1);
+        var nextSetKindTotal = intent.GetIntExtra(ExtraNextSetKindTotal, -1);
+        var nextSetIsWarmup = intent.GetBooleanExtra(ExtraNextSetIsWarmup, false);
 
         return new WorkoutTimerState(
             title,
@@ -1875,8 +1881,9 @@ public sealed class RestOverlayService : Service
             remaining,
             string.IsNullOrEmpty(nextExercise) ? null : nextExercise,
             nextExerciseIndex >= 0 ? nextExerciseIndex : null,
-            nextSetIndex >= 0 ? nextSetIndex : null,
-            nextSetTotal >= 0 ? nextSetTotal : null);
+            nextSetNumber >= 0 ? nextSetNumber : null,
+            nextSetKindTotal >= 0 ? nextSetKindTotal : null,
+            nextSetIsWarmup);
     }
 
     private static WorkoutTimerState ReadSessionState()
@@ -1888,15 +1895,20 @@ public sealed class RestOverlayService : Service
         WorkoutPlan plan = session.CurrentPlan;
         var exerciseIndex = session.GetUpNextExerciseIndex();
         string? nextExercise = null;
-        int? nextSetIndex = null;
-        int? nextSetTotal = null;
+        int? nextSetNumber = null;
+        int? nextSetKindTotal = null;
+        bool nextSetIsWarmup = false;
         if (exerciseIndex >= 0 && exerciseIndex < plan.Exercises.Count)
         {
             ExercisePlan exercise = plan.Exercises[exerciseIndex];
             nextExercise = exercise.Name;
-            nextSetTotal = exercise.TotalSetCount;
             var setIndex = session.GetFirstUncompletedSetIndex(exerciseIndex);
-            nextSetIndex = setIndex >= 0 ? setIndex + 1 : null;
+            if (setIndex >= 0)
+            {
+                nextSetNumber = exercise.GetSetNumber(setIndex);
+                nextSetKindTotal = exercise.GetSetKindTotal(setIndex);
+                nextSetIsWarmup = exercise.IsWarmupSet(setIndex);
+            }
         }
 
         return new WorkoutTimerState(
@@ -1905,8 +1917,9 @@ public sealed class RestOverlayService : Service
             session.RestSecondsRemaining,
             nextExercise,
             exerciseIndex >= 0 ? exerciseIndex : null,
-            nextSetIndex,
-            nextSetTotal);
+            nextSetNumber,
+            nextSetKindTotal,
+            nextSetIsWarmup);
     }
 
     internal int Dp(int value) => (int)(value * Resources!.DisplayMetrics!.Density);

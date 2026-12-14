@@ -6867,6 +6867,11 @@ html[data-theme-mode="dark"] .workout-timesup-banner__badge .mud-icon-root {
   flex-shrink: 0;
   white-space: nowrap;
 }
+.workout-timesup-banner__set-badge--warmup {
+  background: color-mix(in srgb, var(--pl-amber) 20%, var(--pl-chip-2)) !important;
+  color: var(--pl-warn-text) !important;
+  border-color: var(--pl-warn-text) !important;
+}
 .workout-timesup-banner__exercise-name {
   font-family: var(--font-display) !important;
   font-size: 20px;
@@ -7787,6 +7792,11 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
   padding: 3px 10px;
   border-radius: var(--radius);
   line-height: 1;
+}
+.workout-rest-takeover__next-set--warmup {
+  color: var(--pl-warn-text) !important;
+  background: color-mix(in srgb, var(--pl-amber) 20%, var(--pl-chip-2)) !important;
+  border-color: var(--pl-warn-text) !important;
 }
 .workout-rest-takeover__next-name {
   font-family: var(--font-display);
@@ -9891,6 +9901,12 @@ html[data-theme-mode] .workout-focus__badge {
 }
 html[data-theme-mode] .workout-focus__badge--warmup {
   background: var(--pl-fill-amber) !important;
+}
+html[data-theme-mode] .workout-rest-takeover__next-set--warmup,
+html[data-theme-mode] .workout-timesup-banner__set-badge--warmup {
+  background: var(--pl-fill-amber) !important;
+  color: var(--pl-on-fill) !important;
+  border-color: var(--pl-edge) !important;
 }
 html[data-theme-mode] :is(.plan-card__meta-chip, .plan-card__last-done-chip) {
   background: var(--pl-fill-green) !important;

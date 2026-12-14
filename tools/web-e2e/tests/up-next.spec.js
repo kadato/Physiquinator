@@ -51,3 +51,17 @@ test('the up-next card follows a manually picked exercise into rest', async ({ p
     await expect(nextName).toHaveText('Plank');
     await expect(nextName).not.toHaveText('Squats');
 });
+
+test('the up-next card labels a warm-up set during rest', async ({ page }) => {
+    await openHome(page);
+
+    // Leg Day Squats has 2 warm-up sets before 4 working sets. Logging the
+    // first warm-up set starts rest with warm-up 2 as the up-next set.
+    await page.getByRole('button', { name: 'Start Leg Day' }).click();
+    await page.getByRole('button', { name: /Log set .* for Squats/ }).click();
+
+    const badge = page.locator('.workout-rest-takeover__next-set');
+    await expect(badge).toBeVisible({ timeout: 30_000 });
+    await expect(badge).toHaveText('WARM-UP 2/2');
+    await expect(page.locator('.workout-rest-takeover__next-name')).toHaveText('Squats');
+});

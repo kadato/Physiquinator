@@ -30,6 +30,8 @@ public sealed class RestTimerCoordinator : IDisposable
     private DateTime? _lastSyncedRestEndUtc;
     private bool _lastSyncedResting;
     private int _lastSyncedUpNext = -2;
+    private int _lastSyncedNextSetNumber = -2;
+    private bool _lastSyncedNextIsWarmup;
     private bool _hasSynced;
 
     public RestTimerCoordinator(
@@ -183,6 +185,8 @@ public sealed class RestTimerCoordinator : IDisposable
                 _lastSyncedRestEndUtc = null;
                 _lastSyncedResting = false;
                 _lastSyncedUpNext = -2;
+                _lastSyncedNextSetNumber = -2;
+                _lastSyncedNextIsWarmup = false;
                 ClearSnapshot();
                 await _notifications.HideWorkoutTimerUiAsync();
                 await _notifications.CancelRestEndAlarmAsync();
@@ -198,13 +202,16 @@ public sealed class RestTimerCoordinator : IDisposable
             // overlay service for an unchanged countdown.
             DateTime? restEnd = _session.IsResting ? state.RestEndsAtUtc : null;
             var upNext = _session.GetUpNextExerciseIndex();
-            if (_hasSynced && restEnd == _lastSyncedRestEndUtc && _session.IsResting == _lastSyncedResting && upNext == _lastSyncedUpNext)
+            var nextSetNumber = state.NextSetNumber ?? -1;
+            if (_hasSynced && restEnd == _lastSyncedRestEndUtc && _session.IsResting == _lastSyncedResting && upNext == _lastSyncedUpNext && nextSetNumber == _lastSyncedNextSetNumber && state.NextSetIsWarmup == _lastSyncedNextIsWarmup)
                 return;
 
             _hasSynced = true;
             _lastSyncedRestEndUtc = restEnd;
             _lastSyncedResting = _session.IsResting;
             _lastSyncedUpNext = upNext;
+            _lastSyncedNextSetNumber = nextSetNumber;
+            _lastSyncedNextIsWarmup = state.NextSetIsWarmup;
 
             // Rest state survives process death. Between-set state is rebuilt
             // from the persisted workout session, so only rest needs a snapshot.
@@ -244,15 +251,20 @@ public sealed class RestTimerCoordinator : IDisposable
 
         var exerciseIndex = _session.GetUpNextExerciseIndex();
         string? nextExerciseName = null;
-        int? nextSetIndex = null;
-        int? nextSetTotal = null;
+        int? nextSetNumber = null;
+        int? nextSetKindTotal = null;
+        var nextSetIsWarmup = false;
         if (plan != null && exerciseIndex >= 0 && exerciseIndex < plan.Exercises.Count)
         {
             ExercisePlan exercise = plan.Exercises[exerciseIndex];
             nextExerciseName = exercise.Name;
-            nextSetTotal = exercise.TotalSetCount;
             var setIndex = _session.GetFirstUncompletedSetIndex(exerciseIndex);
-            nextSetIndex = setIndex >= 0 ? setIndex + 1 : null;
+            if (setIndex >= 0)
+            {
+                nextSetNumber = exercise.GetSetNumber(setIndex);
+                nextSetKindTotal = exercise.GetSetKindTotal(setIndex);
+                nextSetIsWarmup = exercise.IsWarmupSet(setIndex);
+            }
         }
 
         return new WorkoutTimerState(
@@ -261,8 +273,9 @@ public sealed class RestTimerCoordinator : IDisposable
             _session.RestSecondsRemaining,
             nextExerciseName,
             exerciseIndex >= 0 ? exerciseIndex : null,
-            nextSetIndex,
-            nextSetTotal);
+            nextSetNumber,
+            nextSetKindTotal,
+            nextSetIsWarmup);
     }
 
     private string BuildRestCompleteDescription()
@@ -274,7 +287,8 @@ public sealed class RestTimerCoordinator : IDisposable
         {
             ExercisePlan exercise = plan.Exercises[exerciseIndex];
             var setIndex = _session.GetFirstUncompletedSetIndex(exerciseIndex);
-            var setLabel = setIndex >= 0 ? $" · Set {setIndex + 1}/{exercise.TotalSetCount}" : string.Empty;
+            var setKind = exercise.IsWarmupSet(setIndex) ? "Warm-up" : "Set";
+            var setLabel = setIndex >= 0 ? $" · {setKind} {exercise.GetSetNumber(setIndex)}/{exercise.GetSetKindTotal(setIndex)}" : string.Empty;
             return $"Next up: {exercise.Name}{setLabel}";
         }
 

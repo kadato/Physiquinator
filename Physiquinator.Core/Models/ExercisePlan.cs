@@ -39,5 +39,16 @@ public class ExercisePlan
 
     /// <summary>Total number of sets including warm-ups.</summary>
     public int TotalSetCount => SetCount + WarmupSetCount;
+
+    /// <summary>Returns true when setIndex is a warm-up set.</summary>
+    public bool IsWarmupSet(int setIndex) => setIndex >= 0 && setIndex < WarmupSetCount;
+
+    /// <summary>Returns the 1-based set number within warm-ups or within working sets.</summary>
+    public int GetSetNumber(int setIndex) =>
+        IsWarmupSet(setIndex) ? setIndex + 1 : setIndex - WarmupSetCount + 1;
+
+    /// <summary>Returns the warm-up count for a warm-up set. Returns the working-set count for a working set.</summary>
+    public int GetSetKindTotal(int setIndex) =>
+        IsWarmupSet(setIndex) ? WarmupSetCount : SetCount;
 }
 

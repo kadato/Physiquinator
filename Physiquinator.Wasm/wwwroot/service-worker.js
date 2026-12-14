@@ -18,6 +18,7 @@ const SHELL_ASSETS = [
     "./_content/Physiquinator.UI/js/theme.js",
     "./_content/Physiquinator.UI/js/stepperDrag.js",
     "./_content/Physiquinator.UI/js/appHelpers.js",
+    "./_content/Physiquinator.UI/js/pwaInstall.js",
     "./_content/Physiquinator.UI/js/aiChat.js",
     "./Physiquinator.Wasm.styles.css",
     "./js/theme-init.js",

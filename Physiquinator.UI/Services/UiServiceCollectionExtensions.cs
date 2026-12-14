@@ -10,6 +10,7 @@ public static class UiServiceCollectionExtensions
     public static IServiceCollection AddPhysiquinatorUiServices(this IServiceCollection services)
     {
         services.AddScoped<UiFeedbackService>();
+        services.AddScoped<PwaInstallInterop>();
         return services;
     }
 }

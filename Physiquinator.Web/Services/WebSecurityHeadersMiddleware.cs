@@ -33,7 +33,7 @@ public static class WebSecurityHeadersMiddleware
 #pragma warning disable S7039 // the CSP is defined above. S7039 re-flags the assignment site
             context.Response.Headers["Content-Security-Policy"] = ContentSecurityPolicy;
 #pragma warning restore S7039
-            context.Response.Headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=(), payment=(), usb=(), display-capture=()";
+            context.Response.Headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=(), payment=(), usb=(), display-capture=(), web-app-installation=(self)";
             context.Response.Headers["Cross-Origin-Opener-Policy"] = "same-origin";
             await next(context);
         });

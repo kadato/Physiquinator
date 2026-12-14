@@ -1,0 +1,147 @@
+@using Physiquinator.UI.Services
+@inject PwaInstallInterop PwaInstall
+@inject UiFeedbackService UiFeedback
+@implements IAsyncDisposable
+
+@if (_state is PwaInstallState.Available or PwaInstallState.Installed or PwaInstallState.Manual)
+{
+    <MudExpansionPanel Class="settings-panel" Expanded="@Expanded">
+        <TitleContent>
+            <div class="settings-panel__header">
+                <span class="settings-panel__icon settings-panel__icon--install"><MudIcon Icon="@Icons.Material.Outlined.InstallMobile" Size="Size.Small" /></span>
+                <span class="settings-panel__text">
+                    <span class="settings-panel__title" role="heading" aria-level="2">@("Install app")</span>
+                </span>
+            </div>
+        </TitleContent>
+        <ChildContent>
+            <div class="settings-panel__content">
+                @if (_state == PwaInstallState.Installed)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Success">
+                        @("Physiquinator is installed on this device.")
+                    </MudText>
+                }
+                else if (_state == PwaInstallState.Manual)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        @("Use your browser's menu to install this site or add it to your home screen.")
+                    </MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+                        @("Install Physiquinator on this device. It opens full screen and works offline.")
+                    </MudText>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Disabled="_installing"
+                               OnClick="InstallAsync"
+                               StartIcon="@Icons.Material.Filled.InstallMobile"
+                               Class="align-self-start">
+                        @(_installing ? "Installing" : "Install app")
+                    </MudButton>
+                }
+            </div>
+        </ChildContent>
+    </MudExpansionPanel>
+}
+
+@code {
+    [Parameter]
+    public bool Expanded { get; set; }
+
+    /// <summary>
+    /// Tells the Settings page whether this panel is visible. The Settings
+    /// page counts this panel as a search result only when the panel is
+    /// visible. The native shell and the server host hide this panel.
+    /// </summary>
+    [Parameter]
+    public EventCallback<bool> VisibilityChanged { get; set; }
+
+    private PwaInstallState _state = PwaInstallState.Unknown;
+    private bool _installing;
+    private bool _reportedVisible;
+    private DotNetObjectReference<SettingsInstallPanel>? _dotNetRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        _dotNetRef = DotNetObjectReference.Create(this);
+        await PwaInstall.WatchAsync(_dotNetRef);
+        await RefreshStateAsync();
+    }
+
+    [JSInvokable]
+    public void OnPwaInstallabilityChanged(string state) =>
+        _ = InvokeAsync(async () =>
+        {
+            _state = PwaInstallInterop.ParseState(state);
+            await ReportVisibilityAsync();
+            StateHasChanged();
+        });
+
+    private async Task InstallAsync()
+    {
+        if (_installing || _state != PwaInstallState.Available)
+            return;
+
+        _installing = true;
+        PwaInstallOutcome outcome;
+        try
+        {
+            outcome = await PwaInstall.InstallAsync();
+        }
+        finally
+        {
+            _installing = false;
+        }
+
+        switch (outcome)
+        {
+            case PwaInstallOutcome.Installed:
+                _state = PwaInstallState.Installed;
+                UiFeedback.Success("Physiquinator installed.");
+                break;
+            case PwaInstallOutcome.Error:
+                UiFeedback.Error("Could not install the app. Try again.");
+                break;
+            case PwaInstallOutcome.Unavailable:
+                await RefreshStateAsync();
+                return;
+            case PwaInstallOutcome.Dismissed:
+                break;
+        }
+
+        await ReportVisibilityAsync();
+    }
+
+    private async Task RefreshStateAsync()
+    {
+        _state = await PwaInstall.GetStateAsync();
+        await ReportVisibilityAsync();
+        StateHasChanged();
+    }
+
+    private async Task ReportVisibilityAsync()
+    {
+        var visible = _state is PwaInstallState.Available or PwaInstallState.Installed or PwaInstallState.Manual;
+        if (visible == _reportedVisible)
+            return;
+
+        _reportedVisible = visible;
+        await VisibilityChanged.InvokeAsync(visible);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_dotNetRef != null)
+        {
+            await JsSafeInvoker.RunSafeAsync(() => PwaInstall.UnwatchAsync(_dotNetRef));
+            _dotNetRef.Dispose();
+            _dotNetRef = null;
+        }
+    }
+}

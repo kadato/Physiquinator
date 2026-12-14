@@ -3407,6 +3407,9 @@ html[data-theme-mode="dark"] .settings-panel__icon--backup { color: var(--pl-pla
 .settings-panel__icon--update { color: var(--pl-ok-text) !important; }
 html[data-theme-mode="dark"] .settings-panel__icon--update { color: var(--pl-success) !important; }
 
+.settings-panel__icon--install { color: var(--pl-cyan-text) !important; }
+html[data-theme-mode="dark"] .settings-panel__icon--install { color: var(--pl-cyan) !important; }
+
 .settings-panel__icon--account { color: var(--pl-err-text) !important; }
 html[data-theme-mode="dark"] .settings-panel__icon--account { color: var(--pl-error) !important; }
 
@@ -9992,6 +9995,7 @@ html[data-theme-mode] .settings-panel__icon { background: var(--pl-fill-blue); }
 html[data-theme-mode] .settings-panel__icon--ai { background: var(--pl-volt-fill) !important; color: var(--pl-volt-fg) !important; }
 html[data-theme-mode] .settings-panel__icon--backup { background: var(--pl-fill-green) !important; }
 html[data-theme-mode] .settings-panel__icon--update { background: var(--pl-fill-cyan) !important; }
+html[data-theme-mode] .settings-panel__icon--install { background: var(--pl-fill-green) !important; }
 html[data-theme-mode] .settings-panel__icon--danger { background: var(--pl-fill-red) !important; }
 html[data-theme-mode] .ai-mode-tab--active {
   background: var(--pl-volt-fill) !important;

@@ -83,6 +83,11 @@
             <SettingsAppearancePanel Expanded="@SearchActive" />
         }
 
+        @if (PanelMatches(InstallKeywords))
+        {
+            <SettingsInstallPanel Expanded="@SearchActive" VisibilityChanged="OnInstallPanelVisibilityChanged" />
+        }
+
         @if (PanelMatches(UnitsKeywords))
         {
             <MudExpansionPanel Class="settings-panel" Expanded="@SearchActive">
@@ -803,6 +808,10 @@
     }
 
     private static readonly string[] AppearanceKeywords = ["appearance", "theme", "dark", "light", "mode", "tokyo", "dracula", "monokai", "nord", "solarized", "github", "night owl", "one dark"];
+    private static readonly string[] InstallKeywords = ["install", "pwa", "home screen", "shortcut", "offline"];
+    private bool _installPanelVisible;
+
+    private void OnInstallPanelVisibilityChanged(bool visible) => _installPanelVisible = visible;
     private static readonly string[] UnitsKeywords = ["units", "kg", "lb", "weight"];
     private static readonly string[] RestTimerKeywords = ["rest", "timer", "notification", "sound", "vibration", "overlay", "screen", "battery", "wake", "lock"];
     private static readonly string[] ProfilesKeywords = ["profiles", "profile", "user", "multi"];
@@ -815,6 +824,7 @@
     private static readonly string[] RemoveDataKeywords = ["remove", "delete", "reset", "wipe"];
 
     private bool GeneralTabVisible => PanelMatches(AppearanceKeywords)
+        || (_installPanelVisible && PanelMatches(InstallKeywords))
         || PanelMatches(UnitsKeywords)
         || PanelMatches(RestTimerKeywords)
         || PanelMatches(ProfilesKeywords)

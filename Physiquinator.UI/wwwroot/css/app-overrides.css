@@ -9982,7 +9982,7 @@ html[data-theme-mode] .workout-hud__fill {
 /* ---- Dialogs: colored title band ------------------------------------- */
 html[data-theme-mode] .mud-dialog-title {
   background: var(--pl-fill-blue) !important;
-  color: var(--pl-on-fill) !important;
+  color: var(--pl-accent-fg) !important;
   border-bottom: 2px solid var(--pl-edge) !important;
 }
 html[data-theme-mode] .mud-dialog-title * {
@@ -10013,7 +10013,7 @@ html[data-theme-mode] .mud-dialog-title :is(.mud-typography-h6, .dialog-header-b
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
-  color: var(--pl-on-fill) !important;
+  color: var(--pl-accent-fg) !important;
   padding-left: 0 !important;
 }
 html[data-theme-mode] .mud-dialog .mud-dialog-title .dialog-title-icon-box {
@@ -10025,7 +10025,7 @@ html[data-theme-mode] .mud-dialog .mud-dialog-title .dialog-title-icon-box {
 }
 html[data-theme-mode] .mud-dialog .mud-dialog-title .dialog-title-icon-box .mud-icon-root { color: var(--pl-ink) !important; fill: var(--pl-ink) !important; }
 html[data-theme-mode] .mud-dialog-title .mud-button-close,
-html[data-theme-mode] .mud-dialog-title .mud-icon-button { color: var(--pl-ink) !important; }
+html[data-theme-mode] .mud-dialog-title .mud-icon-button { color: var(--pl-accent-fg) !important; }
 html[data-theme-mode] .mud-button-outlined.mud-button-outlined-primary {
   background: color-mix(in srgb, var(--pl-volt-fill) 14%, var(--pl-chip)) !important;
   border-color: var(--pl-volt-fill) !important;

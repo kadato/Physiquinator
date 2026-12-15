@@ -7,6 +7,9 @@
     min-width: 0;
 }
 
+/* Meta text and badges sit on the title band fill. Use accent-fg for text
+   on that fill. Badge fills are solid so badge text keeps contrast on
+   every theme. */
 .update-dialog__meta {
     display: flex;
     flex-wrap: wrap;
@@ -15,14 +18,14 @@
     font-family: var(--font-mono);
     font-size: 11px;
     line-height: 1.2;
-    color: var(--pl-stone);
+    color: var(--pl-accent-fg);
 }
 
 .update-dialog__version-tag {
     display: inline-block;
     padding: 2px 6px;
     background: var(--pl-chip-2);
-    border: var(--hairline);
+    border: 1.5px solid var(--pl-accent-fg);
     border-radius: var(--radius);
     color: var(--pl-ink-2);
     font-variant-numeric: tabular-nums;
@@ -30,13 +33,13 @@
 
 .update-dialog__version-tag--target {
     background: var(--pl-chip);
-    border-color: var(--pl-hairline-strong);
+    border-color: var(--pl-accent-fg);
     color: var(--pl-ink);
     font-weight: 700;
 }
 
 .update-dialog__version-arrow {
-    color: var(--pl-stone);
+    color: var(--pl-accent-fg);
 }
 
 .update-dialog__meta-detail {
@@ -45,10 +48,10 @@
 
 .update-dialog__badge {
     padding: 2px 6px;
-    background: var(--pl-yellow-bg);
-    border: 1.5px solid var(--pl-yellow);
+    background: var(--pl-fill-amber);
+    border: 1.5px solid var(--pl-accent-fg);
     border-radius: var(--radius);
-    color: var(--pl-yellow-text);
+    color: var(--pl-on-fill);
     font-weight: 700;
     letter-spacing: 0.04em;
 }

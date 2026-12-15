@@ -36,7 +36,8 @@ public sealed class WorkoutPlanRepository(
         DefaultReps = e.DefaultReps,
         DefaultWeightKg = e.DefaultWeightKg,
         BodyweightPercent = e.BodyweightPercent,
-        LogType = (ExerciseLogType)e.LogType
+        LogType = (ExerciseLogType)e.LogType,
+        UpdatedAtUtc = e.UpdatedAtUtc
     };
 
     private static WorkoutPlanEntity ToEntity(WorkoutPlan plan, DateTime updatedAtUtc) => new()
@@ -50,7 +51,7 @@ public sealed class WorkoutPlanRepository(
         SortOrder = plan.SortOrder
     };
 
-    private static ExercisePlanEntity ToEntity(ExercisePlan exercise, string planIdString) => new()
+    private static ExercisePlanEntity ToEntity(ExercisePlan exercise, string planIdString, DateTime updatedAtUtc) => new()
     {
         Id = exercise.Id.ToString(),
         WorkoutPlanId = planIdString,
@@ -63,8 +64,21 @@ public sealed class WorkoutPlanRepository(
         DefaultReps = exercise.DefaultReps,
         DefaultWeightKg = exercise.DefaultWeightKg,
         BodyweightPercent = exercise.BodyweightPercent,
-        LogType = (int)exercise.LogType
+        LogType = (int)exercise.LogType,
+        UpdatedAtUtc = updatedAtUtc
     };
+
+    private static bool ExerciseContentEquals(ExercisePlanEntity existing, ExercisePlan incoming) =>
+        string.Equals(existing.Name, incoming.Name, StringComparison.Ordinal)
+        && existing.SetCount == incoming.SetCount
+        && existing.WarmupSetCount == incoming.WarmupSetCount
+        && string.Equals(existing.SupersetGroupId, incoming.SupersetGroupId, StringComparison.Ordinal)
+        && existing.Order == incoming.Order
+        && existing.RestIntervalSeconds == incoming.RestIntervalSeconds
+        && existing.DefaultReps == incoming.DefaultReps
+        && Nullable.Equals(existing.DefaultWeightKg, incoming.DefaultWeightKg)
+        && Nullable.Equals(existing.BodyweightPercent, incoming.BodyweightPercent)
+        && existing.LogType == (int)incoming.LogType;
 
     public async Task<List<WorkoutPlan>> GetAllPlansAsync()
     {
@@ -121,6 +135,13 @@ public sealed class WorkoutPlanRepository(
 
         await _database.Database.RunInTransactionAsync(conn =>
         {
+            var existingExercises = conn.Table<ExercisePlanEntity>()
+                .Where(e => e.WorkoutPlanId == planIdString)
+                .ToList()
+                .ToDictionary(e => e.Id, StringComparer.Ordinal);
+
+            var incomingIds = new HashSet<string>(StringComparer.Ordinal);
+
             conn.InsertOrReplace(planEntity);
             conn.Execute("DELETE FROM SyncTombstones WHERE Key = ?", tombstoneKey);
 
@@ -128,7 +149,31 @@ public sealed class WorkoutPlanRepository(
 
             foreach (ExercisePlan exercise in plan.Exercises)
             {
-                conn.Insert(ToEntity(exercise, planIdString));
+                var exId = exercise.Id.ToString();
+                incomingIds.Add(exId);
+
+                DateTime exUpdatedAt;
+                if (existingExercises.TryGetValue(exId, out var prev)
+                    && ExerciseContentEquals(prev, exercise)
+                    && prev.UpdatedAtUtc != default)
+                {
+                    exUpdatedAt = prev.UpdatedAtUtc;
+                }
+                else
+                {
+                    exUpdatedAt = nowUtc;
+                }
+
+                exercise.UpdatedAtUtc = exUpdatedAt;
+                conn.Insert(ToEntity(exercise, planIdString, exUpdatedAt));
+                conn.Execute(
+                    "DELETE FROM SyncTombstones WHERE Key = ?",
+                    SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeExercise, exId));
+            }
+
+            foreach (var removedId in existingExercises.Keys.Where(id => !incomingIds.Contains(id)))
+            {
+                conn.InsertOrReplace(SyncTombstoneEntity.Create(SyncTombstoneEntity.TypeExercise, removedId, nowUtc));
             }
         }).ConfigureAwait(false);
 
@@ -161,7 +206,14 @@ public sealed class WorkoutPlanRepository(
 
                 foreach (ExercisePlan exercise in plan.Exercises)
                 {
-                    conn.Insert(ToEntity(exercise, planIdString));
+                    var exUpdatedAt = preserveTimestamps && exercise.UpdatedAtUtc != default
+                        ? exercise.UpdatedAtUtc
+                        : updatedAt;
+                    exercise.UpdatedAtUtc = exUpdatedAt;
+                    conn.Insert(ToEntity(exercise, planIdString, exUpdatedAt));
+                    conn.Execute(
+                        "DELETE FROM SyncTombstones WHERE Key = ?",
+                        SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeExercise, exercise.Id.ToString()));
                 }
             }
         }).ConfigureAwait(false);

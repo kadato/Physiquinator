@@ -46,6 +46,10 @@
         <DefaultItemExcludes>$(DefaultItemExcludes);Physiquinator.Core\**;Physiquinator.UI\**;Physiquinator.Tests\**;Physiquinator.Web\**;Physiquinator.Wasm\**;artifacts\**;tools\**</DefaultItemExcludes>
     </PropertyGroup>
 
+    <ItemGroup Condition="'$(PhysiquinatorGoogleClientId)' != ''">
+        <AssemblyMetadata Include="PhysiquinatorGoogleClientId" Value="$(PhysiquinatorGoogleClientId)" />
+    </ItemGroup>
+
     <!-- Debug Configuration: Optimize for fast deployment -->
     <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
         <!-- Unpackaged Windows debug: plain `dotnet build -t:Run` / `dotnet run`

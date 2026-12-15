@@ -13,7 +13,8 @@ public sealed class LocalAutoBackupService(
     IBackupSyncDestination destination,
     BackupRestoreService backupRestore,
     IAppPreferences preferences,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    SyncChangeNotifier? changeNotifier = null)
 {
     public const string BackupFileName = "physiquinator-backup.json";
 
@@ -89,6 +90,7 @@ public sealed class LocalAutoBackupService(
             preferences.Set(PreferenceKeys.AutoLocalBackupHash, incomingHash);
             LastError = null;
             Changed?.Invoke();
+            changeNotifier?.NotifyRemoteDataMerged();
             return result;
         }
         catch (Exception ex)
@@ -136,11 +138,27 @@ public sealed class LocalAutoBackupService(
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var json = await backupRestore.ExportAllDataAsync().ConfigureAwait(false);
-            var hash = ComputeHash(json);
             var lastHash = preferences.Get(PreferenceKeys.AutoLocalBackupHash, string.Empty);
 
-            if (!forceWrite && string.Equals(hash, lastHash, StringComparison.Ordinal))
+            // Merge before write. A folder sync tool such as Syncthing, OneDrive, or
+            // iCloud may have updated the backup file while the app was open. Merge that file first.
+            var mergedExternal = false;
+            var existing = await destination.ReadAsync(BackupFileName, cancellationToken).ConfigureAwait(false);
+            if (existing is not null && !string.IsNullOrWhiteSpace(existing.Json))
+            {
+                var existingHash = ComputeHash(existing.Json);
+                if (!string.Equals(existingHash, lastHash, StringComparison.Ordinal))
+                {
+                    await backupRestore.MergeAllDataAsync(existing.Json).ConfigureAwait(false);
+                    mergedExternal = true;
+                }
+            }
+
+            // Export safe indented JSON. Omit secrets such as AI API keys from shared folder files.
+            var json = await backupRestore.ExportSafeBackupAsync().ConfigureAwait(false);
+            var hash = ComputeHash(json);
+
+            if (!forceWrite && !mergedExternal && string.Equals(hash, lastHash, StringComparison.Ordinal))
                 return false;
 
             var written = await destination.WriteAsync(BackupFileName, json, cancellationToken).ConfigureAwait(false);
@@ -151,6 +169,8 @@ public sealed class LocalAutoBackupService(
             preferences.Set(PreferenceKeys.AutoLocalBackupUtc, timeProvider.GetUtcNow().ToString("O"));
             LastError = null;
             Changed?.Invoke();
+            if (mergedExternal)
+                changeNotifier?.NotifyRemoteDataMerged();
             return true;
         }
         catch (Exception ex)

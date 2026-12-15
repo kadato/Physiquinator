@@ -10,7 +10,9 @@ namespace Physiquinator.Core.Data;
 public sealed class SyncTombstoneEntity
 {
     public const string TypePlan = "plan";
+    public const string TypeExercise = "exercise";
     public const string TypeSession = "session";
+    public const string TypeSet = "set";
     public const string TypeBodyweight = "bodyweight";
 
     /// <summary>Composite key: "{EntityType}:{EntityId}".</summary>

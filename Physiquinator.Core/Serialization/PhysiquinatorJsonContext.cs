@@ -22,6 +22,7 @@ namespace Physiquinator.Core.Serialization;
 [JsonSerializable(typeof(List<SyncTombstoneEntity>))]
 [JsonSerializable(typeof(List<WorkoutScheduleHistoryEntity>))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
+[JsonSerializable(typeof(Dictionary<string, DateTime>))]
 [JsonSerializable(typeof(AiChatMessage))]
 [JsonSerializable(typeof(List<AiChatMessage>))]
 [JsonSerializable(typeof(List<AiToolCallInfo>))]

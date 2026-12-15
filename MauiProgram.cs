@@ -88,6 +88,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IBackupSyncDestination, LocalFolderBackupSyncDestination>();
         builder.Services.AddSingleton<ISecureTokenStore, MauiSecureTokenStore>();
         builder.Services.AddSingleton<IGoogleAuthProvider, MauiGoogleAuthProvider>();
+        builder.Services.AddSingleton<ISyncConnectivityMonitor, MauiSyncConnectivityMonitor>();
 
         builder.Services.AddSingleton(_ =>
         {

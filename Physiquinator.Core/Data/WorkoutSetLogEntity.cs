@@ -26,4 +26,7 @@ public class WorkoutSetLogEntity
 
     /// <summary>True when this set was logged as a warm-up set.</summary>
     public bool IsWarmup { get; set; }
+
+    /// <summary>UTC timestamp of the last edit to this set. Sync merging uses this timestamp.</summary>
+    public DateTime UpdatedAtUtc { get; set; }
 }

@@ -109,7 +109,7 @@ public sealed class AppDatabase
         }
     }
 
-    private const int CurrentSchemaVersion = 2;
+    private const int CurrentSchemaVersion = 3;
 
 #pragma warning disable S1144 // Row type is populated via reflection by sqlite-net.
 #pragma warning disable S3459 // Unassigned members should be removed.
@@ -188,6 +188,12 @@ public sealed class AppDatabase
 
         if (!scheduleColumnNames.Contains("UpdatedAtUtc"))
             await db.ExecuteAsync("ALTER TABLE WorkoutScheduleHistory ADD COLUMN UpdatedAtUtc INTEGER NOT NULL DEFAULT 0").ConfigureAwait(false);
+
+        if (!exerciseColumnNames.Contains("UpdatedAtUtc"))
+            await db.ExecuteAsync("ALTER TABLE ExercisePlans ADD COLUMN UpdatedAtUtc INTEGER NOT NULL DEFAULT 0").ConfigureAwait(false);
+
+        if (!setColumnNames.Contains("UpdatedAtUtc"))
+            await db.ExecuteAsync("ALTER TABLE WorkoutSetLogs ADD COLUMN UpdatedAtUtc INTEGER NOT NULL DEFAULT 0").ConfigureAwait(false);
 
         // sqlite-net only creates indexed-column indexes on a freshly created
         // table, so pre-existing installs get their indexes here instead.

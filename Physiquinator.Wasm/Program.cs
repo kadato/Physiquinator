@@ -56,11 +56,15 @@ builder.Services.AddSingleton<IVibrationService, NoopVibrationService>();
 builder.Services.AddSingleton<IAppUpdateService, WasmNoopUpdateService>();
 builder.Services.AddSingleton<IFileTransferService, WasmFileTransferService>();
 builder.Services.AddSingleton<IGoogleAuthProvider, WasmGoogleAuthProvider>();
+builder.Services.AddSingleton<WasmSyncConnectivityMonitor>();
+builder.Services.AddSingleton<ISyncConnectivityMonitor>(sp => sp.GetRequiredService<WasmSyncConnectivityMonitor>());
 
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
 var host = builder.Build();
 
 preferences.Initialize(host.Services.GetRequiredService<IJSRuntime>());
+await host.Services.GetRequiredService<WasmSyncConnectivityMonitor>()
+    .InitializeAsync(host.Services.GetRequiredService<IJSRuntime>());
 
 await host.RunAsync();

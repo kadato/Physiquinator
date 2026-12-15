@@ -96,6 +96,39 @@ public sealed class LocalAutoBackupServiceTests : IAsyncLifetime
         Assert.Equal(0, _destination.WriteCount);
     }
 
+    [Fact]
+    public async Task BackupIfEnabledAsync_ExcludesSecrets_AndMergesExternalChangesBeforeWrite()
+    {
+        _prefs.Set(PreferenceKeys.AiApiKey, "sk-do-not-leak");
+
+        // Seed an external plan in the shared backup file. Syncthing may have
+        // synced the file while the app was open.
+        var externalPlan = new WorkoutPlan { Id = Guid.NewGuid(), Name = "External Sync Plan", Exercises = [] };
+        await _planService.SavePlanAsync(externalPlan);
+        var externalJson = await _backupRestore.ExportSafeBackupAsync();
+        await _db.ClearAllUserDataAsync();
+        _planService.InvalidatePlanCache();
+        _destination.Seed(LocalAutoBackupService.BackupFileName, externalJson);
+
+        // User also creates a local plan before backgrounding the app.
+        var localPlan = new WorkoutPlan { Id = Guid.NewGuid(), Name = "Local Plan", Exercises = [] };
+        await _planService.SavePlanAsync(localPlan);
+
+        var written = await _sut.BackupIfEnabledAsync();
+        Assert.True(written);
+
+        // Both plans survive. The service merged the external file before the write.
+        // The API key did not leak.
+        var plans = await _planService.GetAllPlansAsync();
+        Assert.Equal(2, plans.Count);
+        Assert.Contains(plans, p => p.Name == "External Sync Plan");
+        Assert.Contains(plans, p => p.Name == "Local Plan");
+
+        var savedSnapshot = await _destination.ReadAsync(LocalAutoBackupService.BackupFileName);
+        Assert.NotNull(savedSnapshot);
+        Assert.DoesNotContain("sk-do-not-leak", savedSnapshot.Json);
+    }
+
     private sealed class InMemoryBackupDestination : IBackupSyncDestination
     {
         private readonly Dictionary<string, BackupSnapshot> _files = [];

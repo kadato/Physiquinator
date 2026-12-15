@@ -75,6 +75,7 @@ public static class PhysiquinatorServiceCollectionExtensions
         services.TryAddSingleton<IBackupSyncDestination, NoopBackupSyncDestination>();
         AddStatefulService<LocalAutoBackupService>();
         services.TryAddSingleton<IGoogleAuthProvider, NoopGoogleAuthProvider>();
+        services.TryAddSingleton<ISyncConnectivityMonitor, NoopSyncConnectivityMonitor>();
         services.TryAddSingleton<IGoogleDriveClient>(_ => new GoogleDriveAppFolderClient(new HttpClient
         {
             Timeout = TimeSpan.FromSeconds(30)

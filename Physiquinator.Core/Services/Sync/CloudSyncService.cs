@@ -20,13 +20,16 @@ public sealed record CloudSyncResult(
 
 /// <summary>
 /// Coordinates free, zero-server cross-platform sync using the user's own
-/// Google Drive hidden <c>appDataFolder</c>, combined with conflict-safe
-/// two-way merging (<see cref="BackupRestoreService.MergeAllDataAsync"/>)
-/// and debounced auto-sync on data changes.
+/// Google Drive hidden <c>appDataFolder</c> space. It merges data in both
+/// directions with <see cref="BackupRestoreService.MergeAllDataAsync"/>.
+/// It stores gzipped snapshots per profile. It detects changes from file
+/// metadata. It retries on ETag conflicts. It waits longer between syncs
+/// during a workout. It retries offline changes when the device reconnects.
 /// </summary>
 public sealed class CloudSyncService : IDisposable
 {
-    public const string SyncFileName = "physiquinator-sync.json";
+    public const string LegacySyncFileName = "physiquinator-sync.json";
+    private const int MaxConflictRetries = 3;
 
     private const string AccessTokenKey = "cloud_sync_google_access_token";
     private const string RefreshTokenKey = "cloud_sync_google_refresh_token";
@@ -39,11 +42,16 @@ public sealed class CloudSyncService : IDisposable
     private readonly IAppPreferences _preferences;
     private readonly TimeProvider _timeProvider;
     private readonly SyncChangeNotifier? _changeNotifier;
+    private readonly UserProfileService? _userProfileService;
+    private readonly WorkoutSessionService? _sessionService;
+    private readonly ISyncConnectivityMonitor? _connectivityMonitor;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
     private readonly Lock _debounceLock = new();
+    private readonly Dictionary<Guid, string> _cachedFileIds = [];
 
     private CancellationTokenSource? _debounceCts;
-    private string? _cachedFileId;
+    private bool _wasWorkoutActive;
+    private volatile bool _hasPendingSync;
     private bool _disposed;
 
     public CloudSyncService(
@@ -53,7 +61,10 @@ public sealed class CloudSyncService : IDisposable
         BackupRestoreService backupRestore,
         IAppPreferences preferences,
         TimeProvider timeProvider,
-        SyncChangeNotifier? changeNotifier = null)
+        SyncChangeNotifier? changeNotifier = null,
+        UserProfileService? userProfileService = null,
+        WorkoutSessionService? sessionService = null,
+        ISyncConnectivityMonitor? connectivityMonitor = null)
     {
         _authProvider = authProvider;
         _driveClient = driveClient;
@@ -62,19 +73,36 @@ public sealed class CloudSyncService : IDisposable
         _preferences = preferences;
         _timeProvider = timeProvider;
         _changeNotifier = changeNotifier;
+        _userProfileService = userProfileService;
+        _sessionService = sessionService;
+        _connectivityMonitor = connectivityMonitor;
 
         State = IsConnected ? CloudSyncState.Idle : CloudSyncState.Disconnected;
+        _wasWorkoutActive = _sessionService?.CurrentPlan is not null;
 
         _changeNotifier?.DataChanged += OnLocalDataChanged;
+        _sessionService?.WorkoutStateChanged += OnWorkoutStateChanged;
+        _connectivityMonitor?.ConnectivityRestored += OnConnectivityRestored;
     }
 
+    public static string GetSyncFileName(Guid profileId) => $"physiquinator-sync-{profileId:N}.json.gz";
+
     public TimeSpan DebounceDelay { get; set; } = TimeSpan.FromSeconds(4);
+
+    /// <summary>
+    /// Delay before sync while a workout runs. Logging sets does not trigger a
+    /// Drive round-trip every few seconds. Finishing the workout flushes pending
+    /// changes at once.
+    /// </summary>
+    public TimeSpan ActiveWorkoutDebounceDelay { get; set; } = TimeSpan.FromSeconds(30);
 
     public bool IsSupported => _authProvider.IsSupported;
 
     public bool IsConnected => IsSupported && _preferences.Get(PreferenceKeys.CloudSyncEnabled, false);
 
     public bool AutoSyncEnabled => _preferences.Get(PreferenceKeys.CloudSyncAutoEnabled, true);
+
+    public bool HasPendingSync => _hasPendingSync;
 
     public string AccountEmail => _preferences.Get(PreferenceKeys.CloudSyncAccountEmail, string.Empty);
 
@@ -87,6 +115,8 @@ public sealed class CloudSyncService : IDisposable
         }
     }
 
+    public bool HasDefaultClientId => !string.IsNullOrWhiteSpace(_authProvider.DefaultClientId);
+
     public bool HasClientId => !string.IsNullOrWhiteSpace(ClientId);
 
     public CloudSyncState State { get; private set; }
@@ -97,7 +127,11 @@ public sealed class CloudSyncService : IDisposable
     {
         get
         {
-            var raw = _preferences.Get(PreferenceKeys.CloudSyncLastUtc, string.Empty);
+            var profileId = GetActiveProfileId();
+            var raw = _preferences.Get(ProfileKey(PreferenceKeys.CloudSyncLastUtc, profileId), string.Empty);
+            if (string.IsNullOrEmpty(raw) && profileId == UserProfileService.DemoProfileId)
+                raw = _preferences.Get(PreferenceKeys.CloudSyncLastUtc, string.Empty);
+
             return DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed)
                 ? parsed
                 : null;
@@ -159,7 +193,7 @@ public sealed class CloudSyncService : IDisposable
 
             _preferences.Set(PreferenceKeys.CloudSyncEnabled, true);
             _preferences.Set(PreferenceKeys.CloudSyncAccountEmail, email);
-            _cachedFileId = null;
+            _cachedFileIds.Clear();
 
             return await SyncNowAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -191,10 +225,14 @@ public sealed class CloudSyncService : IDisposable
             await _tokenStore.RemoveAsync(RefreshTokenKey).ConfigureAwait(false);
             await _tokenStore.RemoveAsync(ExpiresAtKey).ConfigureAwait(false);
 
+            var profileId = GetActiveProfileId();
             _preferences.Set(PreferenceKeys.CloudSyncEnabled, false);
             _preferences.Set(PreferenceKeys.CloudSyncAccountEmail, string.Empty);
             _preferences.Set(PreferenceKeys.CloudSyncLastHash, string.Empty);
-            _cachedFileId = null;
+            _preferences.Set(ProfileKey(PreferenceKeys.CloudSyncLastHash, profileId), string.Empty);
+            _preferences.Set(ProfileKey(PreferenceKeys.CloudSyncLastRemoteMd5, profileId), string.Empty);
+            _cachedFileIds.Clear();
+            _hasPendingSync = false;
             LastError = null;
             State = CloudSyncState.Disconnected;
             Changed?.Invoke();
@@ -218,12 +256,21 @@ public sealed class CloudSyncService : IDisposable
     }
 
     /// <summary>
-    /// Performs a full two-way sync: Pull -> Conflict-safe Merge -> Export -> Push if changed.
+    /// Performs a full two-way sync. First, the sync checks metadata. It pulls
+    /// remote changes when the remote file changed. It merges in both directions.
+    /// It exports local data, compresses it with GZip, and pushes it. It retries
+    /// the push on an ETag conflict.
     /// </summary>
     public async Task<CloudSyncResult> SyncNowAsync(CancellationToken cancellationToken = default)
     {
         if (!IsConnected)
             return new CloudSyncResult(false, false, false, "Google Drive is not connected.");
+
+        if (_connectivityMonitor is { IsOnline: false })
+        {
+            _hasPendingSync = true;
+            return Fail("Offline. Changes will sync automatically when back online.");
+        }
 
         await _syncGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -238,7 +285,7 @@ public sealed class CloudSyncService : IDisposable
 
             try
             {
-                return await ExecuteTwoWaySyncAsync(accessToken, cancellationToken).ConfigureAwait(false);
+                return await ExecuteTwoWaySyncWithRetryAsync(accessToken, cancellationToken).ConfigureAwait(false);
             }
             catch (GoogleAuthExpiredException)
             {
@@ -246,11 +293,12 @@ public sealed class CloudSyncService : IDisposable
                 if (string.IsNullOrWhiteSpace(refreshed))
                     return Fail("Session expired. Tap Reconnect Google Drive.");
 
-                return await ExecuteTwoWaySyncAsync(refreshed, cancellationToken).ConfigureAwait(false);
+                return await ExecuteTwoWaySyncWithRetryAsync(refreshed, cancellationToken).ConfigureAwait(false);
             }
         }
         catch (HttpRequestException)
         {
+            _hasPendingSync = true;
             return Fail("Offline or unable to reach Google Drive. Will retry when online.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -269,50 +317,188 @@ public sealed class CloudSyncService : IDisposable
         }
     }
 
-    private async Task<CloudSyncResult> ExecuteTwoWaySyncAsync(string accessToken, CancellationToken cancellationToken)
+    private async Task<CloudSyncResult> ExecuteTwoWaySyncWithRetryAsync(
+        string accessToken,
+        CancellationToken cancellationToken)
     {
+        for (var attempt = 0; attempt < MaxConflictRetries; attempt++)
+        {
+            try
+            {
+                return await ExecuteTwoWaySyncAsync(accessToken, forceDownload: attempt > 0, cancellationToken).ConfigureAwait(false);
+            }
+            catch (GoogleDriveConflictException) when (attempt < MaxConflictRetries - 1)
+            {
+                // Another device wrote at the same time. Clear the cached remote MD5.
+                // Pull, merge, and retry.
+                var profileId = GetActiveProfileId();
+                _preferences.Set(ProfileKey(PreferenceKeys.CloudSyncLastRemoteMd5, profileId), string.Empty);
+            }
+        }
+
+        return Fail("Sync did not resolve the conflict after several retries. Try again.");
+    }
+
+    private async Task<CloudSyncResult> ExecuteTwoWaySyncAsync(
+        string accessToken,
+        bool forceDownload,
+        CancellationToken cancellationToken)
+    {
+        var profileId = GetActiveProfileId();
+        var syncFileName = GetSyncFileName(profileId);
+        var hashKey = ProfileKey(PreferenceKeys.CloudSyncLastHash, profileId);
+        var md5Key = ProfileKey(PreferenceKeys.CloudSyncLastRemoteMd5, profileId);
+        var utcKey = ProfileKey(PreferenceKeys.CloudSyncLastUtc, profileId);
+
+        var lastHash = _preferences.Get(hashKey, string.Empty);
+        var lastRemoteMd5 = _preferences.Get(md5Key, string.Empty);
+
         var pulledChanges = false;
         var pushedChanges = false;
-
-        // 1. Pull remote snapshot and merge if it differs from our last synced hash.
-        var remote = await _driveClient.DownloadFileAsync(accessToken, SyncFileName, cancellationToken).ConfigureAwait(false);
         string? remoteHash = null;
-        var lastHash = _preferences.Get(PreferenceKeys.CloudSyncLastHash, string.Empty);
+        string? remoteETag = null;
+        string? canonicalFileId = null;
+        var duplicateFileIds = new List<string>();
+        var skippedDownloadByMd5 = false;
 
-        if (remote is not null)
+        // 1. List profile-scoped sync files. Read metadata only. Use the list to
+        // detect changes and duplicates.
+        var files = await _driveClient.ListFilesAsync(accessToken, syncFileName, cancellationToken).ConfigureAwait(false);
+
+        if (files.Count > 0)
         {
-            _cachedFileId = remote.FileId;
-            if (!string.IsNullOrWhiteSpace(remote.Content))
+            var primary = files[0];
+            canonicalFileId = primary.FileId;
+            _cachedFileIds[profileId] = canonicalFileId;
+
+            if (files.Count > 1)
             {
-                remoteHash = ComputeHash(remote.Content);
-                if (!string.Equals(remoteHash, lastHash, StringComparison.Ordinal))
+                for (var i = 1; i < files.Count; i++)
+                    duplicateFileIds.Add(files[i].FileId);
+            }
+
+            // Fast path. When no duplicates exist and the remote MD5 matches the
+            // last synced MD5, skip the download.
+            var md5Unchanged = !forceDownload
+                && files.Count == 1
+                && !string.IsNullOrWhiteSpace(primary.Md5Checksum)
+                && string.Equals(primary.Md5Checksum, lastRemoteMd5, StringComparison.OrdinalIgnoreCase);
+
+            if (md5Unchanged)
+            {
+                skippedDownloadByMd5 = true;
+            }
+            else
+            {
+                // Download primary file and merge if content differs from last synced hash.
+                var remote = await _driveClient.DownloadFileByIdAsync(accessToken, primary.FileId, cancellationToken).ConfigureAwait(false);
+                if (remote is not null)
                 {
-                    await _backupRestore.MergeAllDataAsync(remote.Content).ConfigureAwait(false);
+                    remoteETag = remote.ETag;
+                    if (!string.IsNullOrWhiteSpace(remote.Content))
+                    {
+                        remoteHash = ComputeHash(remote.Content);
+                        if (!string.Equals(remoteHash, lastHash, StringComparison.Ordinal))
+                        {
+                            await _backupRestore.MergeAllDataAsync(remote.Content).ConfigureAwait(false);
+                            pulledChanges = true;
+                        }
+                    }
+                }
+
+                // Merge any duplicate files created by simultaneous first-time syncs on two devices.
+                foreach (var dupId in duplicateFileIds)
+                {
+                    var dup = await _driveClient.DownloadFileByIdAsync(accessToken, dupId, cancellationToken).ConfigureAwait(false);
+                    if (dup is not null && !string.IsNullOrWhiteSpace(dup.Content))
+                    {
+                        await _backupRestore.MergeAllDataAsync(dup.Content).ConfigureAwait(false);
+                        pulledChanges = true;
+                    }
+                }
+            }
+        }
+        else if (profileId == UserProfileService.DemoProfileId)
+        {
+            // Migrate the legacy single-file physiquinator-sync.json.
+            var legacyFiles = await _driveClient.ListFilesAsync(accessToken, LegacySyncFileName, cancellationToken).ConfigureAwait(false);
+            if (legacyFiles.Count > 0)
+            {
+                var legacy = await _driveClient.DownloadFileByIdAsync(accessToken, legacyFiles[0].FileId, cancellationToken).ConfigureAwait(false);
+                if (legacy is not null && !string.IsNullOrWhiteSpace(legacy.Content))
+                {
+                    await _backupRestore.MergeAllDataAsync(legacy.Content).ConfigureAwait(false);
                     pulledChanges = true;
                 }
             }
         }
 
-        // 2. Export our merged local state and push if remote is missing or differs.
+        // 2. Export merged local state as compact JSON. Push only when the remote
+        // file is missing, duplicated, or different.
         var localJson = await _backupRestore.ExportSyncSnapshotAsync().ConfigureAwait(false);
         var localHash = ComputeHash(localJson);
 
-        if (remote is null || !string.Equals(localHash, remoteHash, StringComparison.Ordinal))
+        var needsUpload = canonicalFileId is null
+            || duplicateFileIds.Count > 0
+            || (skippedDownloadByMd5
+                ? !string.Equals(localHash, lastHash, StringComparison.Ordinal)
+                : !string.Equals(localHash, remoteHash, StringComparison.Ordinal));
+
+        if (needsUpload)
         {
-            _cachedFileId = await _driveClient
-                .UploadFileAsync(accessToken, _cachedFileId, SyncFileName, localJson, cancellationToken)
-                .ConfigureAwait(false);
+            var uploaded = await _driveClient.UploadFileAsync(
+                accessToken,
+                canonicalFileId,
+                syncFileName,
+                localJson,
+                compress: true,
+                expectedETag: remoteETag,
+                cancellationToken).ConfigureAwait(false);
+
+            canonicalFileId = uploaded.FileId;
+            if (!string.IsNullOrWhiteSpace(canonicalFileId))
+                _cachedFileIds[profileId] = canonicalFileId;
+
+            if (!string.IsNullOrWhiteSpace(uploaded.Md5Checksum))
+                _preferences.Set(md5Key, uploaded.Md5Checksum);
+
             pushedChanges = true;
+
+            // Clean up duplicate files now that their merged contents are safely stored in canonicalFileId.
+            foreach (var dupId in duplicateFileIds)
+            {
+                try
+                {
+                    await _driveClient.DeleteFileAsync(accessToken, dupId, cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Best-effort cleanup. The next sync retries this cleanup when needed.
+                }
+            }
+        }
+        else if (files.Count == 1 && !string.IsNullOrWhiteSpace(files[0].Md5Checksum))
+        {
+            _preferences.Set(md5Key, files[0].Md5Checksum!);
         }
 
-        _preferences.Set(PreferenceKeys.CloudSyncLastHash, localHash);
-        _preferences.Set(PreferenceKeys.CloudSyncLastUtc, _timeProvider.GetUtcNow().ToString("O"));
+        _preferences.Set(hashKey, localHash);
+        _preferences.Set(utcKey, _timeProvider.GetUtcNow().ToString("O"));
+        _hasPendingSync = false;
         LastError = null;
         State = CloudSyncState.Idle;
         Changed?.Invoke();
 
+        if (pulledChanges)
+            _changeNotifier?.NotifyRemoteDataMerged();
+
         return new CloudSyncResult(true, pulledChanges, pushedChanges);
     }
+
+    private Guid GetActiveProfileId() =>
+        _userProfileService?.GetActiveProfile().Id ?? UserProfileService.DemoProfileId;
+
+    private static string ProfileKey(string baseKey, Guid profileId) => $"{baseKey}_{profileId:N}";
 
     private async Task<string?> GetValidAccessTokenAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
@@ -363,6 +549,37 @@ public sealed class CloudSyncService : IDisposable
         if (_disposed || !IsConnected || !AutoSyncEnabled)
             return;
 
+        _hasPendingSync = true;
+        var delay = _sessionService?.CurrentPlan is not null
+            ? ActiveWorkoutDebounceDelay
+            : DebounceDelay;
+        ScheduleDebouncedSync(delay);
+    }
+
+    private void OnWorkoutStateChanged(object? sender, EventArgs e)
+    {
+        var isActive = _sessionService?.CurrentPlan is not null;
+        var justFinished = _wasWorkoutActive && !isActive;
+        _wasWorkoutActive = isActive;
+
+        if (justFinished && !_disposed && IsConnected && AutoSyncEnabled && _hasPendingSync)
+        {
+            CancelPendingDebounce();
+            _ = SyncIfConnectedAsync(CancellationToken.None);
+        }
+    }
+
+    private void OnConnectivityRestored()
+    {
+        if (_disposed || !IsConnected || !AutoSyncEnabled || !_hasPendingSync)
+            return;
+
+        CancelPendingDebounce();
+        _ = SyncIfConnectedAsync(CancellationToken.None);
+    }
+
+    private void ScheduleDebouncedSync(TimeSpan delay)
+    {
         CancellationTokenSource cts;
         lock (_debounceLock)
         {
@@ -373,22 +590,22 @@ public sealed class CloudSyncService : IDisposable
             _debounceCts = cts;
         }
 
-        _ = RunDebouncedSyncAsync(cts.Token);
+        _ = RunDebouncedSyncAsync(delay, cts.Token);
     }
 
-    private async Task RunDebouncedSyncAsync(CancellationToken cancellationToken)
+    private async Task RunDebouncedSyncAsync(TimeSpan delay, CancellationToken cancellationToken)
     {
         try
         {
-            if (DebounceDelay > TimeSpan.Zero)
-                await Task.Delay(DebounceDelay, cancellationToken).ConfigureAwait(false);
+            if (delay > TimeSpan.Zero)
+                await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
 
             if (!cancellationToken.IsCancellationRequested)
                 await SyncIfConnectedAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            // Superseded by a newer local change or service disposal.
+            // Superseded by a newer local change, workout finish, or service disposal.
         }
         catch
         {
@@ -417,6 +634,8 @@ public sealed class CloudSyncService : IDisposable
         if (_disposed) return;
         _disposed = true;
         _changeNotifier?.DataChanged -= OnLocalDataChanged;
+        _sessionService?.WorkoutStateChanged -= OnWorkoutStateChanged;
+        _connectivityMonitor?.ConnectivityRestored -= OnConnectivityRestored;
         CancelPendingDebounce();
         _syncGate.Dispose();
     }

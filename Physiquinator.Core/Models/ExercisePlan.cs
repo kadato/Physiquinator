@@ -37,6 +37,9 @@ public class ExercisePlan
     /// <summary>The logging style used for this exercise.</summary>
     public ExerciseLogType LogType { get; set; } = ExerciseLogType.WeightAndReps;
 
+    /// <summary>UTC timestamp of the last edit to this exercise. Sync merging uses this timestamp.</summary>
+    public DateTime UpdatedAtUtc { get; set; }
+
     /// <summary>Total number of sets including warm-ups.</summary>
     public int TotalSetCount => SetCount + WarmupSetCount;
 

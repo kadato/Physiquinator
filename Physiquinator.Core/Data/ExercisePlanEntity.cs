@@ -30,4 +30,6 @@ public class ExercisePlanEntity
     public double? BodyweightPercent { get; set; }
 
     public int LogType { get; set; }
+
+    public DateTime UpdatedAtUtc { get; set; }
 }

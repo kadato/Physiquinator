@@ -165,7 +165,8 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
             CompletedAtUtc = nowUtc,
             Reps = reps,
             WeightKg = weightKg,
-            IsWarmup = isWarmup
+            IsWarmup = isWarmup,
+            UpdatedAtUtc = nowUtc
         });
         await _db.Database.ExecuteAsync(
             "UPDATE WorkoutSessionLogs SET UpdatedAtUtc = ? WHERE Id = ?",
@@ -1192,7 +1193,14 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
 
         if (last == null) return false;
 
-        await _db.Database.DeleteAsync(last);
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
+        await _db.Database.RunInTransactionAsync(conn =>
+        {
+            conn.Delete(last);
+            conn.InsertOrReplace(SyncTombstoneEntity.Create(SyncTombstoneEntity.TypeSet, last.Id, nowUtc));
+            conn.Execute("UPDATE WorkoutSessionLogs SET UpdatedAtUtc = ? WHERE Id = ?", nowUtc, sessionId);
+        });
+        _changeNotifier?.NotifyDataChanged();
         return true;
     }
 
@@ -1201,9 +1209,22 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
         if (string.IsNullOrWhiteSpace(sessionId)) return;
         await _db.EnsureInitializedAsync();
 
-        await _db.Database.Table<WorkoutSetLogEntity>()
+        var matches = await _db.Database.Table<WorkoutSetLogEntity>()
             .Where(s => s.SessionId == sessionId && s.ExerciseIndex == exerciseIndex && s.SetIndex == setIndex)
-            .DeleteAsync();
+            .ToListAsync();
+        if (matches.Count == 0) return;
+
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
+        await _db.Database.RunInTransactionAsync(conn =>
+        {
+            foreach (var row in matches)
+            {
+                conn.Delete(row);
+                conn.InsertOrReplace(SyncTombstoneEntity.Create(SyncTombstoneEntity.TypeSet, row.Id, nowUtc));
+            }
+            conn.Execute("UPDATE WorkoutSessionLogs SET UpdatedAtUtc = ? WHERE Id = ?", nowUtc, sessionId);
+        });
+        _changeNotifier?.NotifyDataChanged();
     }
 
     /// <summary>Updates reps and weight of an already logged set (tap-to-edit during a workout).</summary>
@@ -1217,9 +1238,16 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
             .FirstOrDefaultAsync();
         if (row == null) return false;
 
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
         row.Reps = reps;
         row.WeightKg = weightKg;
-        await _db.Database.UpdateAsync(row);
+        row.UpdatedAtUtc = nowUtc;
+        await _db.Database.RunInTransactionAsync(conn =>
+        {
+            conn.Update(row);
+            conn.Execute("UPDATE WorkoutSessionLogs SET UpdatedAtUtc = ? WHERE Id = ?", nowUtc, sessionId);
+        });
+        _changeNotifier?.NotifyDataChanged();
         return true;
     }
 
@@ -1281,7 +1309,19 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
         if (string.IsNullOrWhiteSpace(sessionId) || sets is null || sets.Count == 0) return;
         await _db.EnsureInitializedAsync();
 
-        await _db.Database.RunInTransactionAsync(conn => InsertNormalizedSets(conn, sessionId, sets));
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
+        await _db.Database.RunInTransactionAsync(conn =>
+        {
+            InsertNormalizedSets(conn, sessionId, sets);
+            foreach (var set in sets.Where(s => !string.IsNullOrWhiteSpace(s.Id)))
+            {
+                conn.Execute(
+                    "DELETE FROM SyncTombstones WHERE Key = ?",
+                    SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeSet, set.Id));
+            }
+            conn.Execute("UPDATE WorkoutSessionLogs SET UpdatedAtUtc = ? WHERE Id = ?", nowUtc, sessionId);
+        });
+        _changeNotifier?.NotifyDataChanged();
     }
 
     /// <summary>

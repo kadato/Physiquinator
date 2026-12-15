@@ -2,6 +2,7 @@ using Physiquinator.Core.Serialization;
 using Physiquinator.Core.Services.Sync;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -21,10 +22,33 @@ public sealed class MauiGoogleAuthProvider : IGoogleAuthProvider
     private static readonly Uri TokenEndpoint = new("https://oauth2.googleapis.com/token");
 
     private readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private readonly string _defaultClientId;
+
+    public MauiGoogleAuthProvider(string? defaultClientId = null)
+    {
+        _defaultClientId = ResolveDefaultClientId(defaultClientId);
+    }
 
     public bool IsSupported => true;
 
-    public string DefaultClientId => string.Empty;
+    public string DefaultClientId => _defaultClientId;
+
+    private static string ResolveDefaultClientId(string? explicitId)
+    {
+        if (!string.IsNullOrWhiteSpace(explicitId))
+            return explicitId.Trim();
+
+        var fromEnv = Environment.GetEnvironmentVariable("PHYSIQUINATOR_GOOGLE_CLIENT_ID");
+        if (!string.IsNullOrWhiteSpace(fromEnv))
+            return fromEnv.Trim();
+
+        var meta = typeof(MauiGoogleAuthProvider).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => string.Equals(a.Key, "PhysiquinatorGoogleClientId", StringComparison.Ordinal))
+            ?.Value;
+
+        return string.IsNullOrWhiteSpace(meta) ? string.Empty : meta.Trim();
+    }
 
     public async Task<GoogleAuthToken?> SignInAsync(string clientId, CancellationToken cancellationToken = default)
     {

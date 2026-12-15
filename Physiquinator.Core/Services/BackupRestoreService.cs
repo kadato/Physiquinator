@@ -32,8 +32,16 @@ public sealed class BackupRestoreService(
     WorkoutScheduleService scheduleService,
     AppDatabase database,
     WorkoutPlanRepository planRepository,
-    WorkoutStatsService? statsService = null)
+    WorkoutStatsService? statsService = null,
+    TimeProvider? timeProvider = null)
 {
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+
+    /// <summary>
+    /// Sync prunes tombstones older than this retention window. The sync payload
+    /// then stays bounded over time.
+    /// </summary>
+    public TimeSpan TombstoneRetention { get; set; } = TimeSpan.FromDays(90);
     // ---------------------------------------------------------------------------
     //  Preference key registry
     //  Add the *base* key (without any profile-ID suffix) for every preference that
@@ -122,6 +130,9 @@ public sealed class BackupRestoreService(
     private static readonly JsonSerializerOptions s_writeOptions =
         new(PhysiquinatorJsonContext.Default.Options) { WriteIndented = true };
 
+    private static readonly JsonSerializerOptions s_compactWriteOptions =
+        new(PhysiquinatorJsonContext.Default.Options) { WriteIndented = false };
+
     // ---------------------------------------------------------------------------
     //  Export
     // ---------------------------------------------------------------------------
@@ -129,26 +140,52 @@ public sealed class BackupRestoreService(
     /// <summary>
     /// Exports all data for the active profile to a JSON string (manual backup).
     /// </summary>
-    public Task<string> ExportAllDataAsync() => ExportCoreAsync(forCloudSync: false);
+    public Task<string> ExportAllDataAsync() => ExportCoreAsync(forCloudSync: false, indented: true);
 
     /// <summary>
-    /// Exports a sync-safe snapshot for cross-device sync: includes tombstones and
-    /// timestamps, and omits secrets/device-local preferences (e.g. AI API key, wake lock).
+    /// Exports a human-readable local auto-backup. The export omits secrets and
+    /// device-local preferences such as API keys.
     /// </summary>
-    public Task<string> ExportSyncSnapshotAsync() => ExportCoreAsync(forCloudSync: true);
+    public Task<string> ExportSafeBackupAsync() => ExportCoreAsync(forCloudSync: true, indented: true);
 
-    private async Task<string> ExportCoreAsync(bool forCloudSync)
+    /// <summary>
+    /// Exports a compact snapshot for cross-device sync. The snapshot includes
+    /// tombstones, per-preference timestamps, and the profile ID. It omits secrets
+    /// and device-local preferences.
+    /// </summary>
+    public Task<string> ExportSyncSnapshotAsync() => ExportCoreAsync(forCloudSync: true, indented: false);
+
+    private async Task<string> ExportCoreAsync(bool forCloudSync, bool indented)
     {
+        await PruneExpiredTombstonesAsync().ConfigureAwait(false);
+
+        var activeId = userProfileService.GetActiveProfile().Id;
+        var (prefs, prefTimestamps) = ReadPreferencesWithTimestamps(activeId, excludeSyncLocal: forCloudSync);
+
         var backup = new AllDataBackup
         {
+            ProfileId = activeId,
             Plans = await planService.GetAllPlansAsync(),
             History = await BuildHistoryBackupAsync(),
             Schedules = await GetScheduleHistoryAsync(),
             Tombstones = await GetTombstonesAsync(),
-            Preferences = ReadAllPreferences(forCloudSync),
+            Preferences = prefs,
+            PreferenceTimestamps = prefTimestamps.Count > 0 ? prefTimestamps : null,
         };
 
-        return JsonSerializer.Serialize(backup, s_writeOptions);
+        return JsonSerializer.Serialize(backup, indented ? s_writeOptions : s_compactWriteOptions);
+    }
+
+    private async Task PruneExpiredTombstonesAsync()
+    {
+        if (TombstoneRetention <= TimeSpan.Zero)
+            return;
+
+        await database.EnsureInitializedAsync().ConfigureAwait(false);
+        var cutoffUtc = _timeProvider.GetUtcNow().UtcDateTime - TombstoneRetention;
+        await database.Database.ExecuteAsync(
+            "DELETE FROM SyncTombstones WHERE DeletedAtUtc < ?",
+            cutoffUtc).ConfigureAwait(false);
     }
 
     private async Task<List<SyncTombstoneEntity>> GetTombstonesAsync()
@@ -179,14 +216,96 @@ public sealed class BackupRestoreService(
     }
 
     /// <summary>
-    /// Reads every known preference key for the active profile, stripping the profile-ID suffix
-    /// so the resulting dictionary uses bare base keys and is portable across profiles/devices.
-    /// Only keys that differ from their default (that is, they have an explicit stored value) are included.
-    /// Keys that were never written are omitted so import does not overwrite defaults with defaults.
+    /// Reads every known preference key for the active profile and reconciles
+    /// per-preference last-modified timestamps for LWW cloud merging.
     /// </summary>
-    private Dictionary<string, string> ReadAllPreferences(bool excludeSyncLocal = false)
+    private (Dictionary<string, string> Values, Dictionary<string, DateTime> Timestamps) ReadPreferencesWithTimestamps(
+        Guid activeId,
+        bool excludeSyncLocal)
     {
-        Guid activeId = userProfileService.GetActiveProfile().Id;
+        var allCurrent = ReadAllPreferencesForProfile(activeId, excludeSyncLocal: false);
+        var (_, allTimestamps) = ReconcileLocalPreferenceTimestamps(activeId, allCurrent);
+
+        if (!excludeSyncLocal)
+        {
+            var filteredTs = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+            foreach (var key in allCurrent.Keys)
+            {
+                if (allTimestamps.TryGetValue(key, out var ts))
+                    filteredTs[key] = ts;
+            }
+            return (allCurrent, filteredTs);
+        }
+
+        var syncValues = new Dictionary<string, string>(StringComparer.Ordinal);
+        var syncTimestamps = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+        foreach (var (key, value) in allCurrent)
+        {
+            if (s_syncExcludedKeys.Contains(key))
+                continue;
+            syncValues[key] = value;
+            if (allTimestamps.TryGetValue(key, out var ts))
+                syncTimestamps[key] = ts;
+        }
+
+        return (syncValues, syncTimestamps);
+    }
+
+    private (Dictionary<string, string> Snapshot, Dictionary<string, DateTime> Timestamps) ReconcileLocalPreferenceTimestamps(
+        Guid activeId,
+        Dictionary<string, string> currentValues)
+    {
+        var snapshotKey = $"{PreferenceKeys.SyncPreferenceValuesSnapshot}_{activeId}";
+        var timestampsKey = $"{PreferenceKeys.SyncPreferenceTimestamps}_{activeId}";
+
+        var snapshot = DeserializeDictionary<string>(preferences.Get(snapshotKey, string.Empty));
+        var timestamps = DeserializeDictionary<DateTime>(preferences.Get(timestampsKey, string.Empty));
+        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+        var dirty = false;
+
+        foreach (var (baseKey, value) in currentValues)
+        {
+            if (!snapshot.TryGetValue(baseKey, out var previous)
+                || !string.Equals(previous, value, StringComparison.Ordinal)
+                || !timestamps.ContainsKey(baseKey))
+            {
+                snapshot[baseKey] = value;
+                timestamps[baseKey] = nowUtc;
+                dirty = true;
+            }
+        }
+
+        if (dirty)
+        {
+            preferences.Set(snapshotKey, JsonSerializer.Serialize(snapshot, PhysiquinatorJsonContext.Default.DictionaryStringString));
+            preferences.Set(timestampsKey, JsonSerializer.Serialize(timestamps, PhysiquinatorJsonContext.Default.DictionaryStringDateTime));
+        }
+
+        return (snapshot, timestamps);
+    }
+
+    private static Dictionary<string, T> DeserializeDictionary<T>(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return [];
+
+        try
+        {
+            Dictionary<string, T>? parsed = typeof(T) == typeof(string)
+                ? JsonSerializer.Deserialize(raw, PhysiquinatorJsonContext.Default.DictionaryStringString) as Dictionary<string, T>
+                : JsonSerializer.Deserialize(raw, PhysiquinatorJsonContext.Default.DictionaryStringDateTime) as Dictionary<string, T>;
+            return parsed is not null
+                ? new(parsed, StringComparer.Ordinal)
+                : [];
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    private Dictionary<string, string> ReadAllPreferencesForProfile(Guid activeId, bool excludeSyncLocal = false)
+    {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
 
         foreach (var baseKey in KnownPreferenceBaseKeys)
@@ -257,21 +376,26 @@ public sealed class BackupRestoreService(
     {
         AllDataBackup remote = ParseBackup(json);
         await database.EnsureInitializedAsync();
+        await PruneExpiredTombstonesAsync().ConfigureAwait(false);
 
-        // 1. Merge tombstones (keep newest DeletedAtUtc per key).
+        // 1. Merge tombstones. Keep the newest DeletedAtUtc for each key.
+        // Ignore tombstones past the retention window.
         var mergedTombstones = await MergeTombstonesAsync(remote.Tombstones).ConfigureAwait(false);
 
-        // 2. Merge plans (per-plan LWW + tombstone deletion).
+        // 2. Merge plans per plan and per exercise. The newest timestamp wins.
+        // Apply tombstone deletion.
         var plansMerged = await MergePlansAsync(remote.Plans, mergedTombstones).ConfigureAwait(false);
 
-        // 3. Merge history (sessions, sets, bodyweight with LWW + tombstones).
+        // 3. Merge history. Compare each session, set, and bodyweight entry.
+        // The newest timestamp wins. Apply tombstones.
         var (sessionsMerged, setsMerged) = await MergeHistoryAsync(remote.History, mergedTombstones).ConfigureAwait(false);
 
-        // 4. Merge schedules (per EffectiveFrom LWW).
+        // 4. Merge schedules. Compare each EffectiveFrom value. The newest timestamp wins.
         var schedulesMerged = await MergeSchedulesAsync(remote.Schedules).ConfigureAwait(false);
 
-        // 5. Merge sync-safe preferences (excludes API keys & device-local prefs).
-        var prefsMerged = ImportPreferences(remote, excludeSyncLocal: true);
+        // 5. Merge sync-safe preferences. Compare timestamps per key. The newest
+        // timestamp wins. Exclude API keys and device-local preferences.
+        var prefsMerged = MergePreferencesLww(remote);
 
         planService.InvalidatePlanCache();
         await scheduleService.ResetCacheAsync().ConfigureAwait(false);
@@ -292,10 +416,16 @@ public sealed class BackupRestoreService(
 
         if (remoteTombstones is { Count: > 0 })
         {
+            var cutoffUtc = TombstoneRetention > TimeSpan.Zero
+                ? _timeProvider.GetUtcNow().UtcDateTime - TombstoneRetention
+                : DateTime.MinValue;
             var toUpsert = new List<SyncTombstoneEntity>();
             foreach (var rt in remoteTombstones)
             {
                 if (rt is null || string.IsNullOrWhiteSpace(rt.EntityType) || string.IsNullOrWhiteSpace(rt.EntityId))
+                    continue;
+
+                if (rt.DeletedAtUtc < cutoffUtc)
                     continue;
 
                 var key = string.IsNullOrWhiteSpace(rt.Key)
@@ -361,10 +491,43 @@ public sealed class BackupRestoreService(
                 localById.Remove(id);
         }
 
+        // Apply newer exercise-level tombstones to remaining local plans.
+        var tombstonedLocalPlans = new List<Models.WorkoutPlan>();
+        foreach (var localPlan in localById.Values)
+        {
+            var planTs = EffectivePlanTimestamp(localPlan);
+            var filtered = new List<Models.ExercisePlan>(localPlan.Exercises.Count);
+            var removedAny = false;
+            foreach (var ex in localPlan.Exercises)
+            {
+                var exKey = SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeExercise, ex.Id.ToString());
+                var exTs = EffectiveExerciseTimestamp(ex, planTs);
+                if (tombstones.TryGetValue(exKey, out var deletedUtc) && deletedUtc > exTs)
+                {
+                    removedAny = true;
+                }
+                else
+                {
+                    filtered.Add(ex);
+                }
+            }
+
+            if (removedAny)
+            {
+                localPlan.Exercises = filtered;
+                tombstonedLocalPlans.Add(localPlan);
+            }
+        }
+
         if (remotePlans is not { Count: > 0 })
+        {
+            if (tombstonedLocalPlans.Count > 0)
+                await planRepository.SavePlansAsync(tombstonedLocalPlans, preserveTimestamps: true).ConfigureAwait(false);
             return 0;
+        }
 
         var plansToWrite = new List<Models.WorkoutPlan>();
+        var writtenIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var remotePlan in remotePlans)
         {
             if (remotePlan is null)
@@ -377,19 +540,134 @@ public sealed class BackupRestoreService(
             if (tombstones.TryGetValue(key, out var deletedUtc) && deletedUtc >= remoteTs)
                 continue;
 
-            if (localById.TryGetValue(planId, out var localPlan) && EffectivePlanTimestamp(localPlan) >= remoteTs)
+            if (!localById.TryGetValue(planId, out var localPlan))
+            {
+                // Brand-new remote plan. Filter out exercises that have a tombstone.
+                remotePlan.Exercises = FilterRemoteExercises(remotePlan.Exercises, remoteTs, tombstones);
+                if (remotePlan.UpdatedAtUtc == default)
+                    remotePlan.UpdatedAtUtc = remoteTs;
+                plansToWrite.Add(remotePlan);
+                writtenIds.Add(planId);
                 continue;
+            }
 
-            if (remotePlan.UpdatedAtUtc == default)
-                remotePlan.UpdatedAtUtc = remoteTs;
+            // The plan exists on both devices. Merge plan metadata and exercises
+            // per exercise. The newest timestamp wins. Apply tombstones.
+            var localTs = EffectivePlanTimestamp(localPlan);
+            var mergedPlan = MergePlanWithExercises(localPlan, localTs, remotePlan, remoteTs, tombstones, out var changed);
+            if (changed)
+            {
+                plansToWrite.Add(mergedPlan);
+                writtenIds.Add(planId);
+            }
+        }
 
-            plansToWrite.Add(remotePlan);
+        // Persist local plans that lost exercises to tombstones.
+        foreach (var lp in tombstonedLocalPlans.Where(lp => !writtenIds.Contains(lp.Id.ToString())))
+        {
+            plansToWrite.Add(lp);
         }
 
         if (plansToWrite.Count > 0)
             await planRepository.SavePlansAsync(plansToWrite, preserveTimestamps: true).ConfigureAwait(false);
 
-        return plansToWrite.Count;
+        return writtenIds.Count;
+    }
+
+    private static List<Models.ExercisePlan> FilterRemoteExercises(
+        List<Models.ExercisePlan>? exercises,
+        DateTime parentPlanTs,
+        Dictionary<string, DateTime> tombstones)
+    {
+        if (exercises is not { Count: > 0 })
+            return [];
+
+        var result = new List<Models.ExercisePlan>(exercises.Count);
+        foreach (var ex in exercises)
+        {
+            if (ex is null) continue;
+            var exTs = EffectiveExerciseTimestamp(ex, parentPlanTs);
+            var exKey = SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeExercise, ex.Id.ToString());
+            if (tombstones.TryGetValue(exKey, out var deletedUtc) && deletedUtc >= exTs)
+                continue;
+            if (ex.UpdatedAtUtc == default)
+                ex.UpdatedAtUtc = exTs;
+            result.Add(ex);
+        }
+
+        return [.. result.OrderBy(e => e.Order)];
+    }
+
+    private static Models.WorkoutPlan MergePlanWithExercises(
+        Models.WorkoutPlan localPlan,
+        DateTime localTs,
+        Models.WorkoutPlan remotePlan,
+        DateTime remoteTs,
+        Dictionary<string, DateTime> tombstones,
+        out bool changed)
+    {
+        var remoteHeaderWins = remoteTs > localTs;
+        var winner = remoteHeaderWins ? remotePlan : localPlan;
+        changed = remoteHeaderWins;
+
+        var localExercises = localPlan.Exercises.ToDictionary(e => e.Id, e => e);
+        var mergedExercises = new Dictionary<Guid, Models.ExercisePlan>();
+
+        foreach (var localEx in localPlan.Exercises)
+        {
+            var exTs = EffectiveExerciseTimestamp(localEx, localTs);
+            var exKey = SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeExercise, localEx.Id.ToString());
+            if (tombstones.TryGetValue(exKey, out var deletedUtc) && deletedUtc > exTs)
+            {
+                changed = true;
+                continue;
+            }
+            mergedExercises[localEx.Id] = localEx;
+        }
+
+        if (remotePlan.Exercises is { Count: > 0 })
+        {
+            foreach (var remoteEx in remotePlan.Exercises)
+            {
+                if (remoteEx is null) continue;
+                var remoteExTs = EffectiveExerciseTimestamp(remoteEx, remoteTs);
+                var exKey = SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeExercise, remoteEx.Id.ToString());
+                if (tombstones.TryGetValue(exKey, out var deletedUtc) && deletedUtc >= remoteExTs)
+                    continue;
+
+                if (localExercises.TryGetValue(remoteEx.Id, out var localEx))
+                {
+                    var localExTs = EffectiveExerciseTimestamp(localEx, localTs);
+                    if (remoteExTs > localExTs)
+                    {
+                        if (remoteEx.UpdatedAtUtc == default)
+                            remoteEx.UpdatedAtUtc = remoteExTs;
+                        mergedExercises[remoteEx.Id] = remoteEx;
+                        changed = true;
+                    }
+                }
+                else
+                {
+                    if (remoteEx.UpdatedAtUtc == default)
+                        remoteEx.UpdatedAtUtc = remoteExTs;
+                    mergedExercises[remoteEx.Id] = remoteEx;
+                    changed = true;
+                }
+            }
+        }
+
+        var mergedTs = remoteTs > localTs ? remoteTs : localTs;
+        return new Models.WorkoutPlan
+        {
+            Id = localPlan.Id,
+            Name = winner.Name,
+            RestIntervalSeconds = winner.RestIntervalSeconds,
+            DefaultSetCount = winner.DefaultSetCount,
+            CreatedAt = localPlan.CreatedAt != default ? localPlan.CreatedAt : remotePlan.CreatedAt,
+            UpdatedAtUtc = mergedTs,
+            SortOrder = winner.SortOrder,
+            Exercises = [.. mergedExercises.Values.OrderBy(e => e.Order)]
+        };
     }
 
     private async Task<(int Sessions, int Sets)> MergeHistoryAsync(
@@ -418,7 +696,32 @@ public sealed class BackupRestoreService(
                 }
             }
 
-            // Merge remote sessions.
+            // Load local sets and apply newer set-level tombstones across all sessions.
+            var localSets = conn.Table<WorkoutSetLogEntity>().ToList();
+            var localSetsBySession = new Dictionary<string, Dictionary<string, WorkoutSetLogEntity>>(StringComparer.Ordinal);
+            foreach (var ls in localSets)
+            {
+                if (!localSessionById.TryGetValue(ls.SessionId, out var parentSession))
+                    continue;
+
+                var setKey = SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeSet, ls.Id);
+                var setTs = EffectiveSetTimestamp(ls, EffectiveSessionTimestamp(parentSession));
+                if (tombstones.TryGetValue(setKey, out var deletedUtc) && deletedUtc > setTs)
+                {
+                    conn.Delete(ls);
+                    continue;
+                }
+
+                if (!localSetsBySession.TryGetValue(ls.SessionId, out var sessionMap))
+                {
+                    sessionMap = [];
+                    localSetsBySession[ls.SessionId] = sessionMap;
+                }
+                sessionMap[ls.Id] = ls;
+            }
+
+            // Merge remote sessions and sets. Compare the session header and each
+            // set. The newest timestamp wins. Apply set tombstones.
             if (remoteHistory?.Sessions is { Count: > 0 })
             {
                 foreach (var entry in remoteHistory.Sessions)
@@ -433,18 +736,21 @@ public sealed class BackupRestoreService(
                     if (tombstones.TryGetValue(key, out var deletedUtc) && deletedUtc >= remoteTs)
                         continue;
 
-                    if (localSessionById.TryGetValue(sessionId, out var localSession)
-                        && EffectiveSessionTimestamp(localSession) >= remoteTs)
+                    var hasLocal = localSessionById.TryGetValue(sessionId, out var localSession);
+                    var localTs = hasLocal ? EffectiveSessionTimestamp(localSession!) : default;
+                    var sessionChanged = false;
+
+                    if (!hasLocal || remoteTs > localTs)
                     {
-                        continue;
+                        if (entry.Session.UpdatedAtUtc == default)
+                            entry.Session.UpdatedAtUtc = remoteTs;
+
+                        conn.InsertOrReplace(entry.Session);
+                        conn.Execute("DELETE FROM SyncTombstones WHERE Key = ?", key);
+                        sessionChanged = true;
                     }
 
-                    if (entry.Session.UpdatedAtUtc == default)
-                        entry.Session.UpdatedAtUtc = remoteTs;
-
-                    conn.InsertOrReplace(entry.Session);
-                    conn.Execute("DELETE FROM SyncTombstones WHERE Key = ?", key);
-                    conn.Execute("DELETE FROM WorkoutSetLogs WHERE SessionId = ?", sessionId);
+                    localSetsBySession.TryGetValue(sessionId, out var existingSets);
 
                     if (entry.Sets is { Count: > 0 })
                     {
@@ -454,12 +760,31 @@ public sealed class BackupRestoreService(
                             set.SessionId = sessionId;
                             if (string.IsNullOrWhiteSpace(set.Id))
                                 set.Id = Guid.NewGuid().ToString();
+
+                            var remoteSetTs = EffectiveSetTimestamp(set, remoteTs);
+                            var setKey = SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeSet, set.Id);
+                            if (tombstones.TryGetValue(setKey, out var setDeletedUtc) && setDeletedUtc >= remoteSetTs)
+                                continue;
+
+                            if (existingSets is not null
+                                && existingSets.TryGetValue(set.Id, out var localSet)
+                                && EffectiveSetTimestamp(localSet, localTs) >= remoteSetTs)
+                            {
+                                continue;
+                            }
+
+                            if (set.UpdatedAtUtc == default)
+                                set.UpdatedAtUtc = remoteSetTs;
+
                             conn.InsertOrReplace(set);
+                            conn.Execute("DELETE FROM SyncTombstones WHERE Key = ?", setKey);
                             setsMerged++;
+                            sessionChanged = true;
                         }
                     }
 
-                    sessionsMerged++;
+                    if (sessionChanged)
+                        sessionsMerged++;
                 }
             }
 
@@ -551,10 +876,83 @@ public sealed class BackupRestoreService(
     private static DateTime EffectivePlanTimestamp(Models.WorkoutPlan plan) =>
         plan.UpdatedAtUtc != default ? plan.UpdatedAtUtc : plan.CreatedAt;
 
+    private static DateTime EffectiveExerciseTimestamp(Models.ExercisePlan exercise, DateTime parentPlanTs) =>
+        exercise.UpdatedAtUtc != default ? exercise.UpdatedAtUtc : parentPlanTs;
+
     private static DateTime EffectiveSessionTimestamp(WorkoutSessionLogEntity session) =>
         session.UpdatedAtUtc != default
             ? session.UpdatedAtUtc
             : (session.EndedAtUtc ?? session.StartedAtUtc);
+
+    private static DateTime EffectiveSetTimestamp(WorkoutSetLogEntity set, DateTime parentSessionTs)
+    {
+        if (set.UpdatedAtUtc != default)
+            return set.UpdatedAtUtc;
+        return set.CompletedAtUtc != default ? set.CompletedAtUtc : parentSessionTs;
+    }
+
+    private int MergePreferencesLww(AllDataBackup remote)
+    {
+        if (remote.Preferences is not { Count: > 0 })
+            return 0;
+
+        Guid activeId = userProfileService.GetActiveProfile().Id;
+        var currentValues = ReadAllPreferencesForProfile(activeId, excludeSyncLocal: false);
+        var (snapshot, localTimestamps) = ReconcileLocalPreferenceTimestamps(activeId, currentValues);
+
+        var knownSet = new HashSet<string>(KnownPreferenceBaseKeys, StringComparer.Ordinal);
+        var remoteTimestamps = remote.PreferenceTimestamps;
+        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+        var count = 0;
+        var metadataDirty = false;
+
+        foreach (var (baseKey, remoteValue) in remote.Preferences)
+        {
+            if (!knownSet.Contains(baseKey)) continue;
+            if (s_syncExcludedKeys.Contains(baseKey)) continue;
+
+            var hasLocal = currentValues.TryGetValue(baseKey, out var localValue);
+            var localTs = localTimestamps.GetValueOrDefault(baseKey);
+            var remoteTs = remoteTimestamps is not null && remoteTimestamps.TryGetValue(baseKey, out var rts)
+                ? rts
+                : default;
+
+            if (hasLocal && string.Equals(localValue, remoteValue, StringComparison.Ordinal))
+            {
+                if (remoteTs > localTs)
+                {
+                    localTimestamps[baseKey] = remoteTs;
+                    metadataDirty = true;
+                }
+                continue;
+            }
+
+            // Keep the local value when its timestamp is at or after the remote timestamp.
+            if (hasLocal && localTs >= remoteTs)
+                continue;
+
+            var storageKey = KeyFor(baseKey, activeId);
+            if (s_booleanKeys.Contains(baseKey) && bool.TryParse(remoteValue, out var boolValue))
+                preferences.Set(storageKey, boolValue);
+            else
+                preferences.Set(storageKey, remoteValue);
+
+            snapshot[baseKey] = remoteValue;
+            localTimestamps[baseKey] = remoteTs != default ? remoteTs : nowUtc;
+            metadataDirty = true;
+            count++;
+        }
+
+        if (metadataDirty)
+        {
+            var snapshotKey = $"{PreferenceKeys.SyncPreferenceValuesSnapshot}_{activeId}";
+            var timestampsKey = $"{PreferenceKeys.SyncPreferenceTimestamps}_{activeId}";
+            preferences.Set(snapshotKey, JsonSerializer.Serialize(snapshot, PhysiquinatorJsonContext.Default.DictionaryStringString));
+            preferences.Set(timestampsKey, JsonSerializer.Serialize(localTimestamps, PhysiquinatorJsonContext.Default.DictionaryStringDateTime));
+        }
+
+        return count;
+    }
 
     /// <summary>
     /// Counts what a full-backup JSON file contains, without importing anything.

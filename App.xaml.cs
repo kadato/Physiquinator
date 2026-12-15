@@ -32,8 +32,18 @@ public partial class App : Application
             _ = _autoBackup.SyncFromDestinationIfNewerAsync();
             _ = _cloudSync.SyncIfConnectedAsync();
         };
-        window.Deactivated += (_, _) => _ = _autoBackup.BackupIfEnabledAsync();
-        window.Stopped += (_, _) => _ = _autoBackup.BackupIfEnabledAsync();
+        window.Deactivated += (_, _) =>
+        {
+            _ = _autoBackup.BackupIfEnabledAsync();
+            if (_cloudSync.HasPendingSync)
+                _ = _cloudSync.SyncIfConnectedAsync();
+        };
+        window.Stopped += (_, _) =>
+        {
+            _ = _autoBackup.BackupIfEnabledAsync();
+            if (_cloudSync.HasPendingSync)
+                _ = _cloudSync.SyncIfConnectedAsync();
+        };
 
         return window;
     }

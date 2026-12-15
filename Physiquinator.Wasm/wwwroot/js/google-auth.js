@@ -82,3 +82,29 @@ window.physiquinatorGoogleAuth = (() => {
         revokeToken
     };
 })();
+
+window.physiquinatorConnectivity = (() => {
+    let listenerRef = null;
+    let onOnline = null;
+    let onOffline = null;
+
+    function register(dotNetRef) {
+        unregister();
+        listenerRef = dotNetRef;
+        onOnline = () => listenerRef && listenerRef.invokeMethodAsync("OnOnlineStatusChanged", true);
+        onOffline = () => listenerRef && listenerRef.invokeMethodAsync("OnOnlineStatusChanged", false);
+        window.addEventListener("online", onOnline);
+        window.addEventListener("offline", onOffline);
+        return typeof navigator !== "undefined" ? navigator.onLine !== false : true;
+    }
+
+    function unregister() {
+        if (onOnline) window.removeEventListener("online", onOnline);
+        if (onOffline) window.removeEventListener("offline", onOffline);
+        onOnline = null;
+        onOffline = null;
+        listenerRef = null;
+    }
+
+    return { register, unregister };
+})();

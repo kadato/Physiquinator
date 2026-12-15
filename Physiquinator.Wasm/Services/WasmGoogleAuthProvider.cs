@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.JSInterop;
 using Physiquinator.Core.Services.Sync;
 
@@ -7,13 +8,14 @@ namespace Physiquinator.Wasm.Services;
 /// Browser-side Google Identity Services (GIS) OAuth provider for Blazor WASM.
 /// Requests a <c>drive.appdata</c> access token directly in the browser with no backend server.
 /// </summary>
-public sealed class WasmGoogleAuthProvider(IJSRuntime jsRuntime) : IGoogleAuthProvider
+public sealed class WasmGoogleAuthProvider(IJSRuntime jsRuntime, IConfiguration? configuration = null) : IGoogleAuthProvider
 {
     private string? _lastAccessToken;
+    private readonly string _defaultClientId = (configuration?["GoogleSync:ClientId"] ?? string.Empty).Trim();
 
     public bool IsSupported => true;
 
-    public string DefaultClientId => string.Empty;
+    public string DefaultClientId => _defaultClientId;
 
     public async Task<GoogleAuthToken?> SignInAsync(string clientId, CancellationToken cancellationToken = default)
     {

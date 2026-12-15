@@ -15,6 +15,12 @@ public sealed class AllDataBackup
     /// <summary>UTC timestamp when this snapshot was exported.</summary>
     public DateTime? ExportedAtUtc { get; set; }
 
+    /// <summary>
+    /// Profile identifier that produced this snapshot. Cloud sync uses the
+    /// identifier to keep multi-profile streams apart. Old files may omit it.
+    /// </summary>
+    public Guid? ProfileId { get; set; }
+
     /// <summary>All workout plans belonging to the active profile.</summary>
     public List<Models.WorkoutPlan> Plans { get; set; } = [];
 
@@ -40,4 +46,10 @@ public sealed class AllDataBackup
     /// Unknown keys encountered during import are silently ignored, preserving forward compatibility.
     /// </summary>
     public Dictionary<string, string> Preferences { get; set; } = [];
+
+    /// <summary>
+    /// Per-preference UTC timestamps keyed by canonical base preference key.
+    /// Last-write-wins merging across devices uses these timestamps.
+    /// </summary>
+    public Dictionary<string, DateTime>? PreferenceTimestamps { get; set; }
 }

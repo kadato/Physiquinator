@@ -28,8 +28,11 @@ public static class PreferenceKeys
     public const string CloudSyncAutoEnabled = "cloud_sync_auto_enabled";
     public const string CloudSyncLastUtc = "cloud_sync_last_utc";
     public const string CloudSyncLastHash = "cloud_sync_last_hash";
+    public const string CloudSyncLastRemoteMd5 = "cloud_sync_last_remote_md5";
     public const string CloudSyncAccountEmail = "cloud_sync_account_email";
     public const string CloudSyncGoogleClientId = "cloud_sync_google_client_id";
+    public const string SyncPreferenceValuesSnapshot = "sync_pref_values_snapshot";
+    public const string SyncPreferenceTimestamps = "sync_pref_timestamps";
 
     public const string AiEnabled = "physiquinator_ai_enabled";
     public const string AiProvider = "physiquinator_ai_provider";

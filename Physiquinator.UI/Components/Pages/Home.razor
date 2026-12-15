@@ -18,6 +18,7 @@
 @inject TimeProvider TimeProvider
 @inject WorkoutScheduleService ScheduleService
 @inject Physiquinator.Core.Services.Ai.AiAssistantService AiAssistant
+@inject SyncChangeNotifier SyncNotifier
 
 <PageTitle>@("Home")</PageTitle>
 
@@ -218,7 +219,20 @@
     private void OpenHistoryForDay(DateOnly day) =>
         Navigation.NavigateTo(AppRoutes.HistoryWithQuery(null, [day]));
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        SyncNotifier.RemoteDataMerged += OnRemoteDataMerged;
+        await LoadAsync();
+    }
+
+    private void OnRemoteDataMerged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await LoadAsync();
+            StateHasChanged();
+        });
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -531,6 +545,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        SyncNotifier.RemoteDataMerged -= OnRemoteDataMerged;
         await Physiquinator.UI.Services.JsSafeInvoker.RunSafeAsync(() => DestroySortableAsync().AsTask());
 
         _dotNetRef?.Dispose();

@@ -9,6 +9,7 @@
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject WeightUnitService WeightUnitService
+@inject SyncChangeNotifier SyncNotifier
 <MudStack Spacing="3">
     <PageTitle>@("History")</PageTitle>
     <PageHeader Title="@("History")">
@@ -590,6 +591,21 @@
 
     protected override async Task OnInitializedAsync()
     {
+        SyncNotifier.RemoteDataMerged += OnRemoteDataMerged;
+        await LoadHistoryDataAsync();
+    }
+
+    private void OnRemoteDataMerged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await LoadHistoryDataAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task LoadHistoryDataAsync()
+    {
         _heatmapEndLocal = DateOnly.FromDateTime(DateTime.Today);
         ApplyQueryToState();
 
@@ -869,6 +885,7 @@
 
     public void Dispose()
     {
+        SyncNotifier.RemoteDataMerged -= OnRemoteDataMerged;
         _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();
         _searchDebounceCts = null;

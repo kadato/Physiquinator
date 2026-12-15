@@ -12,6 +12,7 @@
 @inject WorkoutSessionService SessionService
 @inject ILogger<MainLayout> Logger
 @inject IJSRuntime JSRuntime
+@inject SyncChangeNotifier SyncNotifier
 
 @{
     var appShellClasses = "app-shell" +
@@ -92,6 +93,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        SyncNotifier.RemoteDataMerged += OnRemoteDataMerged;
         try
         {
             await AppInit.EnsureInitializedAsync();
@@ -103,6 +105,16 @@ else
             Logger.LogError(ex, "App initialization failed");
             _initError = "Your data failed to load.";
         }
+    }
+
+    private void OnRemoteDataMerged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await ThemeService.EnsureInitializedAsync();
+            SyncThemeFromService();
+            StateHasChanged();
+        });
     }
 
     /// <summary>
@@ -361,6 +373,7 @@ else
 
     public void Dispose()
     {
+        SyncNotifier.RemoteDataMerged -= OnRemoteDataMerged;
         ThemeService.ThemeChanged -= OnAppStateChanged;
         AppInit.ProgressChanged -= OnAppStateChanged;
         Navigation.LocationChanged -= OnLocationChanged;

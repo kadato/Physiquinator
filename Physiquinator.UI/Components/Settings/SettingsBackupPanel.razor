@@ -105,7 +105,7 @@
                                    Size="Size.Small"
                                    OnClick="@(() => _showClientIdSetup = !_showClientIdSetup)"
                                    StartIcon="@Icons.Material.Outlined.Settings">
-                            @(_showClientIdSetup ? "Hide setup" : "Sync setup")
+                            @GetSetupToggleLabel()
                         </MudButton>
                     </div>
                 }
@@ -113,9 +113,13 @@
                 @if (_showClientIdSetup || (!CloudSync.IsConnected && !CloudSync.HasClientId))
                 {
                     <MudPaper Outlined="true" Class="pa-3 mt-2 mb-2">
-                        <MudText Typo="Typo.subtitle2" Class="mb-1">@("Google OAuth Client ID")</MudText>
+                        <MudText Typo="Typo.subtitle2" Class="mb-1">
+                            @(CloudSync.HasDefaultClientId ? "Custom Google OAuth Client ID" : "Google OAuth Client ID")
+                        </MudText>
                         <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-                            @("Create a free OAuth 2.0 Client ID in Google Cloud Console with the Google Drive API enabled (scope: drive.appdata), then paste it below.")
+                            @(CloudSync.HasDefaultClientId
+                                ? "Leave blank to use the built-in app Client ID, or enter your own Google Cloud OAuth 2.0 Client ID."
+                                : "Create a free OAuth 2.0 Client ID in Google Cloud Console. Enable the Google Drive API for the drive.appdata scope. Then paste the Client ID below.")
                         </MudText>
                         <div class="d-flex align-items-center gap-2">
                             <MudTextField T="string"
@@ -634,5 +638,13 @@
         var dialog = await DialogService.ShowAsync<ImportPreviewDialog>(title, parameters, options);
         var result = await dialog.Result;
         return result is { Canceled: false };
+    }
+
+    private string GetSetupToggleLabel()
+    {
+        if (_showClientIdSetup)
+            return "Hide setup";
+
+        return CloudSync.HasDefaultClientId ? "Custom Client ID" : "Sync setup";
     }
 }

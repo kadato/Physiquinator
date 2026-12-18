@@ -46,7 +46,6 @@
 
 .history-crumbs__sep {
     color: var(--pl-stone);
-    opacity: 0.7;
 }
 
 .history-crumbs__current {

@@ -7,7 +7,7 @@
     min-width: 0;
 }
 
-/* Meta text and badges sit on the title band fill. Use accent-fg for text
+/* Meta text and badges sit on the title band fill. Use on-fill for text
    on that fill. Badge fills are solid so badge text keeps contrast on
    every theme. */
 .update-dialog__meta {
@@ -18,14 +18,14 @@
     font-family: var(--font-mono);
     font-size: 11px;
     line-height: 1.2;
-    color: var(--pl-accent-fg);
+    color: var(--pl-on-fill);
 }
 
 .update-dialog__version-tag {
     display: inline-block;
     padding: 2px 6px;
     background: var(--pl-chip-2);
-    border: 1.5px solid var(--pl-accent-fg);
+    border: 1.5px solid var(--pl-on-fill);
     border-radius: var(--radius);
     color: var(--pl-ink-2);
     font-variant-numeric: tabular-nums;
@@ -33,13 +33,13 @@
 
 .update-dialog__version-tag--target {
     background: var(--pl-chip);
-    border-color: var(--pl-accent-fg);
+    border-color: var(--pl-on-fill);
     color: var(--pl-ink);
     font-weight: 700;
 }
 
 .update-dialog__version-arrow {
-    color: var(--pl-accent-fg);
+    color: var(--pl-on-fill);
 }
 
 .update-dialog__meta-detail {
@@ -49,7 +49,7 @@
 .update-dialog__badge {
     padding: 2px 6px;
     background: var(--pl-fill-amber);
-    border: 1.5px solid var(--pl-accent-fg);
+    border: 1.5px solid var(--pl-on-fill);
     border-radius: var(--radius);
     color: var(--pl-on-fill);
     font-weight: 700;
@@ -248,7 +248,8 @@
 }
 
 .update-dialog__optout:disabled {
-    opacity: 0.45;
+    opacity: 1;
+    text-decoration: none;
     cursor: default;
 }
 

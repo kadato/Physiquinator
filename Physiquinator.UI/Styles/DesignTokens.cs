@@ -9,14 +9,14 @@ public static class DesignTokens
 {
     public static class Light
     {
-        public const string Paper = "#E6E2D0";
+        public const string Paper = "#E7E3D1";
         public const string Paper2 = "#EDE8D4";
         public const string Ink = "#1A1B26";
         public const string Stone = "#5A5644";
         public const string Hairline = "#C6C1AB";
         public const string HairlineStrong = "#A39D82";
-        public const string Chip = "#FAF7EB";
-        public const string Chip2 = "#E8E2CB";
+        public const string Chip = "#FFFFFF";
+        public const string Chip2 = "#EDE8D3";
         public const string VoltFill = "#FAFF00";
         public const string VoltFg = "#10111A";
         public const string Yellow = "#8A5A00";
@@ -93,7 +93,7 @@ public static class DesignTokens
         public const string Paper = "#222436";
         public const string Paper2 = "#1E2030";
         public const string Ink = "#C8D3F5";
-        public const string Stone = "#8C9CC4";
+        public const string Stone = "#B4BFD9";
         public const string Hairline = "#2F334D";
         public const string HairlineStrong = "#444A73";
         public const string Chip = "#2F334D";
@@ -134,7 +134,7 @@ public static class DesignTokens
         public const string Paper = "#282A36";
         public const string Paper2 = "#21222C";
         public const string Ink = "#F8F8F2";
-        public const string Stone = "#9AA9D0";
+        public const string Stone = "#ABB8D8";
         public const string Hairline = "#44475A";
         public const string HairlineStrong = "#6272A4";
         public const string Chip = "#343746";
@@ -154,7 +154,7 @@ public static class DesignTokens
         public const string Paper = "#272822";
         public const string Paper2 = "#3E3D32";
         public const string Ink = "#F8F8F2";
-        public const string Stone = "#B0A99A";
+        public const string Stone = "#BDB7AA";
         public const string Hairline = "#49483E";
         public const string HairlineStrong = "#75715E";
         public const string Chip = "#3E3D32";
@@ -174,7 +174,7 @@ public static class DesignTokens
         public const string Paper = "#282C34";
         public const string Paper2 = "#21252B";
         public const string Ink = "#ABB2BF";
-        public const string Stone = "#9AA1AD";
+        public const string Stone = "#ADB3BD";
         public const string Hairline = "#3E4451";
         public const string HairlineStrong = "#5C6370";
         public const string Chip = "#2C313C";
@@ -194,7 +194,7 @@ public static class DesignTokens
         public const string Paper = "#2E3440";
         public const string Paper2 = "#3B4252";
         public const string Ink = "#ECEFF4";
-        public const string Stone = "#ADB9D1";
+        public const string Stone = "#B3BED4";
         public const string Hairline = "#434C5E";
         public const string HairlineStrong = "#4C566A";
         public const string Chip = "#3B4252";

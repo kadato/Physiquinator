@@ -201,7 +201,7 @@ p, li, .mud-typography-body1, .mud-typography-body2 { text-wrap: pretty; line-he
 }
 .app-fab--primary:disabled,
 .app-fab:disabled {
-  opacity: 0.35 !important;
+  opacity: 1 !important;
   pointer-events: none !important;
   background: var(--pl-chip-2) !important;
   border-color: var(--pl-hairline-strong) !important;
@@ -848,7 +848,7 @@ html[data-theme="light"] .load-dot--20 { color:#FFFFFF !important; }
   color:var(--pl-ink); font-weight:700;
 }
 .history-session-card__duration-badge {
-  color:var(--pl-stone);
+  color:var(--pl-ink-2);
 }
 .history-session-card__badge-inprogress {
   font-family:var(--font-mono); font-size:0.6875rem; font-weight:800;
@@ -904,7 +904,7 @@ html[data-theme="light"] .load-dot--20 { color:#FFFFFF !important; }
   height: 18px !important;
 }
 .history-action-btn--delete {
-  color: var(--pl-error) !important;
+  color: var(--pl-err-text) !important;
 }
 .history-action-btn--delete:hover {
   background: var(--pl-error) !important;
@@ -1072,7 +1072,7 @@ html[data-theme-mode="dark"] .rest-timer-digits {
   display: inline-flex !important;
   align-items: center !important;
   gap: 4px !important;
-  background: color-mix(in srgb, var(--pl-success) 12%, var(--pl-chip-2)) !important;
+  background: var(--pl-chip-2) !important;
   border-color: color-mix(in srgb, var(--pl-ok-text) 55%, var(--pl-ink-border)) !important;
 }
 .rest-timer-add-btn .mud-icon-root {
@@ -1155,10 +1155,37 @@ html[data-theme-mode="dark"] .rest-timer-edge-fill { background: var(--pl-yellow
   border: 1.5px solid var(--pl-volt-edge) !important;
   box-shadow: var(--pl-plate-shadow-sm) !important;
 }
+/* Disabled buttons keep their label readable: muted plate, no shadow,
+   full opacity. Stone on chip-2 clears 4.5:1 in every theme. */
+.mud-button-filled:disabled,
+.mud-button-filled.mud-button-filled-disabled,
 .mud-button-filled-primary:disabled,
-.mud-button-filled-primary.mud-button-filled-disabled {
+.mud-button-filled-primary.mud-button-filled-disabled,
+.mud-button-outlined:disabled,
+.mud-button-outlined.mud-button-outlined-disabled {
+  background: var(--pl-chip-2) !important;
+  color: var(--pl-stone) !important;
   border: 1.5px solid var(--pl-hairline-strong) !important;
-  opacity: 0.6 !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+.mud-button-filled:disabled .mud-icon-root,
+.mud-button-filled.mud-button-filled-disabled .mud-icon-root,
+.mud-button-outlined:disabled .mud-icon-root,
+.mud-button-outlined.mud-button-outlined-disabled .mud-icon-root {
+  color: var(--pl-stone) !important;
+  fill: var(--pl-stone) !important;
+}
+.mud-button-text:disabled,
+.mud-button-text.mud-button-text-disabled {
+  color: var(--pl-stone) !important;
+  opacity: 1 !important;
+}
+.mud-button-text:disabled .mud-icon-root,
+.mud-button-text.mud-button-text-disabled .mud-icon-root {
+  color: var(--pl-stone) !important;
+  fill: var(--pl-stone) !important;
 }
 
 .mud-button-filled-secondary:not(:disabled):not(.mud-button-filled-disabled) {
@@ -2164,7 +2191,11 @@ html[data-theme-mode="dark"] .dialog-title-icon-box--success .mud-icon-root {
   filter: brightness(1.1);
 }
 .plan-sheet-save-btn:disabled {
-  opacity: 0.45;
+  background: var(--pl-chip-2) !important;
+  color: var(--pl-stone) !important;
+  border-color: var(--pl-hairline-strong) !important;
+  box-shadow: none !important;
+  opacity: 1;
   cursor: not-allowed;
 }
 
@@ -2488,7 +2519,7 @@ html[data-theme-mode="light"] .plan-details-card__header {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--pl-stone);
+  color: var(--pl-ink);
   line-height: 1;
 }
 .plan-details-card__body {
@@ -2915,7 +2946,7 @@ html[data-theme-mode="dark"] .share-card__footer { border-top-color: var(--pl-ha
 .history-detail-table .infinite-table-head--5, .history-detail-table .infinite-table-row--5 { grid-template-columns: minmax(0,1.4fr) minmax(0,0.7fr) minmax(0,0.9fr) minmax(0,0.8fr) 88px; }
 .history-detail-plan-head--4, .history-detail-plan-row--4 { grid-template-columns: minmax(0,1.4fr) minmax(0,1.1fr) minmax(0,0.7fr) minmax(0,0.7fr); }
 .history-detail-plan-head--3, .history-detail-plan-row--3 { grid-template-columns: minmax(0,1.8fr) minmax(0,0.8fr) minmax(0,0.7fr); }
-.history-detail-plan-warmup { display:inline-flex; align-items:center; margin-left:4px; padding:0 4px; border-radius:var(--radius); font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; background:color-mix(in srgb, var(--pl-amber) 20%, transparent); color:var(--pl-warn-text); border:1px solid color-mix(in srgb, var(--pl-warn-text) 50%, transparent); vertical-align:middle; }
+.history-detail-plan-warmup { display:inline-flex; align-items:center; margin-left:4px; padding:0 4px; border-radius:var(--radius); font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; background:var(--pl-fill-amber); color:var(--pl-on-fill); border:1px solid var(--pl-edge); vertical-align:middle; }
 .history-infinite-scroll-loading { display:flex; justify-content:center; padding:12px; }
 .history-infinite-scroll-sentinel { height:1px; width:100%; }
 .history-detail-table__input { width:100%; max-width:64px; height:36px; min-height:36px; padding:2px 6px; font-family:var(--font-mono); font-size:16px; font-weight:700; border:var(--hairline-strong); border-radius:var(--radius); background:var(--pl-chip); color:var(--pl-ink); box-sizing:border-box; text-align:right; }
@@ -2928,7 +2959,7 @@ html[data-theme-mode="dark"] .share-card__footer { border-top-color: var(--pl-ha
 .history-detail-exercise-cell { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; min-width:0; }
 .history-detail-exercise-cell--continuation { min-height:1.25rem; justify-content:center; }
 .history-detail-exercise-name { font-weight:600; white-space:normal; overflow-wrap:break-word; word-break:break-word; line-height:1.35; width:100%; min-width:0; }
-.history-detail-warmup-badge { display:inline-flex; align-items:center; padding:1px 5px; border-radius:var(--radius); font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; background:color-mix(in srgb, var(--pl-amber) 20%, transparent); color:var(--pl-warn-text); border:1px solid var(--pl-warn-text); }
+.history-detail-warmup-badge { display:inline-flex; align-items:center; padding:1px 5px; border-radius:var(--radius); font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; background:var(--pl-fill-amber); color:var(--pl-on-fill); border:1px solid var(--pl-edge); }
 .history-detail-row--group-start { border-top:var(--hairline-strong) !important; }
 .history-detail-row--continuation { border-top:none !important; }
 /* Card titles already name the series; the MudChart legend would duplicate them */
@@ -3222,8 +3253,7 @@ html[data-theme-mode="dark"] .workout-superset-badge { color:var(--pl-rubber); }
 .exercise-more-menu .mud-icon-button { width:44px !important; height:44px !important; min-width:44px !important; min-height:44px !important; border:var(--hairline-strong) !important; background:var(--pl-chip-2); color:var(--pl-ink) !important; border-radius:var(--radius) !important; box-sizing:border-box; }
 .exercise-more-menu .mud-icon-button .mud-icon-root { color:var(--pl-ink) !important; fill:var(--pl-ink) !important; }
 .set-progress-pill { display:inline-flex; align-items:center; justify-content:center; height:36px; min-height:36px; padding:0 10px; border:var(--hairline-strong) !important; border-radius:var(--radius); background:var(--pl-chip-2); color:var(--pl-ink); font-family:var(--font-mono); font-size:0.6875rem; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; white-space:nowrap; box-sizing:border-box; }
-.set-progress-pill--completed { background:var(--pl-success) !important; color:#FFFFFF !important; border-color:var(--pl-success) !important; font-weight:800 !important; }
-html[data-theme-mode="dark"] .set-progress-pill--completed { color:#10111A !important; }
+.set-progress-pill--completed { background:var(--pl-fill-green) !important; color:var(--pl-on-fill) !important; border-color:var(--pl-edge) !important; font-weight:800 !important; }
 .exercise-accordion-card .mud-card-content { padding:0 12px 12px 12px !important; }
 .set-logging-rows { display:flex; flex-direction:column; gap:6px !important; padding-top:0 !important; }
 .set-active-panel { display:flex; flex-direction:column; gap:6px !important; padding:10px 12px !important; background:var(--pl-chip-2); border:var(--hairline-strong); border-radius:var(--radius); position:relative; }
@@ -3493,9 +3523,9 @@ html[data-theme-mode="light"] .mud-text-secondary { color: var(--pl-ink-2) !impo
 .history-select-bar__btn:active:not(:disabled) { transform: translate(1px, 1px); }
 .history-select-bar__btn--delete { color:var(--pl-err-text) !important; border-color:color-mix(in srgb, var(--pl-err-text) 45%, transparent) !important; }
 .history-select-bar__btn--delete:hover:not(:disabled) { background:var(--pl-error) !important; color:#FFFFFF !important; border-color:var(--pl-error) !important; }
-.history-select-bar__btn--delete:disabled { opacity:0.4; cursor:not-allowed; }
+.history-select-bar__btn--delete:disabled { background:var(--pl-chip-2) !important; color:var(--pl-stone) !important; border-color:var(--pl-hairline-strong) !important; opacity:1; cursor:not-allowed; }
 .history-select-bar__btn--compare { color:var(--pl-ink) !important; }
-.history-select-bar__btn--compare:disabled { opacity:0.4; cursor:not-allowed; }
+.history-select-bar__btn--compare:disabled { background:var(--pl-chip-2) !important; color:var(--pl-stone) !important; border-color:var(--pl-hairline-strong) !important; opacity:1; cursor:not-allowed; }
 .history-select-bar__btn--compare:not(:disabled) { border-color:var(--pl-hairline-strong) !important; }
 .history-select-bar__btn--compare:not(:disabled):hover { background:var(--pl-chip) !important; border-color:var(--pl-ink) !important; }
 .history-select-bar__btn--done { background:var(--pl-accent-bg) !important; color:var(--pl-accent-fg) !important; border-color:var(--pl-accent-bg) !important; }
@@ -3526,7 +3556,7 @@ html[data-theme-mode="dark"] .history-session-card--selected { border-color:var(
 .exercise-progress-date__pr-icon.mud-icon-root { font-size:14px !important; width:14px !important; height:14px !important; color:var(--pl-warn-text) !important; fill:var(--pl-warn-text) !important; line-height:1 !important; }
 html[data-theme-mode="dark"] .exercise-progress-date__pr { background:color-mix(in srgb, var(--pl-yellow) 14%, transparent); border-color:color-mix(in srgb, var(--pl-yellow) 40%, transparent); }
 html[data-theme-mode="dark"] .exercise-progress-date__pr-icon.mud-icon-root { color:var(--pl-yellow) !important; fill:var(--pl-yellow) !important; }
-.infinite-table-row--pr { box-shadow:inset 0 0 0 2px var(--pl-yellow) !important; background:color-mix(in srgb, var(--pl-yellow) 6%, var(--pl-chip-2)) !important; }
+.infinite-table-row--pr { box-shadow:inset 0 0 0 2px var(--pl-yellow) !important; background:var(--pl-chip-2) !important; }
 
 /* Exercise progress chart. Clean padding on mobile. */
 .exercise-progress-chart { overflow:hidden !important; }
@@ -3577,7 +3607,7 @@ html[data-theme-mode="dark"] .exercise-progress-date__pr-icon.mud-icon-root { co
   color: var(--pl-ink) !important;
 }
 .infinite-table-row:hover {
-  background: color-mix(in srgb, var(--pl-yellow) 10%, var(--pl-chip-2)) !important;
+  background: var(--pl-chip) !important;
 }
 .infinite-table-row:nth-child(odd) {
   background: var(--pl-chip-2) !important;
@@ -3750,10 +3780,20 @@ html.app-ime-open .ai-chat-view--dialog {
 /* PageHeader title sizing lives in PageHeader.razor.css (22px display role,
    +0.02em tracking per DESIGN.md). No global override here on purpose. */
 .mud-paper, .mud-card, .mud-dialog, .mud-snackbar, .mud-chip, .mud-button-root, .mud-input-outlined-border { border-radius:var(--radius) !important; }
-/* Volt text links fail on light paper (1.2:1). Use ink-purple for readable links in light mode. */
+/* Volt text links fail on light paper (1.2:1). Use text-safe link tokens in both modes. */
+.mud-link.mud-primary-text { color: var(--pl-cyan-text) !important; }
 html[data-theme-mode="light"] .mud-link.mud-primary-text { color: var(--pl-purple-text) !important; }
-/* MudAlert error text fails in dark (3.6:1). Use lighter pink for readable alerts. */
-html[data-theme-mode="dark"] .mud-alert-text-error { color: #F7768E !important; }
+html[data-theme="light"] .mud-primary-text { color: var(--pl-yellow-text) !important; fill: var(--pl-yellow-text) !important; }
+/* MudAlert severity colors use text-safe tokens on a neutral well so every
+   theme clears AA for the message and icon. */
+html[data-theme-mode] :is(.mud-alert-text-info, .mud-alert-outlined-info) { color: var(--pl-cyan-text) !important; border-color: var(--pl-cyan-text) !important; }
+html[data-theme-mode] :is(.mud-alert-text-success, .mud-alert-outlined-success) { color: var(--pl-ok-text) !important; border-color: var(--pl-ok-text) !important; }
+html[data-theme-mode] :is(.mud-alert-text-warning, .mud-alert-outlined-warning) { color: var(--pl-warn-text) !important; border-color: var(--pl-warn-text) !important; }
+html[data-theme-mode] :is(.mud-alert-text-error, .mud-alert-outlined-error) { color: var(--pl-err-text) !important; border-color: var(--pl-err-text) !important; }
+html[data-theme-mode] :is(.mud-alert-text-info, .mud-alert-text-success, .mud-alert-text-warning, .mud-alert-text-error) { background: var(--pl-chip-2) !important; }
+html[data-theme-mode] .mud-alert .mud-alert-icon { color: inherit !important; opacity: 1 !important; }
+html[data-theme-mode] .mud-alert-icon .mud-icon-root { color: inherit !important; fill: currentColor !important; }
+html[data-theme-mode] .mud-alert-message { color: inherit !important; }
 .mud-alert {
   box-sizing: border-box !important;
   max-width: 100% !important;
@@ -4429,34 +4469,40 @@ html body span.rest-timer-complete-title {
   color: var(--pl-volt-fg) !important;
   border: 1.5px solid var(--pl-volt-edge) !important;
 }
-html[data-theme-mode="dark"] .ai-chat-send-button:disabled,
-html[data-theme-mode="dark"] .ai-chat-send-button.mud-button-filled-disabled,
-html[data-theme-mode="dark"] .ai-chat-send-button[disabled] {
+html[data-theme-mode] .ai-chat-send-button:disabled,
+html[data-theme-mode] .ai-chat-send-button.mud-button-filled-disabled,
+html[data-theme-mode] .ai-chat-send-button[disabled] {
   background: var(--pl-chip-2) !important;
   color: var(--pl-stone) !important;
   border-color: var(--pl-hairline-strong) !important;
-  opacity: 0.65 !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
 }
-html[data-theme-mode="dark"] .ai-chat-send-button:disabled .mud-icon-root,
-html[data-theme-mode="dark"] .ai-chat-send-button.mud-button-filled-disabled .mud-icon-root,
-html[data-theme-mode="dark"] .ai-chat-send-button[disabled] .mud-icon-root {
+html[data-theme-mode] .ai-chat-send-button:disabled .mud-icon-root,
+html[data-theme-mode] .ai-chat-send-button.mud-button-filled-disabled .mud-icon-root,
+html[data-theme-mode] .ai-chat-send-button[disabled] .mud-icon-root {
   color: var(--pl-stone) !important;
   fill: var(--pl-stone) !important;
   opacity: 1 !important;
 }
-html[data-theme-mode="dark"] .log-set-btn:disabled,
-html[data-theme-mode="dark"] .bodyweight-log-row__log-btn:disabled,
-html[data-theme-mode="dark"] .plan-card-icon-btn.plan-card__start:disabled,
-html[data-theme-mode="dark"] .home-hero__continue.mud-button-root:disabled,
-html[data-theme-mode="dark"] .ai-quick-btn:disabled {
+html[data-theme-mode] .log-set-btn:disabled,
+html[data-theme-mode] .plan-sheet-save-btn:disabled,
+html[data-theme-mode] .workout-focus__log:disabled,
+html[data-theme-mode] .bodyweight-log-row__log-btn:disabled,
+html[data-theme-mode] .plan-card-icon-btn.plan-card__start:disabled,
+html[data-theme-mode] .home-hero__continue.mud-button-root:disabled,
+html[data-theme-mode] .ai-quick-btn:disabled {
   background: var(--pl-chip-2) !important;
   color: var(--pl-stone) !important;
   border-color: var(--pl-hairline-strong) !important;
-  opacity: 0.65 !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
 }
-html[data-theme-mode="dark"] .log-set-btn:disabled .mud-icon-root,
-html[data-theme-mode="dark"] .bodyweight-log-row__log-btn:disabled .mud-icon-root,
-html[data-theme-mode="dark"] .ai-quick-btn:disabled {
+html[data-theme-mode] .log-set-btn:disabled .mud-icon-root,
+html[data-theme-mode] .plan-sheet-save-btn:disabled .mud-icon-root,
+html[data-theme-mode] .workout-focus__log:disabled .mud-icon-root,
+html[data-theme-mode] .bodyweight-log-row__log-btn:disabled .mud-icon-root,
+html[data-theme-mode] .ai-quick-btn:disabled .mud-icon-root {
   color: var(--pl-stone) !important;
   fill: var(--pl-stone) !important;
 }
@@ -4563,7 +4609,11 @@ html[data-theme-mode="dark"] .ai-quick-btn:disabled {
   color: var(--pl-volt-fg);
 }
 .ai-bridge-step:disabled {
-  opacity: 0.45;
+  background: var(--pl-chip-2);
+  color: var(--pl-stone);
+  border-color: var(--pl-hairline-strong);
+  box-shadow: none;
+  opacity: 1;
   cursor: not-allowed;
 }
 .ai-bridge-step-line {
@@ -4994,10 +5044,10 @@ html[data-theme-mode="light"] .ai-bridge-action-card {
 }
 .ai-bridge-action-card--invalid {
   border-color: var(--pl-danger) !important;
-  opacity: 0.92;
 }
 .ai-bridge-action-card--skipped {
-  opacity: 0.6;
+  border-style: dashed !important;
+  background: var(--pl-chip-2) !important;
 }
 .ai-bridge-action-card__head {
   display: flex;
@@ -5554,14 +5604,9 @@ html[data-theme-mode="light"] .profile-row__name {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--pl-yellow) 16%, transparent);
-  color: var(--pl-yellow);
-  border: 1px solid var(--pl-yellow);
-}
-html[data-theme-mode="light"] .active-badge {
-  background: color-mix(in srgb, var(--pl-volt-fill) 24%, var(--pl-chip-2));
-  color: #5A4000;
-  border-color: #8A5A00;
+  background: var(--pl-chip-2);
+  color: var(--pl-warn-text);
+  border: 1px solid var(--pl-warn-text);
 }
 
 /* Secondary plate buttons in light mode use --pl-chip-2, never white.
@@ -6794,7 +6839,7 @@ html[data-theme-mode="dark"] .workout-hud__dot--done {
   flex-direction: column;
   gap: 10px;
   padding: 12px 14px;
-  background: color-mix(in srgb, var(--pl-success) 13%, var(--pl-chip));
+  background: var(--pl-chip);
   border-top: 4px solid var(--pl-success);
   border-bottom: 2px solid var(--pl-success);
   color: var(--pl-ink);
@@ -7403,10 +7448,18 @@ html[data-theme-mode="dark"] .workout-focus__dot--done {
   filter: brightness(0.98);
 }
 .workout-focus__log:disabled {
-  opacity: 0.35;
+  background: var(--pl-chip-2) !important;
+  color: var(--pl-stone) !important;
+  border-color: var(--pl-hairline-strong) !important;
+  opacity: 1;
   pointer-events: none;
   box-shadow: none !important;
   transform: none !important;
+}
+.workout-focus__log:disabled .workout-focus__log-icon,
+.workout-focus__log:disabled .mud-icon-root {
+  color: var(--pl-stone) !important;
+  fill: var(--pl-stone) !important;
 }
 .workout-focus__log .workout-focus__log-icon,
 .workout-focus__log-icon .mud-icon-root {
@@ -7789,7 +7842,7 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--pl-cyan-text) !important;
-  background: color-mix(in srgb, var(--pl-cyan) 12%, var(--pl-chip-2)) !important;
+  background: var(--pl-chip-2) !important;
   border: 1.5px solid var(--pl-cyan) !important;
   box-shadow: 2px 2px 0 var(--pl-plate-shadow-color);
   padding: 3px 10px;
@@ -7823,7 +7876,7 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--pl-purple-text) !important;
-  background: color-mix(in srgb, var(--pl-purple) 12%, var(--pl-chip)) !important;
+  background: var(--pl-chip-2) !important;
   border: 2px solid var(--pl-purple) !important;
   box-shadow: 3px 3px 0 var(--pl-plate-shadow-color) !important;
   border-radius: var(--radius);
@@ -7925,7 +7978,7 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
 .workout-rest-takeover .rest-timer-add-btn {
   color: var(--pl-cyan-text) !important;
   border-color: color-mix(in srgb, var(--pl-cyan) 60%, var(--pl-hairline-strong)) !important;
-  background: color-mix(in srgb, var(--pl-cyan) 12%, var(--pl-chip-2)) !important;
+  background: var(--pl-chip-2) !important;
 }
 .workout-rest-takeover .rest-timer-add-btn .mud-icon-root {
   color: var(--pl-cyan-text) !important;
@@ -7990,13 +8043,20 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
 }
 .workout-transport__btn:active:not(:disabled) { transform: translate(1px,1px); }
 .workout-transport__btn:disabled {
-  opacity: 0.35;
+  background: var(--pl-chip-2);
+  color: var(--pl-stone);
+  border-color: var(--pl-hairline-strong);
+  opacity: 1;
   pointer-events: none;
 }
 .workout-transport__btn .mud-icon-root {
   font-size: 22px !important;
   width: 22px !important;
   height: 22px !important;
+}
+.workout-transport__btn:disabled .mud-icon-root {
+  color: var(--pl-stone) !important;
+  fill: var(--pl-stone) !important;
 }
 .workout-transport__center {
   flex: 1 1 auto;
@@ -9757,6 +9817,13 @@ html[data-theme-mode] :is(
   border: 2px solid var(--pl-edge) !important;
   box-shadow: var(--pl-lift-sm) !important;
 }
+html[data-theme-mode] :is(
+  .page-header__title, .home-plans-header__title, .section-plate-title,
+  .history-section-header__title, .plan-section-header__title, .bodyweight-panel__title
+) .mud-icon-root {
+  color: inherit !important;
+  fill: currentColor !important;
+}
 html[data-theme-mode] .home-plans-count-chip {
   background: var(--pl-chip-2) !important;
   color: var(--pl-ink) !important;
@@ -9955,7 +10022,7 @@ html[data-theme-mode] .home-hero__dot {
 
 /* ---- Card header bars: a tint of the role color ----------------------- */
 html[data-theme-mode] :is(.plan-card__header-bar, .plan-details-card__header, .workout-focus__head) {
-  background: color-mix(in srgb, var(--pl-fill-blue) 26%, var(--pl-chip)) !important;
+  background: color-mix(in srgb, var(--pl-fill-blue) 14%, var(--pl-chip)) !important;
   border-bottom: 2px solid var(--pl-edge) !important;
 }
 
@@ -9982,7 +10049,7 @@ html[data-theme-mode] .workout-hud__fill {
 /* ---- Dialogs: colored title band ------------------------------------- */
 html[data-theme-mode] .mud-dialog-title {
   background: var(--pl-fill-blue) !important;
-  color: var(--pl-accent-fg) !important;
+  color: var(--pl-on-fill) !important;
   border-bottom: 2px solid var(--pl-edge) !important;
 }
 html[data-theme-mode] .mud-dialog-title * {
@@ -10013,7 +10080,7 @@ html[data-theme-mode] .mud-dialog-title :is(.mud-typography-h6, .dialog-header-b
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
-  color: var(--pl-accent-fg) !important;
+  color: var(--pl-on-fill) !important;
   padding-left: 0 !important;
 }
 html[data-theme-mode] .mud-dialog .mud-dialog-title .dialog-title-icon-box {
@@ -10025,7 +10092,9 @@ html[data-theme-mode] .mud-dialog .mud-dialog-title .dialog-title-icon-box {
 }
 html[data-theme-mode] .mud-dialog .mud-dialog-title .dialog-title-icon-box .mud-icon-root { color: var(--pl-ink) !important; fill: var(--pl-ink) !important; }
 html[data-theme-mode] .mud-dialog-title .mud-button-close,
-html[data-theme-mode] .mud-dialog-title .mud-icon-button { color: var(--pl-accent-fg) !important; }
+html[data-theme-mode] .mud-dialog-title .mud-icon-button { color: var(--pl-ink) !important; }
+html[data-theme-mode] .mud-dialog-title .mud-button-close .mud-icon-root,
+html[data-theme-mode] .mud-dialog-title .mud-icon-button .mud-icon-root { color: inherit !important; fill: currentColor !important; }
 html[data-theme-mode] .mud-button-outlined.mud-button-outlined-primary {
   background: color-mix(in srgb, var(--pl-volt-fill) 14%, var(--pl-chip)) !important;
   border-color: var(--pl-volt-fill) !important;

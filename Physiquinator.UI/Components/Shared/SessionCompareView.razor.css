@@ -25,8 +25,8 @@
 .compare-cell__sep { color: var(--pl-stone); }
 .compare-cell__missing { color: var(--pl-stone); }
 .compare-delta { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 5px; border: 1px solid transparent; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.04em; white-space: nowrap; }
-.compare-delta--positive { color: var(--pl-success); background: color-mix(in srgb, var(--pl-success) 14%, transparent); border-color: color-mix(in srgb, var(--pl-success) 30%, transparent); }
-.compare-delta--negative { color: var(--pl-error); background: color-mix(in srgb, var(--pl-error) 12%, transparent); border-color: color-mix(in srgb, var(--pl-error) 28%, transparent); }
+.compare-delta--positive { color: var(--pl-ok-text); background: color-mix(in srgb, var(--pl-success) 14%, transparent); border-color: color-mix(in srgb, var(--pl-success) 30%, transparent); }
+.compare-delta--negative { color: var(--pl-err-text); background: color-mix(in srgb, var(--pl-error) 12%, transparent); border-color: color-mix(in srgb, var(--pl-error) 28%, transparent); }
 .compare-delta--neutral { color: var(--pl-stone); background: var(--pl-chip-2); border-color: var(--pl-hairline); }
 .compare-table__row--single td { background: color-mix(in srgb, var(--pl-chip-2) 40%, transparent) !important; }
 .compare-legend { display: flex; gap: 14px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.6875rem; color: var(--pl-stone); }

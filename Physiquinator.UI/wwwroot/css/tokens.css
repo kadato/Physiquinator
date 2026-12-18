@@ -97,7 +97,7 @@ html[data-theme="light"] {
 	--pl-ink: #1A1B26;
 	--pl-ink-2: #24283B;
 	--pl-stone: #5A5644;
-	--pl-stone-2: #6B6759;
+	--pl-stone-2: #605C4B;
 	--pl-hairline: #C6C1AB;
 	--pl-hairline-strong: #A39D82;
 	--pl-chip: #FFFFFF;
@@ -110,7 +110,7 @@ html[data-theme="light"] {
 	--pl-yellow-text: #5A4000;
 	--pl-purple-text: #6D28D9;
 	--pl-cyan-text: #005A8A;
-	--pl-success-text: #137638;
+	--pl-success-text: #0E6B37;
 	--pl-yellow: #8A5A00;
 	--pl-yellow-bg: rgba(217, 119, 6, 0.16);
 	--pl-purple: #7C3AED;
@@ -132,14 +132,25 @@ html[data-theme="light"] {
 	--pl-volt-fg: #10111A;
 	--pl-volt-edge: #10111A;
 	--pl-warn-text: #92400E;
-	--pl-ok-text: #137638;
-	--pl-err-text: #BE123C;
+	--pl-ok-text: #0E6B37;
+	--pl-err-text: #AD0F36;
 	--pl-focus: var(--pl-ink);
 	--pl-plate-shadow-color: #1B1E33;
 	--pl-volt-fill: #FAFF00;
 	--pl-bevel-highlight: rgba(255, 255, 255, 0.65);
 	--pl-danger: #BE123C;
 	--pl-warning: #B45309;
+	/* Solid fill ramp: every fill carries white --pl-on-fill text at AA or
+	   better (the semantic accents above are text-safe inks, not fill-safe). */
+	--pl-fill-blue: #2A5FC9;
+	--pl-fill-cyan: #006B8A;
+	--pl-fill-purple: #6D28D9;
+	--pl-fill-green: #0E6B37;
+	--pl-fill-amber: #8A5A00;
+	--pl-fill-red: #BE123C;
+	--pl-fill-orange: #BA5600;
+	--pl-fill-teal: #0E7F68;
+	--pl-on-fill: #FFFFFF;
 }
 
 html[data-theme="dark"] {
@@ -598,6 +609,7 @@ html[data-theme="one-dark-pro"] {
 	--pl-plate-shadow-sm: 3px 3px 0 var(--pl-plate-shadow-color);
 	--pl-plate-shadow-md: 5px 5px 0 var(--pl-plate-shadow-color);
 	--pl-plate-shadow-lg: 8px 8px 0 var(--pl-plate-shadow-color);
+	--pl-on-fill: #10111A;
 }
 
 /* Nord */
@@ -822,6 +834,7 @@ html[data-theme="github-dark"] {
 	--pl-plate-shadow-sm: 3px 3px 0 var(--pl-plate-shadow-color);
 	--pl-plate-shadow-md: 5px 5px 0 var(--pl-plate-shadow-color);
 	--pl-plate-shadow-lg: 8px 8px 0 var(--pl-plate-shadow-color);
+	--pl-fill-blue: #58A6FF;
 }
 
 /* GitHub Light */

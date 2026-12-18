@@ -36,7 +36,7 @@
     letter-spacing: 0.02em;
     text-transform: uppercase;
     line-height: 1.1;
-    color: var(--pl-ink);
+    color: inherit;
     margin: 0;
 }
 
@@ -46,7 +46,7 @@
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--pl-stone);
+    color: inherit;
 }
 
 /* Stat plates: same two-row anatomy as the home strip. */
@@ -185,7 +185,6 @@
     color: var(--pl-stone);
 }
 
-html[data-theme-mode="light"] .wsd__title-plan,
 html[data-theme-mode="light"] .wsd__prs-overline,
 html[data-theme-mode="light"] .wsd__pr-detail,
 html[data-theme-mode="light"] .wsd__no-prs {

@@ -9,6 +9,8 @@ public enum CloudSyncState
     Disconnected,
     Idle,
     Syncing,
+    Offline,
+    NeedsReconnect,
     Error
 }
 
@@ -104,6 +106,10 @@ public sealed class CloudSyncService : IDisposable
 
     public bool HasPendingSync => _hasPendingSync;
 
+    public bool IsOnline => _connectivityMonitor?.IsOnline ?? true;
+
+    public string ActiveProfileName => _userProfileService?.GetActiveProfile().Name ?? string.Empty;
+
     public string AccountEmail => _preferences.Get(PreferenceKeys.CloudSyncAccountEmail, string.Empty);
 
     public string ClientId
@@ -122,6 +128,8 @@ public sealed class CloudSyncService : IDisposable
     public CloudSyncState State { get; private set; }
 
     public string? LastError { get; private set; }
+
+    public string? LastSyncSummary { get; private set; }
 
     public DateTimeOffset? LastSyncUtc
     {
@@ -180,7 +188,7 @@ public sealed class CloudSyncService : IDisposable
             var token = await _authProvider.SignInAsync(clientId, cancellationToken).ConfigureAwait(false);
             if (token is null || string.IsNullOrWhiteSpace(token.AccessToken))
             {
-                State = CloudSyncState.Disconnected;
+                State = IsConnected ? CloudSyncState.NeedsReconnect : CloudSyncState.Disconnected;
                 Changed?.Invoke();
                 return new CloudSyncResult(false, false, false, "Sign-in was canceled.");
             }
@@ -199,10 +207,11 @@ public sealed class CloudSyncService : IDisposable
         }
         catch (Exception ex)
         {
-            LastError = ex.Message;
+            var friendly = FormatUserFriendlyError(ex);
+            LastError = friendly;
             State = IsConnected ? CloudSyncState.Error : CloudSyncState.Disconnected;
             Changed?.Invoke();
-            return new CloudSyncResult(false, false, false, ex.Message);
+            return new CloudSyncResult(false, false, false, friendly);
         }
     }
 
@@ -234,6 +243,7 @@ public sealed class CloudSyncService : IDisposable
             _cachedFileIds.Clear();
             _hasPendingSync = false;
             LastError = null;
+            LastSyncSummary = null;
             State = CloudSyncState.Disconnected;
             Changed?.Invoke();
         }
@@ -269,7 +279,7 @@ public sealed class CloudSyncService : IDisposable
         if (_connectivityMonitor is { IsOnline: false })
         {
             _hasPendingSync = true;
-            return Fail("Offline. Changes will sync automatically when back online.");
+            return Fail("Offline. Changes will sync automatically when back online.", CloudSyncState.Offline);
         }
 
         await _syncGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -281,7 +291,7 @@ public sealed class CloudSyncService : IDisposable
 
             var accessToken = await GetValidAccessTokenAsync(forceRefresh: false, cancellationToken).ConfigureAwait(false);
             if (string.IsNullOrWhiteSpace(accessToken))
-                return Fail("Session expired. Tap Reconnect Google Drive.");
+                return Fail("Your Google session expired. Reconnect to keep syncing.", CloudSyncState.NeedsReconnect);
 
             try
             {
@@ -291,7 +301,7 @@ public sealed class CloudSyncService : IDisposable
             {
                 var refreshed = await GetValidAccessTokenAsync(forceRefresh: true, cancellationToken).ConfigureAwait(false);
                 if (string.IsNullOrWhiteSpace(refreshed))
-                    return Fail("Session expired. Tap Reconnect Google Drive.");
+                    return Fail("Your Google session expired. Reconnect to keep syncing.", CloudSyncState.NeedsReconnect);
 
                 return await ExecuteTwoWaySyncWithRetryAsync(refreshed, cancellationToken).ConfigureAwait(false);
             }
@@ -299,7 +309,12 @@ public sealed class CloudSyncService : IDisposable
         catch (HttpRequestException)
         {
             _hasPendingSync = true;
-            return Fail("Offline or unable to reach Google Drive. Will retry when online.");
+            return Fail("Offline or unable to reach Google Drive. Changes will sync when online.", CloudSyncState.Offline);
+        }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            _hasPendingSync = true;
+            return Fail("Sync timed out. Check your connection and try again.", CloudSyncState.Offline);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -309,7 +324,7 @@ public sealed class CloudSyncService : IDisposable
         }
         catch (Exception ex)
         {
-            return Fail(ex.Message);
+            return Fail(FormatUserFriendlyError(ex));
         }
         finally
         {
@@ -486,6 +501,13 @@ public sealed class CloudSyncService : IDisposable
         _preferences.Set(utcKey, _timeProvider.GetUtcNow().ToString("O"));
         _hasPendingSync = false;
         LastError = null;
+        LastSyncSummary = (pulledChanges, pushedChanges) switch
+        {
+            (true, true) => "Merged updates both ways",
+            (true, false) => "Downloaded latest updates",
+            (false, true) => "Uploaded your changes",
+            _ => "Up to date"
+        };
         State = CloudSyncState.Idle;
         Changed?.Invoke();
 
@@ -536,12 +558,34 @@ public sealed class CloudSyncService : IDisposable
         await _tokenStore.SetAsync(ExpiresAtKey, token.ExpiresAtUtc.ToString("O")).ConfigureAwait(false);
     }
 
-    private CloudSyncResult Fail(string message)
+    private CloudSyncResult Fail(string message, CloudSyncState state = CloudSyncState.Error)
     {
         LastError = message;
-        State = CloudSyncState.Error;
+        State = state;
         Changed?.Invoke();
         return new CloudSyncResult(false, false, false, message);
+    }
+
+    private static string FormatUserFriendlyError(Exception ex)
+    {
+        var msg = ex.Message ?? string.Empty;
+
+        if (msg.Contains("invalid_client", StringComparison.OrdinalIgnoreCase))
+            return "The Google OAuth Client ID is invalid. Check your setup and try again.";
+        if (msg.Contains("redirect_uri_mismatch", StringComparison.OrdinalIgnoreCase))
+            return "Google sign-in redirect is misconfigured for this app address.";
+        if (msg.Contains("access_denied", StringComparison.OrdinalIgnoreCase))
+            return "Google Drive access was denied. Try connecting again and approve Drive access.";
+        if (msg.Contains("popup_blocked", StringComparison.OrdinalIgnoreCase))
+            return "Your browser blocked the Google sign-in window. Allow pop-ups and try again.";
+        if (msg.Contains("state mismatch", StringComparison.OrdinalIgnoreCase))
+            return "Sign-in could not be verified. Please try again.";
+        if (msg.Contains("Google token exchange failed", StringComparison.OrdinalIgnoreCase))
+            return "Could not complete Google sign-in. Please try again.";
+
+        return string.IsNullOrWhiteSpace(msg)
+            ? "Sync could not finish. Please try again."
+            : msg;
     }
 
     private void OnLocalDataChanged()
@@ -549,7 +593,10 @@ public sealed class CloudSyncService : IDisposable
         if (_disposed || !IsConnected || !AutoSyncEnabled)
             return;
 
+        var wasPending = _hasPendingSync;
         _hasPendingSync = true;
+        if (!wasPending)
+            Changed?.Invoke();
         var delay = _sessionService?.CurrentPlan is not null
             ? ActiveWorkoutDebounceDelay
             : DebounceDelay;

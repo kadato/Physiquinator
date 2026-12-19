@@ -407,7 +407,55 @@ public sealed class CloudSyncServiceTests : IAsyncLifetime
 
         Assert.False(_deviceA.CloudSync.IsConnected);
         Assert.Equal(CloudSyncState.Disconnected, _deviceA.CloudSync.State);
+        Assert.Null(_deviceA.CloudSync.LastSyncSummary);
         Assert.Single(await _deviceA.PlanService.GetAllPlansAsync());
+    }
+
+    [Fact]
+    public async Task OfflineSync_SetsOfflineStateAndPendingFlag()
+    {
+        await _deviceA.CloudSync.ConnectAsync();
+        _deviceA.Connectivity.SetOnline(false);
+
+        var result = await _deviceA.CloudSync.SyncNowAsync();
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(CloudSyncState.Offline, _deviceA.CloudSync.State);
+        Assert.True(_deviceA.CloudSync.HasPendingSync);
+    }
+
+    [Fact]
+    public async Task ExpiredSessionWithoutRefresh_SetsNeedsReconnectState_AndCancelPreservesIt()
+    {
+        await _deviceA.CloudSync.ConnectAsync();
+        _deviceA.Auth.FailRefresh = true;
+        _clock.Advance(TimeSpan.FromHours(2));
+
+        var result = await _deviceA.CloudSync.SyncNowAsync();
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(CloudSyncState.NeedsReconnect, _deviceA.CloudSync.State);
+
+        _deviceA.Auth.CancelSignIn = true;
+        var cancelResult = await _deviceA.CloudSync.ConnectAsync();
+
+        Assert.False(cancelResult.Succeeded);
+        Assert.Equal(CloudSyncState.NeedsReconnect, _deviceA.CloudSync.State);
+    }
+
+    [Fact]
+    public async Task SyncNow_SetsLastSyncSummaryForPushPullAndUpToDate()
+    {
+        await _deviceA.PlanService.SavePlanAsync(new WorkoutPlan { Id = Guid.NewGuid(), Name = "Initial", Exercises = [] });
+        await _deviceA.CloudSync.ConnectAsync();
+        Assert.Equal("Uploaded your changes", _deviceA.CloudSync.LastSyncSummary);
+
+        var secondSync = await _deviceA.CloudSync.SyncNowAsync();
+        Assert.True(secondSync.Succeeded);
+        Assert.Equal("Up to date", _deviceA.CloudSync.LastSyncSummary);
+
+        await _deviceB.CloudSync.ConnectAsync();
+        Assert.Equal("Downloaded latest updates", _deviceB.CloudSync.LastSyncSummary);
     }
 
     private sealed class DeviceNode : IAsyncDisposable
@@ -530,19 +578,26 @@ public sealed class CloudSyncServiceTests : IAsyncLifetime
     private sealed class FakeGoogleAuthProvider(TimeProvider clock) : IGoogleAuthProvider
     {
         public int RefreshCount { get; private set; }
+        public bool FailRefresh { get; set; }
+        public bool CancelSignIn { get; set; }
         public bool IsSupported => true;
         public string DefaultClientId => string.Empty;
 
         public Task<GoogleAuthToken?> SignInAsync(string clientId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<GoogleAuthToken?>(new GoogleAuthToken(
-                "access-token-1",
-                "refresh-token-1",
-                clock.GetUtcNow().AddHours(1),
-                "athlete@example.com"));
+            CancelSignIn
+                ? Task.FromResult<GoogleAuthToken?>(null)
+                : Task.FromResult<GoogleAuthToken?>(new GoogleAuthToken(
+                    "access-token-1",
+                    "refresh-token-1",
+                    clock.GetUtcNow().AddHours(1),
+                    "athlete@example.com"));
 
         public Task<GoogleAuthToken?> RefreshTokenAsync(string clientId, string refreshToken, CancellationToken cancellationToken = default)
         {
             RefreshCount++;
+            if (FailRefresh)
+                return Task.FromResult<GoogleAuthToken?>(null);
+
             return Task.FromResult<GoogleAuthToken?>(new GoogleAuthToken(
                 $"access-token-refreshed-{RefreshCount}",
                 refreshToken,

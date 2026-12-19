@@ -3371,6 +3371,8 @@ html[data-theme-mode="dark"] .workout-superset-badge { color:var(--pl-rubber); }
 .settings-tab--active, .settings-tab--active:hover { background:var(--pl-accent-bg) !important; color:var(--pl-accent-fg) !important; border-color:var(--pl-ink) !important; font-weight:900 !important; box-shadow: var(--pl-plate-shadow-sm) !important; }
 .settings-tab--active:active { transform: translate(2px, 2px) !important; box-shadow: 1px 1px 0 var(--pl-plate-shadow-color) !important; }
 .settings-tab:focus-visible { outline:2px solid var(--pl-focus); outline-offset:-2px; }
+.settings-tab__dot { width:7px; height:7px; border-radius:999px; background:var(--pl-warn-text); flex:0 0 auto; }
+html[data-theme-mode="dark"] .settings-tab__dot { background:var(--pl-yellow); }
 
 @media (max-width: 480px) {
   .settings-tab-row {

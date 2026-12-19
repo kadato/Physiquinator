@@ -42,18 +42,40 @@
 
                 @if (CloudSync.IsConnected)
                 {
-                    <MudText Typo="Typo.body2" Class="mb-1">
-                        @(string.IsNullOrWhiteSpace(CloudSync.AccountEmail) ? "Connected to Google Drive" : CloudSync.AccountEmail)
-                    </MudText>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <MudIcon Icon="@Icons.Material.Outlined.AccountCircle" Size="Size.Small" Class="mud-text-secondary" />
+                        <MudText Typo="Typo.body2">
+                            @(string.IsNullOrWhiteSpace(CloudSync.AccountEmail) ? "Connected to Google Drive" : CloudSync.AccountEmail)
+                        </MudText>
+                    </div>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
                         @GetCloudSyncDetailText()
                     </MudText>
+
+                    @if (CloudSync.State == CloudSyncState.NeedsReconnect)
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+                            @(CloudSync.LastError ?? "Your Google session expired. Reconnect to keep syncing. Your local data is safe.")
+                        </MudAlert>
+                    }
+                    else if (CloudSync.State == CloudSyncState.Offline)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                            @(CloudSync.LastError ?? "You appear to be offline. Changes are saved on this device and will sync automatically when you reconnect.")
+                        </MudAlert>
+                    }
+                    else if (CloudSync.State == CloudSyncState.Error && !string.IsNullOrWhiteSpace(CloudSync.LastError))
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+                            @CloudSync.LastError
+                        </MudAlert>
+                    }
 
                     <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
                         <div>
                             <MudText Typo="Typo.body2">@("Auto-sync")</MudText>
                             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
-                                @("Syncs automatically after changes and on app launch")
+                                @("Syncs automatically after changes and when the app opens")
                             </MudText>
                         </div>
                         <MudSwitch T="bool"
@@ -64,16 +86,45 @@
                     </div>
 
                     <div class="settings-btn-group mb-2">
-                        <MudButton Variant="Variant.Filled"
-                                   Color="Color.Primary"
-                                   Disabled="@(_cloudBusy || CloudSync.State == CloudSyncState.Syncing)"
-                                   OnClick="SyncCloudNowAsync"
-                                   StartIcon="@Icons.Material.Filled.Sync">
-                            @(CloudSync.State == CloudSyncState.Syncing ? "Syncing..." : "Sync now")
-                        </MudButton>
+                        @if (CloudSync.State == CloudSyncState.NeedsReconnect)
+                        {
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       Disabled="@IsCloudBusy"
+                                       OnClick="ConnectCloudAsync"
+                                       StartIcon="@Icons.Material.Filled.Refresh">
+                                @if (IsCloudBusy)
+                                {
+                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                                    <span>@("Reconnecting...")</span>
+                                }
+                                else
+                                {
+                                    <span>@("Reconnect Google Drive")</span>
+                                }
+                            </MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       Disabled="@IsCloudBusy"
+                                       OnClick="SyncCloudNowAsync"
+                                       StartIcon="@(IsCloudBusy ? null : Icons.Material.Filled.Sync)">
+                                @if (IsCloudBusy)
+                                {
+                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                                    <span>@("Syncing...")</span>
+                                }
+                                else
+                                {
+                                    <span>@(CloudSync.State == CloudSyncState.Error ? "Retry sync" : "Sync now")</span>
+                                }
+                            </MudButton>
+                        }
                         <MudButton Variant="Variant.Outlined"
                                    Color="Color.Default"
-                                   Disabled="@(_cloudBusy || CloudSync.State == CloudSyncState.Syncing)"
+                                   Disabled="@IsCloudBusy"
                                    OnClick="DisconnectCloudAsync"
                                    StartIcon="@Icons.Material.Filled.LinkOff">
                             @("Disconnect")
@@ -96,10 +147,18 @@
                     <div class="settings-btn-group mb-2">
                         <MudButton Variant="Variant.Filled"
                                    Color="Color.Primary"
-                                   Disabled="@(_cloudBusy || CloudSync.State == CloudSyncState.Syncing)"
+                                   Disabled="@IsCloudBusy"
                                    OnClick="ConnectCloudAsync"
-                                   StartIcon="@Icons.Material.Filled.CloudDone">
-                            @(CloudSync.State == CloudSyncState.Syncing ? "Connecting..." : "Connect Google Drive")
+                                   StartIcon="@(IsCloudBusy ? null : Icons.Material.Filled.CloudDone)">
+                            @if (IsCloudBusy)
+                            {
+                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                                <span>@("Connecting...")</span>
+                            }
+                            else
+                            {
+                                <span>@("Connect Google Drive")</span>
+                            }
                         </MudButton>
                         <MudButton Variant="Variant.Text"
                                    Size="Size.Small"
@@ -141,12 +200,15 @@
                 <MudDivider Class="my-4" />
             }
 
-            <MudAlert Severity="Severity.Info" Class="mb-3 settings-local-banner">
-                <div class="d-flex align-items-center gap-2">
-                    <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" />
-                    <span>@(CloudSync.IsConnected ? "Data stays on your device and syncs only to your private Google Drive app folder." : "All data is stored locally on this device.")</span>
-                </div>
-            </MudAlert>
+            @if (!CloudSync.IsSupported)
+            {
+                <MudAlert Severity="Severity.Info" Class="mb-3 settings-local-banner">
+                    <div class="d-flex align-items-center gap-2">
+                        <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" />
+                        <span>@("All data is stored locally on this device.")</span>
+                    </div>
+                </MudAlert>
+            }
 
             @if (AutoBackup.IsSupported)
             {
@@ -280,30 +342,72 @@
         UiFeedback.Success("Google OAuth Client ID saved.");
     }
 
+    private bool IsCloudBusy => _cloudBusy || CloudSync.State == CloudSyncState.Syncing;
+
     private Color GetCloudStatusColor() => CloudSync.State switch
     {
-        CloudSyncState.Idle when CloudSync.IsConnected => Color.Success,
         CloudSyncState.Syncing => Color.Info,
+        CloudSyncState.NeedsReconnect => Color.Warning,
+        CloudSyncState.Offline => Color.Warning,
         CloudSyncState.Error => Color.Warning,
+        CloudSyncState.Idle when CloudSync.IsConnected && CloudSync.HasPendingSync => Color.Info,
+        CloudSyncState.Idle when CloudSync.IsConnected && CloudSync.LastSyncUtc is null => Color.Default,
+        CloudSyncState.Idle when CloudSync.IsConnected => Color.Success,
         _ => Color.Default
     };
 
     private string GetCloudStatusLabel() => CloudSync.State switch
     {
         CloudSyncState.Syncing => "Syncing",
+        CloudSyncState.NeedsReconnect => "Reconnect needed",
+        CloudSyncState.Offline => "Offline",
         CloudSyncState.Error => "Needs attention",
+        CloudSyncState.Idle when CloudSync.IsConnected && CloudSync.HasPendingSync => "Pending",
+        CloudSyncState.Idle when CloudSync.IsConnected && CloudSync.LastSyncUtc is null => "Not synced yet",
         CloudSyncState.Idle when CloudSync.IsConnected => "Synced",
         _ => "Not connected"
     };
 
     private string GetCloudSyncDetailText()
     {
-        if (!string.IsNullOrWhiteSpace(CloudSync.LastError))
-            return CloudSync.LastError;
+        var profilePart = string.IsNullOrWhiteSpace(CloudSync.ActiveProfileName)
+            ? string.Empty
+            : $"Profile: {CloudSync.ActiveProfileName}";
 
-        return CloudSync.LastSyncUtc is { } utc
-            ? $"Last synced: {utc.ToLocalTime():g}"
-            : "Connected. Tap Sync now to run your first sync.";
+        if (CloudSync.LastSyncUtc is not { } utc)
+        {
+            return string.IsNullOrEmpty(profilePart)
+                ? "Connected. Tap Sync now to run your first sync."
+                : $"{profilePart} · Not synced yet";
+        }
+
+        var when = FormatRelativeTime(utc);
+        var parts = new List<string>(3);
+        if (!string.IsNullOrEmpty(profilePart))
+            parts.Add(profilePart);
+        if (!string.IsNullOrWhiteSpace(CloudSync.LastSyncSummary))
+            parts.Add(CloudSync.LastSyncSummary);
+        parts.Add($"Last synced {when}");
+
+        return string.Join(" · ", parts);
+    }
+
+    private string FormatRelativeTime(DateTimeOffset utc)
+    {
+        var now = TimeProvider.GetUtcNow();
+        var elapsed = now - utc;
+        if (elapsed.TotalSeconds < 60)
+            return "just now";
+        if (elapsed.TotalMinutes < 60)
+            return $"{(int)elapsed.TotalMinutes}m ago";
+        if (elapsed.TotalHours < 24 && utc.ToLocalTime().Date == now.ToLocalTime().Date)
+            return $"{(int)elapsed.TotalHours}h ago";
+
+        var local = utc.ToLocalTime();
+        if (local.Date == now.ToLocalTime().Date.AddDays(-1))
+            return $"yesterday at {local:t}";
+
+        return $"{local:MMM d, t}";
     }
 
     private async Task ConnectCloudAsync()
@@ -366,6 +470,15 @@
 
     private async Task DisconnectCloudAsync()
     {
+        var confirmed = await DialogService.ConfirmAsync(
+            "Disconnect Google Drive?",
+            "Your workouts and plans stay safely on this device, but future changes will stop syncing until you reconnect.",
+            confirmText: "Disconnect",
+            confirmColor: Color.Warning);
+
+        if (!confirmed)
+            return;
+
         _cloudBusy = true;
         try
         {
@@ -384,7 +497,7 @@
             return $"Last backup error: {AutoBackup.LastError}";
 
         return AutoBackup.LastBackupUtc is { } utc
-            ? $"Last backed up: {utc.ToLocalTime():g}"
+            ? $"Last backed up {FormatRelativeTime(utc)}"
             : "Not backed up yet. Backs up when you leave or open the app.";
     }
 
@@ -643,8 +756,8 @@
     private string GetSetupToggleLabel()
     {
         if (_showClientIdSetup)
-            return "Hide setup";
+            return "Hide advanced";
 
-        return CloudSync.HasDefaultClientId ? "Custom Client ID" : "Sync setup";
+        return CloudSync.HasDefaultClientId ? "Advanced" : "Sync setup";
     }
 }

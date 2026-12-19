@@ -1,6 +1,7 @@
 @page "/settings"
 @using Physiquinator.Core.Services
 @using Physiquinator.Core.Services.Ai
+@using Physiquinator.Core.Services.Sync
 @using Physiquinator.Core.Models
 @using Physiquinator.Core.Formatting
 @using Physiquinator.UI.Components.Shared
@@ -21,6 +22,7 @@
 @inject WeightUnitService WeightUnitService
 @inject WorkoutSessionService SessionService
 @inject IAccountService Account
+@inject CloudSyncService CloudSync
 @inject IJSRuntime JS
 @implements IDisposable
 
@@ -64,6 +66,10 @@
                 @onclick="() => _activeTabIndex = 2">
             <MudIcon Icon="@Icons.Material.Filled.Storage" Size="Size.Small" Class="settings-tab__icon settings-tab__icon--data" />
             <span>@("Data")</span>
+            @if (SyncNeedsAttention)
+            {
+                <span class="settings-tab__dot" aria-label="Sync needs attention"></span>
+            }
         </button>
         <button type="button"
                 role="tab"
@@ -903,10 +909,14 @@
         SyncFromService();
     }
 
+    private bool SyncNeedsAttention =>
+        CloudSync.IsConnected && CloudSync.State is CloudSyncState.NeedsReconnect or CloudSyncState.Error or CloudSyncState.Offline;
+
     protected override Task OnInitializedAsync()
     {
         RestAlertSettings.Changed += HandleSettingsChanged;
         WorkoutSchedule.Changed += HandleSettingsChanged;
+        CloudSync.Changed += OnCloudSyncChanged;
         SessionService.AppActivated += OnAppActivated;
         _overlayPermissionGranted = RestNotifications.HasOverlayPermission();
         _currentVersion = GitHubRelease.FormatVersion(AppUpdateService.CurrentVersion);
@@ -1261,6 +1271,9 @@
         _fetchModelsCts = null;
         RestAlertSettings.Changed -= HandleSettingsChanged;
         WorkoutSchedule.Changed -= HandleSettingsChanged;
+        CloudSync.Changed -= OnCloudSyncChanged;
         SessionService.AppActivated -= OnAppActivated;
     }
+
+    private void OnCloudSyncChanged() => _ = InvokeAsync(StateHasChanged);
 }

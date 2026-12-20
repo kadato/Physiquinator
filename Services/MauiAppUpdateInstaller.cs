@@ -4,7 +4,10 @@ using System.Diagnostics;
 using System.IO.Compression;
 
 #if ANDROID
+using Android.App;
 using Android.Content;
+using Android.Content.PM;
+using Physiquinator.Platforms.Android.Services;
 #endif
 
 namespace Physiquinator.Services;
@@ -72,7 +75,7 @@ public sealed class MauiAppUpdateInstaller : IAppUpdateInstaller
     {
         var apkPath = Path.Combine(FileSystem.CacheDirectory, GitHubReleaseAssets.AndroidApk);
         await DownloadAsync(downloadUrl, apkPath, progress, cancellationToken);
-        LaunchApkInstaller(apkPath);
+        await LaunchApkInstallerAsync(apkPath, cancellationToken);
     }
 #endif
 
@@ -124,7 +127,7 @@ public sealed class MauiAppUpdateInstaller : IAppUpdateInstaller
 #endif
 
 #if ANDROID
-    private static void LaunchApkInstaller(string apkPath)
+    private static async Task LaunchApkInstallerAsync(string apkPath, CancellationToken cancellationToken)
     {
         Android.Content.Context context = Microsoft.Maui.ApplicationModel.Platform.AppContext;
         var file = new Java.IO.File(apkPath);
@@ -144,6 +147,81 @@ public sealed class MauiAppUpdateInstaller : IAppUpdateInstaller
             throw new InvalidOperationException("Installation permission required. Please enable 'Allow from this source' for Physiquinator in Android settings and tap Install again.");
         }
 
+        try
+        {
+            await CommitPackageInstallerSessionAsync(context, apkPath, file.Length(), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Fall back to the classic ACTION_VIEW installer on OEMs or devices where
+            // PackageInstaller session APIs fail unexpectedly.
+            System.Diagnostics.Debug.WriteLine($"PackageInstaller session failed, falling back to ACTION_VIEW: {ex}");
+            LaunchLegacyApkInstaller(context, file);
+        }
+    }
+
+    private static async Task CommitPackageInstallerSessionAsync(
+        Android.Content.Context context,
+        string apkPath,
+        long apkSizeBytes,
+        CancellationToken cancellationToken)
+    {
+        var packageInstaller = context.PackageManager?.PackageInstaller
+            ?? throw new InvalidOperationException("Android PackageInstaller is unavailable.");
+
+        var sessionParams = new PackageInstaller.SessionParams(PackageInstallMode.FullInstall);
+        sessionParams.SetAppPackageName(context.PackageName);
+
+        if (OperatingSystem.IsAndroidVersionAtLeast(31))
+        {
+            sessionParams.SetRequireUserAction((int)PackageInstallUserAction.NotRequired);
+        }
+
+        if (OperatingSystem.IsAndroidVersionAtLeast(34))
+        {
+            sessionParams.SetRequestUpdateOwnership(true);
+        }
+
+        var sessionId = packageInstaller.CreateSession(sessionParams);
+        try
+        {
+            using var session = packageInstaller.OpenSession(sessionId);
+
+            await using (Stream apkInput = new FileStream(apkPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true))
+            using (Stream sessionOutput = session.OpenWrite("physiquinator-update.apk", 0, apkSizeBytes))
+            {
+                await apkInput.CopyToAsync(sessionOutput, 81920, cancellationToken);
+                session.Fsync(sessionOutput);
+            }
+
+            // Explicit component intent is required on Android 14+ (API 34+) for mutable PendingIntents.
+            var callbackIntent = new Intent(context, typeof(AppUpdateInstallReceiver));
+            callbackIntent.SetPackage(context.PackageName);
+
+            var pendingIntentFlags = PendingIntentFlags.UpdateCurrent;
+            if (OperatingSystem.IsAndroidVersionAtLeast(31))
+            {
+                pendingIntentFlags |= PendingIntentFlags.Mutable;
+            }
+
+            var pendingIntent = PendingIntent.GetBroadcast(
+                context,
+                sessionId,
+                callbackIntent,
+                pendingIntentFlags)
+                ?? throw new InvalidOperationException("Failed to create PackageInstaller callback PendingIntent.");
+
+            session.Commit(pendingIntent.IntentSender);
+        }
+        catch
+        {
+            try { packageInstaller.AbandonSession(sessionId); } catch { }
+            throw;
+        }
+    }
+
+    private static void LaunchLegacyApkInstaller(Android.Content.Context context, Java.IO.File file)
+    {
         Android.Net.Uri uri = AndroidX.Core.Content.FileProvider.GetUriForFile(
             context,
             $"{context.PackageName}.fileprovider",

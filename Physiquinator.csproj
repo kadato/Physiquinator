@@ -46,8 +46,15 @@
         <DefaultItemExcludes>$(DefaultItemExcludes);Physiquinator.Core\**;Physiquinator.UI\**;Physiquinator.Tests\**;Physiquinator.Web\**;Physiquinator.Wasm\**;artifacts\**;tools\**</DefaultItemExcludes>
     </PropertyGroup>
 
-    <ItemGroup Condition="'$(PhysiquinatorGoogleClientId)' != ''">
-        <AssemblyMetadata Include="PhysiquinatorGoogleClientId" Value="$(PhysiquinatorGoogleClientId)" />
+    <PropertyGroup>
+        <_ResolvedGoogleClientId>$(PhysiquinatorGoogleClientId)</_ResolvedGoogleClientId>
+        <_ResolvedGoogleClientId Condition="'$(PhysiquinatorGoogleAndroidClientId)' != '' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">$(PhysiquinatorGoogleAndroidClientId)</_ResolvedGoogleClientId>
+        <_ResolvedGoogleClientId Condition="'$(PhysiquinatorGoogleIosClientId)' != '' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">$(PhysiquinatorGoogleIosClientId)</_ResolvedGoogleClientId>
+        <_ResolvedGoogleClientId Condition="'$(PhysiquinatorGoogleDesktopClientId)' != '' And ($([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' Or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst')">$(PhysiquinatorGoogleDesktopClientId)</_ResolvedGoogleClientId>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(_ResolvedGoogleClientId)' != ''">
+        <AssemblyMetadata Include="PhysiquinatorGoogleClientId" Value="$(_ResolvedGoogleClientId)" />
     </ItemGroup>
 
     <!-- Debug Configuration: Optimize for fast deployment -->

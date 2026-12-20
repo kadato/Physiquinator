@@ -77,10 +77,12 @@ jobs:
           -p:AndroidSigningStorePass=$env:ANDROID_KEYSTORE_PASSWORD `
           -p:AndroidSigningKeyAlias=physiquinator `
           -p:AndroidSigningKeyPass=$env:ANDROID_KEY_PASSWORD `
+          -p:PhysiquinatorGoogleAndroidClientId="$env:GOOGLE_OAUTH_ANDROID_CLIENT_ID" `
           -o ./artifacts/android
       env:
         ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        GOOGLE_OAUTH_ANDROID_CLIENT_ID: ${{ vars.GOOGLE_OAUTH_ANDROID_CLIENT_ID }}
 
     - name: Upload Android APK
       uses: actions/upload-artifact@v7
@@ -110,7 +112,10 @@ jobs:
           -p:ApplicationDisplayVersion=${{ needs.build-android.outputs.version }} `
           -p:ApplicationVersion=${{ needs.build-android.outputs.version_code }} `
           -p:WindowsPackageType=None `
+          -p:PhysiquinatorGoogleDesktopClientId="$env:GOOGLE_OAUTH_DESKTOP_CLIENT_ID" `
           -o ./artifacts/windows
+      env:
+        GOOGLE_OAUTH_DESKTOP_CLIENT_ID: ${{ vars.GOOGLE_OAUTH_DESKTOP_CLIENT_ID }}
 
     - name: Upload Windows build
       uses: actions/upload-artifact@v7

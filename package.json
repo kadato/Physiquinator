@@ -10,6 +10,6 @@
   "devDependencies": {
     "cf": "1.1.0",
     "lightningcss": "^1.33.0",
-    "wrangler": "4.173.1"
+    "wrangler": "4.176.0"
   }
 }

@@ -15,8 +15,8 @@
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
 
     <!-- UI -->
-    <PackageVersion Include="MudBlazor" Version="9.15.0" />
-    <PackageVersion Include="Markdig" Version="1.6.0" />
+    <PackageVersion Include="MudBlazor" Version="9.16.0" />
+    <PackageVersion Include="Markdig" Version="1.8.0" />
     <PackageVersion Include="Plugin.LocalNotification" Version="14.2.0" />
 
     <!-- SQLite -->
@@ -39,8 +39,8 @@
     <PackageVersion Include="xunit.analyzers" Version="2.4.0" />
 
     <!-- MCP -->
-    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
-    <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.5.0" />
 
     <!-- Code quality analysis -->
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />

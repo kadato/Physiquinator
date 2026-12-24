@@ -25,6 +25,9 @@ public sealed class AppInitializationService(
 
     public event Action? ProgressChanged;
 
+    /// <summary>Raised when any scoped instance finishes initialization (used by native splash handoff).</summary>
+    public static event Action? AnyReady;
+
     public Task EnsureInitializedAsync() =>
         _initializationTask ??= InitializeCoreAsync();
 
@@ -72,16 +75,18 @@ public sealed class AppInitializationService(
                 }
             }
 
-            if (autoBackup is not null)
-            {
-                await autoBackup.SyncFromDestinationIfNewerAsync().ConfigureAwait(false);
-            }
-
             IsReady = true;
             NotifyProgress();
+            AnyReady?.Invoke();
 
-            // Run cloud sync in the background after the UI is ready so offline
-            // launches are never delayed waiting on the network.
+            // Run auto-backup restore check and cloud sync in the background
+            // after the UI is ready so cold launches never block on slow SAF
+            // storage or network I/O.
+            if (autoBackup is not null)
+            {
+                _ = autoBackup.SyncFromDestinationIfNewerAsync();
+            }
+
             if (cloudSync is not null)
             {
                 _ = cloudSync.SyncIfConnectedAsync();

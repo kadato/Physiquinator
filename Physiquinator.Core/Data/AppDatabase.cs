@@ -28,9 +28,9 @@ public sealed class AppDatabase
 
         try
         {
-            // Execute PRAGMAs safely. Some pragmas return row values and must use ExecuteScalarAsync.
-            // busy_timeout makes concurrent writers (multiple circuits or tabs) wait
-            // for the lock instead of failing with "database is locked" on contact.
+            // Execute PRAGMAs safely (sqlite3_prepare_v2 runs one statement per
+            // command). Keep synchronous/temp_store/cache/mmap sequential on the
+            // connection.
             await _database.ExecuteScalarAsync<string>("PRAGMA busy_timeout = 5000;").ConfigureAwait(false);
             await _database.ExecuteScalarAsync<string>("PRAGMA journal_mode = WAL;").ConfigureAwait(false);
             await _database.ExecuteScalarAsync<string>("PRAGMA synchronous = NORMAL;").ConfigureAwait(false);

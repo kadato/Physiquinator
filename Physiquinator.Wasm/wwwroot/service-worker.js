@@ -32,8 +32,9 @@ const SHELL_ASSETS = [
 
 // Scoped CSS is fingerprinted per build, and the wrapper stylesheet imports it
 // by that hashed name. Read the import so a first offline load gets it too.
-async function scopedCssImports() {
-    const response = await fetch("./Physiquinator.Wasm.styles.css", { cache: "no-cache" });
+async function scopedCssImports(cache) {
+    const response = (await cache.match("./Physiquinator.Wasm.styles.css"))
+        || await fetch("./Physiquinator.Wasm.styles.css", { cache: "no-cache" });
     if (!response.ok)
         return [];
 
@@ -45,8 +46,9 @@ async function scopedCssImports() {
 // .NET 11 embeds the boot manifest in dotnet.js between these markers instead
 // of emitting blazor.boot.json. The manifest lists every assembly, runtime and
 // native module the app loads, with hashed names.
-async function frameworkAssets() {
-    const response = await fetch(BOOT_SCRIPT, { cache: "no-cache" });
+async function frameworkAssets(cache) {
+    const response = (await cache.match(BOOT_SCRIPT))
+        || await fetch(BOOT_SCRIPT, { cache: "no-cache" });
     if (!response.ok)
         return [];
 
@@ -82,7 +84,7 @@ self.addEventListener("install", e => {
         const cache = await caches.open(CACHE);
         await Promise.allSettled(SHELL_ASSETS.map(url => cache.add(url)));
         try {
-            const assets = [...await frameworkAssets(), ...await scopedCssImports()];
+            const assets = [...await frameworkAssets(cache), ...await scopedCssImports(cache)];
             await Promise.allSettled(assets.map(url => cache.add(url)));
         } catch {
             // Offline first install. Runtime caching still fills the gaps.

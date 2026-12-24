@@ -12,7 +12,11 @@
         <button type="button"
                 class="@btnDecClass"
                 @onclick="@(() => Adjust(-1))"
-                aria-label="@(string.IsNullOrWhiteSpace(Label) ? "Decrease value" : string.Format("Decrease {0}", Label))">&#x2212;</button>
+                aria-label="@(string.IsNullOrWhiteSpace(Label) ? "Decrease value" : string.Format("Decrease {0}", Label))">
+            <svg class="set-metric-stepper__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" />
+            </svg>
+        </button>
         <div class="@valueSlotClass">
             <button @ref="_valueButtonRef"
                     type="button"
@@ -56,7 +60,11 @@
         <button type="button"
                 class="@btnIncClass"
                 @onclick="@(() => Adjust(1))"
-                aria-label="@(string.IsNullOrWhiteSpace(Label) ? "Increase value" : string.Format("Increase {0}", Label))">&#x2B;</button>
+                aria-label="@(string.IsNullOrWhiteSpace(Label) ? "Increase value" : string.Format("Increase {0}", Label))">
+            <svg class="set-metric-stepper__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" />
+            </svg>
+        </button>
     </div>;
 }
 

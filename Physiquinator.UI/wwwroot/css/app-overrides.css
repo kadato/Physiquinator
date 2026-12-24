@@ -69,13 +69,17 @@ p, li, .mud-typography-body1, .mud-typography-body2 { text-wrap: pretty; line-he
 .app-shell {
   display:flex; flex-direction:column; flex:1 1 auto; width:100%; min-height:0; height:100%; overflow:clip;
   background-color: var(--pl-paper);
-  background-image: 
-    linear-gradient(to right, var(--pl-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--pl-grid-line) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-image:
+    radial-gradient(circle, color-mix(in srgb, var(--pl-ink) 12%, transparent) 1px, transparent 1.25px);
+  background-size: 20px 20px;
+  background-position: 10px 10px;
+}
+html[data-theme-mode="dark"] .app-shell {
+  background-image:
+    radial-gradient(circle, color-mix(in srgb, var(--pl-ink) 11%, transparent) 1px, transparent 1.25px);
 }
 .app-main-scroll {
-  flex:1 1 auto; min-height:0; width:100%; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior-y:contain; scroll-padding-top: 0;
+  flex:1 1 auto; min-height:0; width:100%; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior-y:contain; scroll-padding-top: 12px; scroll-padding-bottom: calc(var(--app-nav-pill-height, 58px) + var(--app-nav-pill-bottom, 12px) + 28px + env(safe-area-inset-bottom, 0px));
   background: transparent;
 }
 .app-page-container { padding-left: var(--page-x) !important; padding-right: var(--page-x) !important; padding-top: 16px !important; padding-bottom: 24px !important; max-width: var(--page-max) !important; margin-inline:auto !important; }
@@ -124,12 +128,19 @@ p, li, .mud-typography-body1, .mud-typography-body2 { text-wrap: pretty; line-he
 .empty-state .mud-icon-root { font-size:32px !important; width:32px !important; height:32px !important; color:var(--pl-stone); }
 .plate-card { position:relative; background:var(--pl-chip); border:var(--hairline); border-radius:var(--radius); overflow:hidden; }
 .app-nav-pill { position:fixed; left:0; right:0; margin-inline:auto; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); z-index:1100 !important; width:min(440px, calc(100% - 24px)); pointer-events:auto !important; }
-.app-nav-pill__inner { pointer-events:auto !important; display:flex; align-items:stretch; gap:0; height:56px; background:var(--pl-chip); border:var(--hairline-strong); border-radius:var(--radius); overflow:hidden; }
-.app-nav-tab { display:flex; flex:1 1 0px; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:0; margin:0; padding:6px 8px; border:none; background:transparent; color:var(--pl-stone); text-decoration:none; cursor:pointer; font-family:var(--font-mono); position:relative; transition:background 120ms ease, color 120ms ease, transform 90ms cubic-bezier(0.2, 0, 0, 1), opacity 90ms ease !important; touch-action:manipulation; -webkit-tap-highlight-color:transparent; pointer-events:auto !important; }
-.app-nav-tab .mud-icon-root { font-size:20px !important; width:20px !important; height:20px !important; pointer-events:none; }
-.app-nav-tab--active { background:var(--pl-accent-bg) !important; color:var(--pl-accent-fg) !important; font-weight:700; }
+.app-nav-pill__inner { pointer-events:auto !important; display:flex; align-items:stretch; gap:0; height:58px; background:var(--pl-chip); border:var(--hairline-strong); border-radius:var(--radius); overflow:hidden; }
+.app-nav-tab { display:flex; flex:1 1 0px; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-width:0; margin:0; padding:6px 6px; border:none; background:transparent; color:var(--pl-stone); text-decoration:none; cursor:pointer; font-family:var(--font-mono); position:relative; transition:background 120ms ease, color 120ms ease, transform 90ms cubic-bezier(0.2, 0, 0, 1), opacity 90ms ease !important; touch-action:manipulation; -webkit-tap-highlight-color:transparent; pointer-events:auto !important; }
+.app-nav-tab .mud-icon-root { font-size:21px !important; width:21px !important; height:21px !important; pointer-events:none; }
+.app-nav-tab__icon--active { display:none !important; }
+.app-nav-tab--active .app-nav-tab__icon--inactive { display:none !important; }
+.app-nav-tab--active .app-nav-tab__icon--active { display:inline-block !important; }
+.app-nav-tab:focus-visible { outline:2px solid var(--pl-focus); outline-offset:-3px; z-index:2; }
+.app-nav-tab:hover:not(.app-nav-tab--active) { background:color-mix(in srgb, var(--pl-ink) 6%, transparent); color:var(--pl-ink); }
+.app-nav-tab--active { background:var(--pl-accent-bg) !important; color:var(--pl-accent-fg) !important; font-weight:900; }
+.app-nav-tab--active::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:var(--pl-volt-edge, currentColor); pointer-events:none; }
 .app-nav-tab--active .mud-icon-root { color:inherit !important; }
-.app-nav-tab__label { font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.14em; text-transform:uppercase; line-height:1; pointer-events:none; }
+.app-nav-tab__label { font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.10em; text-transform:uppercase; line-height:1; pointer-events:none; }
+.app-nav-tab--active .app-nav-tab__label { font-weight:900; }
 .app-nav-tab:active { opacity:0.85; transform: translate(1px, 1px); }
 .app-shell .app-main-scroll { padding-bottom:calc(56px + 28px + env(safe-area-inset-bottom,0px) + var(--app-ime-inset,0px)); }
 .app-shell--immersive .app-main-scroll { padding-bottom:var(--app-ime-inset, 0px); }
@@ -1009,6 +1020,22 @@ html[data-theme-mode="dark"] .rest-timer-digits {
   text-shadow: none !important;
   animation: rest-urgent-pulse 1.2s ease-in-out infinite;
 }
+/* Non-text urgency cues (zero layout shift): dashed top/bottom rule when
+   imminent (<=10s), double inset frame when urgent (<=5s). */
+.rest-timer-display:has(.rest-timer-digits--imminent) {
+  box-shadow: inset 0 4px 0 var(--pl-warn-text), inset 0 -4px 0 var(--pl-warn-text);
+  border-top: 2px dashed var(--pl-warn-text);
+  border-bottom: 2px dashed var(--pl-warn-text);
+}
+.rest-timer-display:has(.rest-timer-digits--urgent) {
+  box-shadow:
+    inset 0 0 0 4px var(--pl-err-text),
+    inset 0 0 0 7px var(--pl-chip),
+    inset 0 0 0 9px var(--pl-err-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rest-timer-digits--urgent { animation: none !important; }
+}
 @keyframes rest-urgent-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }
@@ -1120,8 +1147,20 @@ html[data-theme-mode="dark"] .rest-timer-icon-btn--skip .mud-icon-root {
 .rest-timer-edge-track { flex-shrink:0; height:8px; margin:0; background:var(--pl-chip-2); border-top:1.5px solid var(--pl-ink-border); position:relative; overflow:hidden; }
 .rest-timer-edge-fill { width:100%; height:100%; background:var(--pl-volt-fill); border-radius:0; transform:scaleX(0); transform-origin:left; will-change:transform; transition: transform 1s linear; }
 html[data-theme-mode="dark"] .rest-timer-edge-fill { background: var(--pl-yellow); }
-.rest-timer-edge-fill--imminent { background: var(--pl-warning); }
-.rest-timer-edge-fill--urgent { background: var(--pl-error); }
+.rest-timer-edge-fill--imminent {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--pl-warning) 0 6px,
+    color-mix(in srgb, var(--pl-warning) 55%, var(--pl-chip)) 6px 10px
+  );
+}
+.rest-timer-edge-fill--urgent {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--pl-error) 0 5px,
+    var(--pl-chip) 5px 8px
+  );
+}
 .rest-timer-panel--complete.mud-paper { border-color:var(--pl-success) !important; background:var(--pl-chip) !important; }
 .rest-timer-complete-content { color:var(--pl-ink) !important; }
 .rest-timer-complete-title { color:var(--pl-ok-text) !important; font-weight:900 !important; }
@@ -1565,15 +1604,12 @@ html[data-theme-mode="light"] .mud-chip.mud-chip-color-error {
   margin-left: 12px !important;
 }
 
-/* Diagrams, Charts, and Heatmaps with CAD Fine-Line Checkered Grid */
+/* Heatmap panels keep a clean solid plate surface so cell shapes read clearly. */
 .history-heatmap-panel,
 .home-heatmap-panel,
 .activity-heatmap-card {
   background-color: var(--pl-chip) !important;
-  background-image:
-    linear-gradient(to right, var(--pl-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--pl-grid-line) 1px, transparent 1px) !important;
-  background-size: 16px 16px !important;
+  background-image: none !important;
   border: var(--hairline-strong) !important;
 }
 .progress-chart-header {
@@ -2859,10 +2895,7 @@ body:has(.mud-dialog) .app-main-scroll::-webkit-scrollbar,
   height: 56px !important;
   min-height: 56px !important;
   padding: 0 !important;
-  font-family: var(--font-display) !important;
-  font-size: 33px !important;
-  font-weight: 800 !important;
-  line-height: 1 !important;
+  line-height: 0 !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -2877,6 +2910,13 @@ body:has(.mud-dialog) .app-main-scroll::-webkit-scrollbar,
   -webkit-user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+.set-metric-stepper__icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  pointer-events: none;
 }
 .set-metric-stepper__btn:hover,
 .set-metric-stepper__btn.mud-button-root:hover {
@@ -2953,6 +2993,8 @@ html[data-theme-mode="dark"] .share-card__footer { border-top-color: var(--pl-ha
 @media (pointer: coarse), (max-width: 768px) {
   /* 16px stops iOS zoom. 44px keeps the inline edit target thumb-sized. */
   .history-detail-table__input { font-size:16px !important; height:44px !important; min-height:44px !important; }
+  .history-detail-table .infinite-table-head--5, .history-detail-table .infinite-table-row--5 { grid-template-columns: minmax(0,1.4fr) minmax(0,0.7fr) minmax(0,0.9fr) minmax(0,0.8fr) 96px; }
+  .history-detail-table__btn.mud-icon-button { width:44px !important; height:44px !important; min-width:44px !important; min-height:44px !important; }
 }
 .history-detail-table__btn.mud-icon-button { width:38px !important; height:38px !important; min-width:38px !important; min-height:38px !important; border:var(--hairline); border-radius:var(--radius); background:var(--pl-chip-2); position:relative; }
 .history-detail-table__btn.mud-icon-button::before { content:""; position:absolute; inset:-4px; }
@@ -3752,6 +3794,7 @@ html.app-ime-open .ai-chat-view--dialog {
 .heatmap-legend { display:flex; flex-wrap:wrap; align-items:center; column-gap:12px; row-gap:4px; }
 .hm-key { display:inline-flex; align-items:center; gap:5px; }
 .hm-glyph { display:inline-block; width:10px; height:10px; flex-shrink:0; border-radius:var(--radius); }
+.hm-glyph--done { background:var(--pl-success); border:1.5px solid var(--pl-success); }
 .hm-glyph--today { border-radius:0; border:0; background:transparent; box-shadow:inset 0 0 0 2px var(--pl-volt-fill), 0 0 0 1px var(--pl-paper); }
 .hm-glyph--scheduled { border:1.5px dashed var(--pl-stone-2); background:var(--pl-paper-2); }
 .hm-glyph--missed { border:1.5px solid var(--pl-stone-2); background:repeating-linear-gradient(-45deg, transparent 0 2px, color-mix(in srgb, var(--pl-stone-2) 34%, transparent) 2px 5px); }
@@ -5346,17 +5389,8 @@ html[data-theme-mode="light"] .app-main-scroll {
   box-shadow: var(--pl-plate-shadow-sm)!important;
 }
 
-/* Active states are volt, everywhere: nav tab, segmented tabs, schedule days,
-   filter chips. One live color owns "you are here" in both themes. */
-.app-nav-tab--active {
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--pl-volt-fill) 82%, #FFFFFF) 0%,
-    var(--pl-volt-fill) 100%
-  ) !important;
-  color: var(--pl-volt-fg) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
-}
+/* Active states are volt, everywhere: segmented tabs, schedule days, filter chips.
+   Nav pill active state is consolidated under html[data-theme-mode] .app-nav-tab--active. */
 .settings-tab--active,
 .settings-tab--active:hover:not(:active),
 .exercise-metric-tab--active,
@@ -6945,7 +6979,7 @@ html[data-theme-mode="dark"] .workout-timesup-banner__badge .mud-icon-root {
   gap: 6px;
   min-width: 0;
   white-space: nowrap;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
   background: var(--pl-chip) !important;
   color: var(--pl-ink) !important;
@@ -7365,15 +7399,19 @@ html[data-theme-mode="dark"] .workout-focus__dot--done {
   gap: 6px;
 }
 .workout-focus__stepper .set-metric-stepper__btn--compact {
-  /* flex-basis is what sizes the button in the row; the scoped compact CSS
-     pins it to 56px, so width alone did not shrink the buttons. */
-  flex-basis: 48px !important;
-  width: 48px !important;
-  min-width: 48px !important;
-  height: 48px !important;
-  min-height: 48px !important;
-  font-size: 24px !important;
-  font-weight: 900 !important;
+  /* Match the full 56px thumb target on active workout rep and weight controls. */
+  flex: 0 0 56px !important;
+  flex-basis: 56px !important;
+  width: 56px !important;
+  min-width: 56px !important;
+  max-width: 56px !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  padding: 0 !important;
+  line-height: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   background: var(--pl-chip-2) !important;
   border: 1.5px solid var(--pl-hairline-strong) !important;
   color: var(--pl-ink) !important;
@@ -7397,25 +7435,28 @@ html[data-theme-mode="dark"] .workout-focus__dot--done {
   color: var(--pl-yellow) !important;
 }
 .workout-focus__stepper .set-metric-stepper__value--compact {
-  height: 48px !important;
-  min-height: 48px !important;
-  font-size: 22px !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  font-size: 20px !important;
   font-weight: 900 !important;
+  padding: 0 4px !important;
   background: var(--pl-chip) !important;
   border: 1.5px solid var(--pl-ink-border) !important;
   color: var(--pl-ink) !important;
   box-shadow: none !important;
+}
+.workout-focus__stepper .set-metric-stepper__value--compact > span:not(.set-metric-stepper__value-unit) {
+  font-size: 20px !important;
 }
 .workout-focus__stepper .set-metric-stepper__value-unit {
   color: var(--pl-stone);
   font-size: 11px !important;
   letter-spacing: 0.06em;
 }
-/* The edit input matches the value box; the global stepper rules pin it to
-   56px/22px, which made it taller than the row it opens in. */
+/* The edit input matches the value box height. */
 .workout-focus__stepper .set-metric-stepper__input--compact {
-  height: 48px !important;
-  min-height: 48px !important;
+  height: 56px !important;
+  min-height: 56px !important;
 }
 .workout-focus__log {
   width: 84px;
@@ -7583,6 +7624,7 @@ html[data-theme-mode="dark"] .workout-next__preview {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 44px;
   padding: 10px 12px;
   cursor: pointer;
   user-select: none;
@@ -7678,12 +7720,18 @@ html[data-theme-mode="dark"] .workout-next__preview {
   gap: 6px;
 }
 .workout-focus__history-steppers .set-metric-stepper__btn--compact {
-  width: 48px !important;
-  min-width: 48px !important;
-  height: 48px !important;
-  min-height: 48px !important;
-  font-size: 24px !important;
-  font-weight: 800 !important;
+  flex: 0 0 56px !important;
+  flex-basis: 56px !important;
+  width: 56px !important;
+  min-width: 56px !important;
+  max-width: 56px !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  padding: 0 !important;
+  line-height: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   background: var(--pl-chip-2) !important;
   border: 1.5px solid var(--pl-hairline-strong) !important;
   color: var(--pl-ink) !important;
@@ -7707,9 +7755,13 @@ html[data-theme-mode="dark"] .workout-next__preview {
   color: var(--pl-yellow) !important;
 }
 .workout-focus__history-steppers .set-metric-stepper__value--compact {
-  height: 48px !important;
-  min-height: 48px !important;
+  height: 56px !important;
+  min-height: 56px !important;
   font-size: 16px !important;
+}
+.workout-focus__history-steppers .set-metric-stepper__input--compact {
+  height: 56px !important;
+  min-height: 56px !important;
 }
 
 /* REST TAKEOVER, two distinct cards, not a fused block */
@@ -8103,25 +8155,28 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
 .workout-sequence-strip {
   display: flex;
   align-items: stretch;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
-  padding: 2px 2px 4px;
+  scroll-snap-type: x proximity;
+  padding: 4px 2px 6px;
   scrollbar-width: none;
 }
 .workout-sequence-strip::-webkit-scrollbar { display: none; }
 .workout-sequence-strip__item {
   flex: 0 0 auto;
+  scroll-snap-align: start;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 7px 8px 6px;
+  gap: 6px;
+  padding: 8px 10px 7px;
   background: var(--pl-chip);
-  border: 1.5px solid var(--pl-hairline);
+  border: 1.5px solid var(--pl-hairline-strong);
   cursor: pointer;
-  min-width: 62px;
-  min-height: 44px;
+  min-width: 68px;
+  min-height: 50px;
   transition: transform 90ms cubic-bezier(0.2, 0, 0, 1), box-shadow 90ms cubic-bezier(0.2, 0, 0, 1), background 120ms ease, border-color 120ms ease;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -8131,9 +8186,19 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
 }
 .workout-sequence-strip__item--active {
   background: var(--pl-volt-fill);
-  border-color: var(--pl-volt-edge);
+  border: 2px solid var(--pl-volt-edge);
   box-shadow: var(--pl-plate-shadow-sm);
   transform: translate(-1px, -1px);
+}
+.workout-sequence-strip__item--active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--pl-volt-edge);
+  pointer-events: none;
 }
 .workout-sequence-strip__item--active:active {
   transform: translate(2px, 2px) !important;
@@ -8143,56 +8208,72 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: var(--pl-stone);
+  line-height: 1;
 }
-.workout-sequence-strip__item--active .workout-sequence-strip__num { color: var(--pl-volt-fg); }
+.workout-sequence-strip__item--active .workout-sequence-strip__num {
+  color: var(--pl-volt-fg);
+}
 .workout-sequence-strip__pips {
   display: flex;
-  gap: 4px;
+  gap: 5px;
   align-items: center;
   justify-content: center;
+  min-height: 14px;
 }
+/* Pending set: hollow dashed square (distinct shape even in grayscale) */
 .workout-sequence-strip__pip {
-  width: 8px;
-  height: 8px;
-  background: var(--pl-paper-2);
-  border: 1.5px solid var(--pl-hairline-strong);
-  display: block;
+  width: 10px;
+  height: 10px;
+  background: transparent;
+  border: 1.5px dashed var(--pl-hairline-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
   box-sizing: border-box;
-  transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+  flex-shrink: 0;
+  transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
 }
+/* Completed set: solid filled square */
 .workout-sequence-strip__pip--done {
   background: var(--pl-success) !important;
-  border-color: var(--pl-success) !important;
+  border: 1.5px solid var(--pl-success) !important;
 }
+/* Current active set: taller framed box with contrasting inner dot so it
+   stands out immediately with zero reliance on color alone. */
 .workout-sequence-strip__pip--active {
-  width: 8px;
-  height: 8px;
-  background: var(--pl-volt-fill) !important;
-  border: 1.5px solid var(--pl-volt-edge) !important;
-  box-shadow: 0 0 0 1.5px var(--pl-volt-fill), 0 0 0 3px var(--pl-volt-edge) !important;
+  width: 14px;
+  height: 12px;
+  background: var(--pl-chip) !important;
+  border: 2px solid var(--pl-volt-edge) !important;
   z-index: 1;
 }
+.workout-sequence-strip__pip--active::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  background: var(--pl-volt-edge);
+  display: block;
+}
+/* Inside the active exercise card: keep pending dashed, done solid, active
+   taller hollow frame + center dot so done vs current are never confused. */
 .workout-sequence-strip__item--active .workout-sequence-strip__pip {
   background: transparent;
-  border: 1.5px solid color-mix(in srgb, var(--pl-volt-fg) 40%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--pl-volt-fg) 60%, transparent);
 }
 .workout-sequence-strip__item--active .workout-sequence-strip__pip--done {
   background: var(--pl-volt-fg) !important;
-  border-color: var(--pl-volt-fg) !important;
-  opacity: 0.95;
+  border: 1.5px solid var(--pl-volt-fg) !important;
+  opacity: 1;
 }
 .workout-sequence-strip__item--active .workout-sequence-strip__pip--active {
-  background: var(--pl-volt-fg) !important;
-  border: 2px solid var(--pl-volt-fill) !important;
-  box-shadow: 0 0 0 1.5px var(--pl-volt-fg) !important;
+  background: var(--pl-volt-fill) !important;
+  border: 2px solid var(--pl-volt-fg) !important;
 }
-.workout-sequence-strip__item--active .workout-sequence-strip__pip--done.workout-sequence-strip__pip--active {
+.workout-sequence-strip__item--active .workout-sequence-strip__pip--active::after {
   background: var(--pl-volt-fg) !important;
-  border: 1.5px solid var(--pl-volt-fg) !important;
-  box-shadow: none !important;
-  transform: none !important;
 }
 
 /* Completed rail, brutal details */
@@ -8471,15 +8552,16 @@ html[data-theme-mode="dark"] .workout-done__plate {
   .workout-focus__controls { padding: 10px; gap: 6px; }
   .workout-focus__log { width: 56px !important; min-width: 56px !important; }
   .workout-focus__log-label { font-size: 11px !important; letter-spacing: 0.1em !important; }
-  /* Narrow phones: 44px stepper buttons (the touch-target floor) and 16px
-     digits leave the value box enough room for values like 102.5 KG. The
-     digit span needs its own rule because the scoped compact CSS pins it
-     to 22px, overriding the smaller size set on the value button. */
-  .workout-focus__stepper .set-metric-stepper__btn--compact { flex-basis: 44px !important; width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; font-size: 24px !important; }
-  .workout-focus__stepper .set-metric-stepper__value--compact { height: 44px !important; min-height: 44px !important; font-size: 16px !important; padding: 0 4px !important; }
+  /* Narrow phones: 52px stepper buttons give a generous thumb target while
+     leaving the value box room for values like 102.5 KG. The digit span needs
+     its own rule because the scoped compact CSS pins it to 22px, overriding
+     the smaller size set on the value button. */
+  .workout-focus__stepper .set-metric-stepper__btn--compact { flex: 0 0 52px !important; flex-basis: 52px !important; width: 52px !important; min-width: 52px !important; max-width: 52px !important; height: 52px !important; min-height: 52px !important; }
+  .workout-focus__stepper .set-metric-stepper__icon { width: 22px; height: 22px; }
+  .workout-focus__stepper .set-metric-stepper__value--compact { height: 52px !important; min-height: 52px !important; font-size: 16px !important; padding: 0 4px !important; }
   .workout-focus__stepper .set-metric-stepper__value--compact > span:not(.set-metric-stepper__value-unit) { font-size: 16px !important; }
   .workout-focus__stepper .set-metric-stepper__value-unit { margin-left: 2px; }
-  .workout-focus__stepper .set-metric-stepper__input--compact { height: 44px !important; min-height: 44px !important; font-size: 16px !important; padding: 0 4px !important; }
+  .workout-focus__stepper .set-metric-stepper__input--compact { height: 52px !important; min-height: 52px !important; font-size: 16px !important; padding: 0 4px !important; }
 }
 
 /* Removed duplicates: hide legacy expand labels and duplicated strips */
@@ -8748,6 +8830,9 @@ html[data-theme-mode="light"] .workout-sequence-strip__item--active {
   border: 2.5px solid var(--pl-ink) !important;
   box-shadow: 4px 4px 0 var(--pl-plate-shadow-color) !important;
 }
+html[data-theme-mode="light"] .workout-sequence-strip__item--active::before {
+  background: var(--pl-ink) !important;
+}
 html[data-theme-mode="light"] .workout-sequence-strip__item--active .workout-sequence-strip__name,
 html[data-theme-mode="light"] .workout-sequence-strip__item--active .workout-sequence-strip__num {
   color: var(--pl-ink) !important;
@@ -8755,15 +8840,19 @@ html[data-theme-mode="light"] .workout-sequence-strip__item--active .workout-seq
 }
 html[data-theme-mode="light"] .workout-sequence-strip__pip--active {
   background: var(--pl-volt-fill) !important;
-  border: 1.5px solid var(--pl-volt-edge) !important;
+  border: 2px solid var(--pl-ink-border) !important;
+}
+html[data-theme-mode="light"] .workout-sequence-strip__pip--active::after {
+  background: var(--pl-ink-border) !important;
 }
 html[data-theme-mode="light"] .workout-sequence-strip__pip--done {
   background: var(--pl-success) !important;
   border: 1.5px solid var(--pl-ink-border) !important;
 }
 html[data-theme-mode="light"] .workout-sequence-strip__pip:not(.workout-sequence-strip__pip--done):not(.workout-sequence-strip__pip--active) {
-  border-color: var(--pl-ink-border) !important;
-  background: var(--pl-chip) !important;
+  border: 1.5px dashed var(--pl-ink-border) !important;
+  background: transparent !important;
+  opacity: 0.72;
 }
 html[data-theme-mode="light"] .workout-completed-rail__check {
   background: var(--pl-success) !important;
@@ -8786,10 +8875,18 @@ html[data-theme-mode="light"] .rest-timer-edge-fill {
   background: var(--pl-ink) !important;
 }
 html[data-theme-mode="light"] .rest-timer-edge-fill--imminent {
-  background: var(--pl-warning) !important;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--pl-warning) 0 6px,
+    color-mix(in srgb, var(--pl-warning) 55%, var(--pl-chip)) 6px 10px
+  ) !important;
 }
 html[data-theme-mode="light"] .rest-timer-edge-fill--urgent {
-  background: var(--pl-error) !important;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--pl-error) 0 5px,
+    var(--pl-chip) 5px 8px
+  ) !important;
 }
 html[data-theme-mode="light"] .workout-actions__btn--discard {
   background: var(--pl-chip-2) !important;
@@ -8812,8 +8909,6 @@ html[data-theme-mode="light"] .workout-actions__btn--end:hover {
 }
 html[data-theme-mode="light"] .app-nav-pill__inner {
   background: var(--pl-chip) !important;
-  border: 2px solid var(--pl-ink-border) !important;
-  box-shadow: 8px 8px 0 var(--pl-plate-shadow-color) !important;
 }
 html[data-theme-mode="light"] .mud-dialog {
   border: 1.5px solid var(--pl-ink-border) !important;
@@ -9873,6 +9968,9 @@ html[data-theme-mode] .app-nav-tab--active {
   color: var(--pl-volt-fg) !important;
   box-shadow: none !important;
 }
+html[data-theme-mode] .app-nav-tab--active::before {
+  background: var(--pl-edge) !important;
+}
 
 /* ---- Primary actions: flat fill, hard shadow, press into the slab ----- */
 html[data-theme-mode] :is(
@@ -10057,6 +10155,12 @@ html[data-theme-mode] .mud-dialog-title {
 html[data-theme-mode] .mud-dialog-title * {
   color: inherit;
 }
+html[data-theme-mode] .mud-dialog-title .update-dialog__version-tag {
+  color: var(--pl-ink-2);
+}
+html[data-theme-mode] .mud-dialog-title .update-dialog__version-tag--target {
+  color: var(--pl-ink);
+}
 html[data-theme-mode] .mud-dialog:has(.dialog-title-icon-box--error) .mud-dialog-title { background: var(--pl-fill-red) !important; }
 html[data-theme-mode] .mud-dialog:has(.dialog-title-icon-box--warning) .mud-dialog-title { background: var(--pl-fill-amber) !important; }
 html[data-theme-mode] .mud-dialog:has(.dialog-title-icon-box--success) .mud-dialog-title { background: var(--pl-fill-green) !important; }
@@ -10101,4 +10205,22 @@ html[data-theme-mode] .mud-button-outlined.mud-button-outlined-primary {
   background: color-mix(in srgb, var(--pl-volt-fill) 14%, var(--pl-chip)) !important;
   border-color: var(--pl-volt-fill) !important;
   color: var(--pl-ink) !important;
+}
+
+/* Layout and style containment prevents full-page relayout on scroll and tab
+   switches without clipping hard-offset shadows or popovers. */
+.home-heatmap-panel,
+.home-plan-list > *,
+.history-session-list > *,
+.activity-heatmap {
+  contain: layout style;
+}
+
+.history-session-list > * {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 112px;
+}
+
+.app-tab-pane[hidden] {
+  display: none !important;
 }

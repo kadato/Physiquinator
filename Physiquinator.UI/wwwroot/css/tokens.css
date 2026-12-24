@@ -126,7 +126,7 @@ html[data-theme="light"] {
 	--pl-error: #BE123C;
 	--pl-seal: #7C3AED;
 	--pl-dot: rgba(26, 27, 38, 0.09);
-	--pl-grid-line: rgba(26, 27, 38, 0.18);
+	--pl-grid-line: rgba(26, 27, 38, 0.08);
 	--pl-accent-bg: #FAFF00;
 	--pl-accent-fg: #10111A;
 	--pl-volt-fg: #10111A;
@@ -592,7 +592,7 @@ html[data-theme="one-dark-pro"] {
 	--pl-error: #E06C75;
 	--pl-seal: #C678DD;
 	--pl-dot: rgba(171, 178, 191, 0.06);
-	--pl-grid-line: rgba(62, 68, 81, 0.22);
+	--pl-grid-line: rgba(62, 68, 81, 0.14);
 	--pl-accent-bg: #61AFEF;
 	--pl-accent-fg: #282C34;
 	--pl-volt-fg: #282C34;
@@ -649,7 +649,7 @@ html[data-theme="nord"] {
 	--pl-error: #E58A93;
 	--pl-seal: #B48EAD;
 	--pl-dot: rgba(236, 239, 244, 0.05);
-	--pl-grid-line: rgba(67, 76, 94, 0.35);
+	--pl-grid-line: rgba(67, 76, 94, 0.14);
 	--pl-accent-bg: #88C0D0;
 	--pl-accent-fg: #2E3440;
 	--pl-volt-fg: #2E3440;
@@ -761,7 +761,7 @@ html[data-theme="solarized-light"] {
 	--pl-error: #A3274A;
 	--pl-seal: #6C71C4;
 	--pl-dot: rgba(101, 123, 131, 0.07);
-	--pl-grid-line: rgba(147, 161, 161, 0.18);
+	--pl-grid-line: rgba(147, 161, 161, 0.10);
 	--pl-accent-bg: #005DBB;
 	--pl-accent-fg: #FDF6E3;
 	--pl-volt-fg: #FDF6E3;
@@ -817,7 +817,7 @@ html[data-theme="github-dark"] {
 	--pl-error: #F85149;
 	--pl-seal: #BC8CFF;
 	--pl-dot: rgba(201, 209, 217, 0.04);
-	--pl-grid-line: rgba(48, 54, 61, 0.6);
+	--pl-grid-line: rgba(48, 54, 61, 0.16);
 	--pl-accent-bg: #238636;
 	--pl-accent-fg: #FFFFFF;
 	--pl-volt-fg: #0D1117;
@@ -874,7 +874,7 @@ html[data-theme="github-light"] {
 	--pl-error: #CF222E;
 	--pl-seal: #8250DF;
 	--pl-dot: rgba(36, 41, 47, 0.06);
-	--pl-grid-line: rgba(208, 215, 222, 0.75);
+	--pl-grid-line: rgba(208, 215, 222, 0.28);
 	--pl-accent-bg: #0969DA;
 	--pl-accent-fg: #FFFFFF;
 	--pl-volt-fg: #FFFFFF;
@@ -930,7 +930,7 @@ html[data-theme="night-owl"] {
 	--pl-error: #EF5350;
 	--pl-seal: #C792EA;
 	--pl-dot: rgba(214, 222, 235, 0.04);
-	--pl-grid-line: rgba(29, 59, 83, 0.45);
+	--pl-grid-line: rgba(29, 59, 83, 0.18);
 	--pl-accent-bg: #82AAFF;
 	--pl-accent-fg: #011627;
 	--pl-volt-fg: #011627;

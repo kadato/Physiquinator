@@ -17,18 +17,16 @@
 }
 
 .set-metric-stepper__btn {
-    display: grid !important;
-    place-items: center !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     flex: 0 0 56px;
     width: 56px;
     min-width: 56px;
     height: 56px;
     min-height: 56px;
     padding: 0;
-    font-family: var(--font-display) !important;
-    font-size: 33px !important;
-    font-weight: 800 !important;
-    line-height: 1 !important;
+    line-height: 0 !important;
     border-radius: var(--radius);
     border: var(--hairline-strong);
     background: var(--pl-chip-2);
@@ -41,6 +39,14 @@
     -webkit-user-select: none;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+}
+
+.set-metric-stepper__icon {
+    display: block;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    pointer-events: none;
 }
 
 .set-metric-stepper__btn--dec {
@@ -211,17 +217,15 @@ html[data-theme-mode="light"] .set-metric-stepper__btn--inc:hover {
 }
 
 .set-metric-stepper__btn--compact {
-    display: grid;
-    place-items: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex: 0 0 56px;
     width: 56px;
     min-width: 56px;
     height: 56px;
     padding: 0;
-    font-family: var(--font-display);
-    font-size: 33px;
-    font-weight: 800;
-    line-height: 1;
+    line-height: 0;
     border-radius: var(--radius);
     border: var(--hairline-strong);
     background: var(--pl-chip-2);

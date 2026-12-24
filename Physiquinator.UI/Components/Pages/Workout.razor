@@ -303,16 +303,17 @@ else
                     if (isDone) stateSuffix = ", done";
                     else if (isActive) stateSuffix = ", current set";
                     <button type="button"
-                            class="workout-sequence-strip__item @(isActive ? "workout-sequence-strip__item--active" : "")"
+                            class="workout-sequence-strip__item @(isActive ? "workout-sequence-strip__item--active" : "") @(isDone ? "workout-sequence-strip__item--done" : "")"
                             aria-label="@($"Go to {item.Exercise.Name}, exercise {(exerciseIndex + 1):D2}{stateSuffix}")"
                             aria-current="@(isActive ? "true" : null)"
                             @onclick="() => FocusExercise(exerciseIndex)">
                         <span class="workout-sequence-strip__num">@((item.ExerciseIndex + 1).ToString("D2"))</span>
-                        <span class="workout-sequence-strip__pips">
+                        <span class="workout-sequence-strip__pips" aria-hidden="true">
                             @for (int si = 0; si < item.TotalSets; si++)
                             {
                                 var done = SessionService.IsSetCompleted(item.ExerciseIndex, si);
-                                <span class="workout-sequence-strip__pip @(done ? "workout-sequence-strip__pip--done" : "") @(si == _activeSetIndices.GetValueOrDefault(item.ExerciseIndex, 0) && isActive ? "workout-sequence-strip__pip--active" : "")"></span>
+                                var isCurrentPip = si == _activeSetIndices.GetValueOrDefault(item.ExerciseIndex, 0) && isActive && !done;
+                                <span class="workout-sequence-strip__pip @(done ? "workout-sequence-strip__pip--done" : "") @(isCurrentPip ? "workout-sequence-strip__pip--active" : "")"></span>
                             }
                         </span>
                     </button>

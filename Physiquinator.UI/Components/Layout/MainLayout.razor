@@ -13,12 +13,13 @@
 @inject ILogger<MainLayout> Logger
 @inject IJSRuntime JSRuntime
 @inject SyncChangeNotifier SyncNotifier
+@inject UserProfileService UserProfileService
 
 @{
     var appShellClasses = "app-shell" +
         (_showBottomNav ? string.Empty : " app-shell--immersive") +
         (_useFixedDockPadding ? " app-shell--fixed-dock" : string.Empty) +
-        (ShouldShowBackFab() ? " app-shell--back-fab" : string.Empty);
+        (_showBackFab ? " app-shell--back-fab" : string.Empty);
 }
 
 <MudThemeProvider Theme="_mudTheme" @bind-IsDarkMode="_isDark" />
@@ -38,22 +39,50 @@
         <a class="skip-link" href="#main-content" @onclick="OnSkipClicked">@("Skip to content")</a>
         <main class="app-main-scroll" id="main-content" tabindex="-1">
             <MudContainer MaxWidth="MaxWidth.Small" Class="pb-4 app-page-container">
-                @Body
+                @if (_activeTab != TopLevelTab.None)
+                {
+                    @if (_homeMounted)
+                    {
+                        <div class="app-tab-pane" hidden="@(_activeTab != TopLevelTab.Home)">
+                            <Physiquinator.UI.Components.Pages.Home />
+                        </div>
+                    }
+                    @if (_historyMounted)
+                    {
+                        <div class="app-tab-pane" hidden="@(_activeTab != TopLevelTab.History)">
+                            <Physiquinator.UI.Components.Pages.History QuerySearch="@_historyQuerySearch"
+                                                                       QueryDays="@_historyQueryDays" />
+                        </div>
+                    }
+                    @if (_settingsMounted)
+                    {
+                        <div class="app-tab-pane" hidden="@(_activeTab != TopLevelTab.Settings)">
+                            <Physiquinator.UI.Components.Pages.Settings />
+                        </div>
+                    }
+                }
+                else
+                {
+                    @Body
+                }
             </MudContainer>
         </main>
 
         <nav class="app-nav-pill" aria-label="@("Main navigation")">
             <div class="app-nav-pill__inner">
                 <NavLink href="@AppRoutes.Home" class="app-nav-tab" Match="NavLinkMatch.All" ActiveClass="app-nav-tab--active">
-                    <MudIcon Icon="@Icons.Material.Filled.Home" Size="Size.Small" />
+                    <MudIcon Icon="@Icons.Material.Outlined.Home" Size="Size.Small" Class="app-nav-tab__icon--inactive" aria-hidden="true" />
+                    <MudIcon Icon="@Icons.Material.Filled.Home" Size="Size.Small" Class="app-nav-tab__icon--active" aria-hidden="true" />
                     <span class="app-nav-tab__label">@("Home")</span>
                 </NavLink>
                 <NavLink href="@AppRoutes.History" class="app-nav-tab" Match="NavLinkMatch.Prefix" ActiveClass="app-nav-tab--active">
-                    <MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" />
+                    <MudIcon Icon="@Icons.Material.Outlined.History" Size="Size.Small" Class="app-nav-tab__icon--inactive" aria-hidden="true" />
+                    <MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" Class="app-nav-tab__icon--active" aria-hidden="true" />
                     <span class="app-nav-tab__label">@("History")</span>
                 </NavLink>
                 <NavLink href="@AppRoutes.Settings" class="app-nav-tab" Match="NavLinkMatch.Prefix" ActiveClass="app-nav-tab--active">
-                    <MudIcon Icon="@Icons.Material.Filled.Settings" Size="Size.Small" />
+                    <MudIcon Icon="@Icons.Material.Outlined.Settings" Size="Size.Small" Class="app-nav-tab__icon--inactive" aria-hidden="true" />
+                    <MudIcon Icon="@Icons.Material.Filled.Settings" Size="Size.Small" Class="app-nav-tab__icon--active" aria-hidden="true" />
                     <span class="app-nav-tab__label">@("Settings")</span>
                 </NavLink>
             </div>
@@ -63,7 +92,7 @@
            instead of colliding with the pill and FABs. *@
         <div class="app-chrome-fade" aria-hidden="true"></div>
 
-        @if (ShouldShowBackFab())
+        @if (_showBackFab)
         {
             <MudIconButton Class="app-fab app-fab--secondary app-fab--bl-1 app-fab--back"
                            Icon="@Icons.Material.Filled.ArrowBack"
@@ -80,9 +109,19 @@ else
 }
 
 @code {
+    private enum TopLevelTab { None, Home, History, Settings }
+
+    private TopLevelTab _activeTab;
+    private bool _homeMounted;
+    private bool _historyMounted;
+    private bool _settingsMounted;
+    private string? _historyQuerySearch;
+    private string? _historyQueryDays;
+    private Guid _tabsProfileId;
     private bool _isDark = true;
     private MudBlazor.MudTheme _mudTheme = PhysiquinatorThemes.Default;
     private bool _showBottomNav = true;
+    private bool _showBackFab;
     private bool _useFixedDockPadding;
     private string? _initError;
     private bool _updatePromptShown;
@@ -252,12 +291,58 @@ else
     private void UpdateNavigationState()
     {
         var relativeUri = Navigation.ToBaseRelativePath(Navigation.Uri);
-        var path = relativeUri.Split('?')[0].TrimEnd('/');
+        var queryIndex = relativeUri.IndexOf('?');
+        var path = (queryIndex >= 0 ? relativeUri[..queryIndex] : relativeUri).TrimEnd('/');
+        var query = queryIndex >= 0 ? relativeUri[queryIndex..] : string.Empty;
         _lastRoutePath ??= path;
         _showBottomNav = ShouldShowBottomNav(path);
+        _showBackFab = ShouldShowBackFab(path);
         _useFixedDockPadding = !_showBottomNav
             ? !path.StartsWith(AppRoutes.WorkoutRoutePrefix, StringComparison.Ordinal)
-            : ShouldShowBackFab(path);
+            : _showBackFab;
+
+        var currentProfileId = UserProfileService.GetActiveProfile().Id;
+        if (!AppInit.IsReady)
+            return;
+
+        if (_tabsProfileId != Guid.Empty && _tabsProfileId != currentProfileId)
+        {
+            _homeMounted = false;
+            _historyMounted = false;
+        }
+        _tabsProfileId = currentProfileId;
+
+        if (path.Length == 0)
+        {
+            _activeTab = TopLevelTab.Home;
+            _homeMounted = true;
+        }
+        else if (string.Equals(path, "history", StringComparison.OrdinalIgnoreCase))
+        {
+            _activeTab = TopLevelTab.History;
+            _historyQuerySearch = query.Length > 0 ? GetQueryValue(query, "q") : null;
+            _historyQueryDays = query.Length > 0 ? GetQueryValue(query, "days") : null;
+            _historyMounted = true;
+        }
+        else if (string.Equals(path, "settings", StringComparison.OrdinalIgnoreCase))
+        {
+            _activeTab = TopLevelTab.Settings;
+            _settingsMounted = true;
+        }
+        else
+        {
+            _activeTab = TopLevelTab.None;
+            // Reset tab caches when entering a route that can mutate plans,
+            // workouts, or history so returning always shows fresh data.
+            if (path.StartsWith(AppRoutes.WorkoutRoutePrefix, StringComparison.Ordinal)
+                || path == AppRoutes.PlanRoutePath
+                || path.StartsWith(AppRoutes.PlanRoutePrefix, StringComparison.Ordinal)
+                || path.StartsWith(AppRoutes.HistoryRoutePrefix, StringComparison.Ordinal))
+            {
+                _homeMounted = false;
+                _historyMounted = false;
+            }
+        }
     }
 
     private static bool ShouldShowBottomNav(string path)
@@ -268,9 +353,6 @@ else
         if (path == "ai" || path == "assistant") return false;
         return true;
     }
-
-    private bool ShouldShowBackFab() =>
-        ShouldShowBackFab(Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0].TrimEnd('/'));
 
     private static bool ShouldShowBackFab(string path)
     {

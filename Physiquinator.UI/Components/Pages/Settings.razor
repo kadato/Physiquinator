@@ -560,16 +560,16 @@
                                 class="settings-dev-toggle mt-4"
                                 aria-expanded="@_showAiDeveloperTools"
                                 @onclick="() => _showAiDeveloperTools = !_showAiDeveloperTools">
-                            <span>@($"External AI tools ({ToolRegistry.GetAllTools().Count()})")</span>
+                            <span>@($"External AI tools ({SortedAiTools.Count})")</span>
                             <MudIcon Icon="@(_showAiDeveloperTools ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small" />
                         </button>
                         @if (_showAiDeveloperTools)
                         {
                             <div class="mt-3">
-                                <MudText Typo="Typo.subtitle2">@($"Available tools ({ToolRegistry.GetAllTools().Count()})")</MudText>
+                                <MudText Typo="Typo.subtitle2">@($"Available tools ({SortedAiTools.Count})")</MudText>
                                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@("You can also type 'log 82 kg today' in chat.")</MudText>
                                 <div class="ai-tools-list mt-2">
-                                    @foreach (var tool in ToolRegistry.GetAllTools().OrderBy(t => t.Name))
+                                    @foreach (var tool in SortedAiTools)
                                     {
                                         <div class="ai-tool-row">
                                             <span class="ai-tool-name">@tool.Name</span>
@@ -955,6 +955,9 @@
     private string _modelFilter = string.Empty;
     private bool _showAllFetchedModels;
     private bool _showAiDeveloperTools;
+    private List<Physiquinator.Core.Services.Ai.IAiTool>? _sortedAiTools;
+    private List<Physiquinator.Core.Services.Ai.IAiTool> SortedAiTools =>
+        _sortedAiTools ??= [.. ToolRegistry.GetAllTools().OrderBy(t => t.Name)];
     private string? _aiModelsFetchError;
     private string? _aiTestResult;
     private bool _aiTestOk;

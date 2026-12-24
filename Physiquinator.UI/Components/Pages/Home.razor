@@ -79,7 +79,7 @@
     @if (_summary != null)
     {
         <MudPaper Class="pa-4 home-heatmap-panel" Elevation="0">
-            <div class="heatmap-legend" role="note" aria-label="Heatmap legend: today ring, scheduled dashed, missed hatched"><span class="hm-key"><i class="hm-glyph hm-glyph--today"></i>TODAY</span><span class="hm-key"><i class="hm-glyph hm-glyph--scheduled"></i>SCHEDULED</span><span class="hm-key"><i class="hm-glyph hm-glyph--missed"></i>MISSED</span></div>
+            <div class="heatmap-legend" role="note" aria-label="Heatmap legend: done filled, today ring, scheduled dashed, missed hatched"><span class="hm-key"><i class="hm-glyph hm-glyph--done"></i>DONE</span><span class="hm-key"><i class="hm-glyph hm-glyph--today"></i>TODAY</span><span class="hm-key"><i class="hm-glyph hm-glyph--scheduled"></i>SCHEDULED</span><span class="hm-key"><i class="hm-glyph hm-glyph--missed"></i>MISSED</span></div>
             <ActivityHeatmap CountsByDay="_activityByDay"
                              Weeks="@HomeStatsWeeks"
                              EndLocal="@_homeHeatmapEndLocal"
@@ -125,12 +125,13 @@
         {
             <div id="@HomePlanSortableListId" class="home-plan-list">
                 @{
-                    var sortedPlans = SortedPlans.ToList();
+                    var sortedPlans = SortedPlans;
                 }
                 @for (var i = 0; i < sortedPlans.Count; i++)
                 {
                     var plan = sortedPlans[i];
-                    <PlanCard PlanName="@plan.Name"
+                    <PlanCard @key="plan.Id"
+                              PlanName="@plan.Name"
                               ExerciseCount="@plan.Exercises.Count"
                               LastDoneLabel="@LastDoneLabelFor(plan.Id)"
                               PlanIndex="@(i + 1)"
@@ -479,7 +480,7 @@
             return;
 
         // Perform local reordering
-        var sortedPlans = SortedPlans.ToList();
+        var sortedPlans = SortedPlans;
         var itemToMove = sortedPlans[oldIndex];
         sortedPlans.RemoveAt(oldIndex);
         sortedPlans.Insert(newIndex, itemToMove);
@@ -498,7 +499,7 @@
     {
         if (_plans == null || _plans.Count <= 1) return;
 
-        var sorted = SortedPlans.ToList();
+        var sorted = SortedPlans;
         var index = sorted.FindIndex(p => p.Id == planId);
         var target = index + direction;
         if (index < 0 || target < 0 || target >= sorted.Count) return;

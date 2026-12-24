@@ -5,7 +5,7 @@
   "description": "Cloudflare Workers hosting for the Blazor WebAssembly build. .NET publishes static files, cf deploys them.",
   "scripts": {
     "cloudflare:build": "cf build",
-    "cloudflare:deploy": "cf deploy"
+    "cloudflare:deploy": "cf deploy ./artifacts/wasm-publish/wwwroot"
   },
   "devDependencies": {
     "cf": "1.1.0",

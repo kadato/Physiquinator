@@ -51,14 +51,24 @@ jobs:
     # .NET emits precompressed .br and .gz siblings. The edge compresses
     # itself, so shipping them would only double the upload size.
     # Source maps (.map) are only fetched with devtools open; never ship them.
-    - name: Remove precompressed duplicates
+    - name: Remove precompressed duplicates and verify output
       run: |
         find ./artifacts/wasm-publish/wwwroot -type f \( -name '*.br' -o -name '*.gz' \) -delete
         find ./artifacts/wasm-publish/wwwroot -type f -name '*.map' -delete
-        echo "File count: $(find ./artifacts/wasm-publish/wwwroot -type f | wc -l)"
+        FILE_COUNT=$(find ./artifacts/wasm-publish/wwwroot -type f | wc -l)
+        echo "File count: $FILE_COUNT"
+        test -f ./artifacts/wasm-publish/wwwroot/_framework/blazor.webassembly.js
+        grep -q 'blazor.webassembly.js' ./artifacts/wasm-publish/wwwroot/index.html
+        if [ "$FILE_COUNT" -lt 20 ]; then
+          echo "Unexpectedly low published file count: $FILE_COUNT"
+          exit 1
+        fi
 
+    # Pass the directory explicitly: cf 1.1.0+ auto-detects the repo root's
+    # MAUI wwwroot/ directory after Wrangler builds and would otherwise
+    # overwrite .cloudflare/output with the single MAUI index.html.
     - name: Deploy to Cloudflare Workers
-      run: npx cf deploy
+      run: npx cf deploy ./artifacts/wasm-publish/wwwroot
       env:
         CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

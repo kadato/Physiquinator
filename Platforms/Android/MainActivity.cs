@@ -20,12 +20,67 @@ public class MainActivity : MauiAppCompatActivity
     /// <summary>True while the activity is in the foreground (used by the rest-timer overlay to hide itself over the app UI).</summary>
     public static bool IsInForeground { get; private set; }
 
+    private static volatile bool _isAppReady;
+    private static WeakReference<AndroidView>? _splashOverlay;
+
+    public static void MarkAppReady()
+    {
+        if (_isAppReady)
+            return;
+
+        _isAppReady = true;
+        global::Android.Util.Log.Info("PhysStartup", "MarkAppReady");
+        if (_splashOverlay is not null && _splashOverlay.TryGetTarget(out AndroidView? overlay))
+        {
+            overlay.Post(() =>
+            {
+                overlay.Animate()?
+                    .Alpha(0f)
+                    .SetDuration(120)
+                    .WithEndAction(new Java.Lang.Runnable(() =>
+                    {
+                        if (overlay.Parent is AndroidViewGroup parent)
+                            parent.RemoveView(overlay);
+                    }))
+                    .Start();
+            });
+        }
+    }
+
     private bool _backGuardPending;
     private WeakReference<WebView>? _cachedWebView;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
+        _isAppReady = false;
+        global::Android.Util.Log.Info("PhysStartup", "OnCreate start");
+
+        // Never freeze on the splash overlay if initialization fails or hangs.
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(5000).ConfigureAwait(false);
+            if (!_isAppReady)
+            {
+                global::Android.Util.Log.Warn("PhysStartup", "Splash safety timeout fired");
+                MarkAppReady();
+            }
+        });
+
         base.OnCreate(savedInstanceState);
+
+        // Non-blocking native splash overlay matching @drawable/splash_icon so
+        // the WebView underneath measures, draws, and boots Blazor immediately
+        // without the blank gap or double-logo flash.
+        var overlay = new AndroidView(this);
+        overlay.SetBackgroundResource(global::Physiquinator.Resource.Drawable.splash_icon);
+        overlay.Clickable = false;
+        overlay.Focusable = false;
+        AddContentView(
+            overlay,
+            new AndroidViewGroup.LayoutParams(
+                AndroidViewGroup.LayoutParams.MatchParent,
+                AndroidViewGroup.LayoutParams.MatchParent));
+        _splashOverlay = new WeakReference<AndroidView>(overlay);
 
         // Pre-warm the Android System WebView Chromium provider in the background
         // so it initializes in parallel with .NET and Blazor startup.

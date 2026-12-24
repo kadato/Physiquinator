@@ -39,6 +39,7 @@ public partial class MainPage : ContentPage
         try
         {
             ApplyWebViewBackground(args.WebView);
+            HookNativeSplashDismissal(args.WebView);
             WebViewLogger.AttachConsoleLogging(args.WebView);
         }
         catch (Exception ex)
@@ -46,6 +47,48 @@ public partial class MainPage : ContentPage
             System.Diagnostics.Debug.WriteLine($"BlazorWebView init error: {ex}");
         }
     }
+
+    private static void HookNativeSplashDismissal(object? webView)
+    {
+#if ANDROID
+        Android.Util.Log.Info("PhysStartup", "BlazorWebViewInitialized");
+        if (webView is not Android.Webkit.WebView androidWebView)
+        {
+            Platforms.Android.MainActivity.MarkAppReady();
+            return;
+        }
+
+        void OnReady()
+        {
+            AppInitializationService.AnyReady -= OnReady;
+            Android.Util.Log.Info("PhysStartup", "AppInit AnyReady");
+            androidWebView.Post(() =>
+            {
+                if (OperatingSystem.IsAndroidVersionAtLeast(23))
+                {
+                    androidWebView.PostVisualStateCallback(
+                        0,
+                        new SplashVisualStateCallback(Platforms.Android.MainActivity.MarkAppReady));
+                }
+                else
+                {
+                    androidWebView.PostDelayed(
+                        new Java.Lang.Runnable(Platforms.Android.MainActivity.MarkAppReady),
+                        80);
+                }
+            });
+        }
+
+        AppInitializationService.AnyReady += OnReady;
+#endif
+    }
+
+#if ANDROID
+    private sealed class SplashVisualStateCallback(Action onComplete) : Android.Webkit.WebView.VisualStateCallback
+    {
+        public override void OnComplete(long requestId) => onComplete();
+    }
+#endif
 
     /// <summary>
     /// Paints the WebView surface with the active theme's paper color before
@@ -76,8 +119,8 @@ public partial class MainPage : ContentPage
 
         string theme = preference == ThemePreference.System
             ? (Application.Current?.RequestedTheme == AppTheme.Dark
-                ? ThemePreference.Dark
-                : ThemePreference.Light)
+                ? ThemePreference.TokyoNight
+                : ThemePreference.TokyoNightLight)
             : preference;
 
         androidWebView.SetBackgroundColor(

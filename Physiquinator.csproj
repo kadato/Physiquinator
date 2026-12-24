@@ -113,15 +113,10 @@
              process start ("Instruction is unrepresentable in DEX V37"). -->
         <AndroidDexTool>d8</AndroidDexTool>
 
-        <!-- ReadyToRun stays on. Measured on a Galaxy A71 running Android 13:
-             with R2R off, time to first content moved from ~2.3 s to ~4.3 s.
-             R2R saves about two seconds of cold start on this hardware. Composite
-             R2R is the SDK default and the configuration used in that
-             measurement. Setting PublishReadyToRunComposite=false produced an
-             APK that aborted at startup with SIGABRT in libc, so leave composite
-             on. History: XALNS7015 blocked R2R on untrimmed builds in
-             dotnet/android#11025. -->
-        <PublishReadyToRun Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">true</PublishReadyToRun>
+        <!-- ReadyToRun stays on by default for Release unless PublishAot=true is
+             requested explicitly. Composite R2R saves ~2 s of cold start vs
+             uncompiled CoreCLR on a Galaxy A71 running Android 13. -->
+        <PublishReadyToRun Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and '$(PublishAot)' != 'true'">true</PublishReadyToRun>
 
         <!-- iOS release optimizations -->
         <MtouchLink>SdkOnly</MtouchLink>
@@ -187,6 +182,10 @@
       <EmbeddedResource Remove="artifacts\**" />
       <MauiXaml Remove="artifacts\**" />
       <AndroidResource Remove="artifacts\**" />
+    </ItemGroup>
+
+    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and '$(PublishAot)' == 'true'">
+        <TrimmerRootDescriptor Include="Platforms\Android\TrimmerRoots.xml" />
     </ItemGroup>
 
     <ItemGroup>

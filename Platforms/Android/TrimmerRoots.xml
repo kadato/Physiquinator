@@ -1,0 +1,9 @@
+<linker>
+  <!-- sqlite-net-pcl discovers table/column metadata and instantiates entity
+       POCOs via reflection, so preserve all types in Physiquinator.Core under
+       NativeAOT / TrimMode=full. -->
+  <assembly fullname="Physiquinator.Core" preserve="all" />
+  <!-- MudBlazor uses reflection for KeyInterceptor delegates and component
+       parameter/dialog wiring. -->
+  <assembly fullname="MudBlazor" preserve="all" />
+</linker>

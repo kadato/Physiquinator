@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Physiquinator.Core.Data;
@@ -129,7 +130,7 @@ public static class PhysiquinatorServiceCollectionExtensions
 
         return services;
 
-        void AddStatefulService<TService>() where TService : class
+        void AddStatefulService<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TService>() where TService : class
         {
             if (scopeStatefulServicesPerCircuit)
             {
@@ -141,7 +142,7 @@ public static class PhysiquinatorServiceCollectionExtensions
             }
         }
 
-        void AddStatefulServicePair<TService, TImplementation>()
+        void AddStatefulServicePair<TService, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TImplementation>()
             where TService : class
             where TImplementation : class, TService
         {

@@ -1,12 +1,13 @@
 @using Physiquinator.Core.Models
 @using Physiquinator.Core.Data
+@using Physiquinator.UI.Services
 @inject WorkoutHistoryRepository HistoryRepository
 @inject IJSRuntime JS
 
 <MudAutocomplete T="string"
                  Value="@Value"
-                 ValueChanged="OnInternalValueChanged"
-                 TextChanged="OnInternalTextChanged"
+                 ValueChanged="HandleChangedAsync"
+                 TextChanged="HandleChangedAsync"
                  SearchFunc="SearchAsync"
                  Variant="@Variant"
                  Margin="@Margin"
@@ -78,10 +79,6 @@
             _suggestions.Where(n => n.Contains(query, StringComparison.OrdinalIgnoreCase)));
     }
 
-    private Task OnInternalValueChanged(string? value) => HandleChangedAsync(value);
-
-    private Task OnInternalTextChanged(string? text) => HandleChangedAsync(text);
-
     private async Task HandleChangedAsync(string? newValue)
     {
         var normalized = newValue ?? "";
@@ -94,20 +91,13 @@
         await ValueChanged.InvokeAsync(normalized);
     }
 
-    private async Task OnFocusAsync()
+    private Task OnFocusAsync()
     {
         if (string.IsNullOrWhiteSpace(InputId))
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        try
-        {
-            await JS.InvokeVoidAsync("physiquinator.scrollSelectorIntoView", $"#{InputId}");
-        }
-        catch
-        {
-            // JS interop may not be available during prerender.
-        }
+        return JsInteropGuard.InvokeVoidSafeAsync(JS, "physiquinator.scrollSelectorIntoView", $"#{InputId}");
     }
 }

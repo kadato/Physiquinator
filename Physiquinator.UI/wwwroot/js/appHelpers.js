@@ -1,4 +1,4 @@
-// Small shared helpers used by the Blazor UI (back fallback, chat scrolling, clipboard).
+// Small shared helpers used by the Blazor UI.
 (function () {
     'use strict';
 
@@ -16,20 +16,6 @@
         isCoarsePointer: function () {
             return typeof window.matchMedia === 'function'
                 && window.matchMedia('(pointer: coarse)').matches;
-        },
-
-        goBackOrHome: function () {
-            if (window.history.length > 1) {
-                window.history.back();
-            } else {
-                window.location.assign('/');
-            }
-        },
-
-        scrollToBottom: function (element) {
-            if (element) {
-                element.scrollTop = element.scrollHeight;
-            }
         },
 
         copyText: function (text) {
@@ -106,13 +92,6 @@
                 document.head.appendChild(s);
             });
         }
-    };
-
-    // FABs always stay visible (DESIGN.md): they never scroll-hide.
-    // MainLayout still calls attach/reset, so keep the API as no-ops.
-    window.physiquinatorFab = window.physiquinatorFab || {
-        attach: function () { return true; },
-        reset: function () {}
     };
 
     function fallbackCopy(text) {

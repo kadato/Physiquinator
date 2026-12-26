@@ -18,11 +18,17 @@ export function observe(sentinelId, dotNetRef, methodName) {
                 if (more) rearm();
             } catch {
                 // Interop teardown (for example, navigation): stop observing.
+                if (observers.get(sentinelId) === observer) {
+                    dispose(sentinelId);
+                } else {
+                    observer.disconnect();
+                }
             }
         }
     }, { rootMargin: '240px 0px' });
 
     function rearm() {
+        if (observers.get(sentinelId) !== observer) return;
         observer.unobserve(sentinel);
         observer.observe(sentinel);
     }

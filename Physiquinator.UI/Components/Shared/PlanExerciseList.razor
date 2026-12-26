@@ -16,30 +16,13 @@
                 </div>
                 @foreach (var item in group.Items)
                 {
-                    var idx = item.OriginalIndex;
-                    <PlanExerciseRow Exercise="item.Exercise"
-                                     Index="idx"
-                                     CanMoveUp="@(idx > 0)"
-                                     CanMoveDown="@(idx < Exercises.Count - 1)"
-                                     OnMoveUp="@(() => OnMoveUp.InvokeAsync(idx))"
-                                     OnMoveDown="@(() => OnMoveDown.InvokeAsync(idx))"
-                                     OnEdit="@(() => OnEdit.InvokeAsync(idx))"
-                                     OnDelete="@(() => OnDelete.InvokeAsync(idx))" />
+                    @RenderRow(item)
                 }
             </div>
         }
         else
         {
-            var item = group.Items[0];
-            var idx = item.OriginalIndex;
-            <PlanExerciseRow Exercise="item.Exercise"
-                             Index="idx"
-                             CanMoveUp="@(idx > 0)"
-                             CanMoveDown="@(idx < Exercises.Count - 1)"
-                             OnMoveUp="@(() => OnMoveUp.InvokeAsync(idx))"
-                             OnMoveDown="@(() => OnMoveDown.InvokeAsync(idx))"
-                             OnEdit="@(() => OnEdit.InvokeAsync(idx))"
-                             OnDelete="@(() => OnDelete.InvokeAsync(idx))" />
+            @RenderRow(group.Items[0])
         }
     }
 </div>
@@ -77,6 +60,18 @@
 
     private sealed record GroupItem(ExercisePlan Exercise, int OriginalIndex);
     private sealed record ExerciseGroup(string? GroupId, IReadOnlyList<GroupItem> Items);
+
+    private RenderFragment RenderRow(GroupItem item) =>
+        @<text>
+            <PlanExerciseRow Exercise="item.Exercise"
+                             Index="item.OriginalIndex"
+                             CanMoveUp="@(item.OriginalIndex > 0)"
+                             CanMoveDown="@(item.OriginalIndex < Exercises.Count - 1)"
+                             OnMoveUp="@(() => OnMoveUp.InvokeAsync(item.OriginalIndex))"
+                             OnMoveDown="@(() => OnMoveDown.InvokeAsync(item.OriginalIndex))"
+                             OnEdit="@(() => OnEdit.InvokeAsync(item.OriginalIndex))"
+                             OnDelete="@(() => OnDelete.InvokeAsync(item.OriginalIndex))" />
+        </text>;
 
     private IReadOnlyList<ExerciseGroup> BuildGroups()
     {
@@ -176,7 +171,7 @@
 
     public async ValueTask DisposeAsync()
     {
-        await Physiquinator.UI.Services.JsSafeInvoker.RunSafeAsync(() => DestroySortableAsync().AsTask());
+        await JsInteropGuard.RunSafeAsync(() => DestroySortableAsync().AsTask());
 
         _dotNetRef?.Dispose();
     }

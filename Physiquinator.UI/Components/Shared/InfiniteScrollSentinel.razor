@@ -62,7 +62,7 @@
     {
         if (_observed)
         {
-            await JsSafeInvoker.RunSafeAsync(() => InfiniteScrollInterop.DisposeAsync(JS, SentinelId));
+            await JsInteropGuard.RunSafeAsync(() => InfiniteScrollInterop.DisposeAsync(JS, SentinelId));
             _observed = false;
         }
 

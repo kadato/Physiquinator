@@ -11,7 +11,6 @@
 @inject ISnackbar Snackbar
 @inject UserProfileService UserProfileService
 @inject IDemoSeedPreferences DemoSeedPreferences
-@inject IAppPreferences Preferences
 @inject IJSRuntime JS
 @inject WorkoutStatsService StatsService
 @inject IFileTransferService FileTransfer
@@ -134,7 +133,6 @@
                               PlanName="@plan.Name"
                               ExerciseCount="@plan.Exercises.Count"
                               LastDoneLabel="@LastDoneLabelFor(plan.Id)"
-                              PlanIndex="@(i + 1)"
                               CanMoveUp="@(i > 0)"
                               CanMoveDown="@(i < sortedPlans.Count - 1)"
                               OnMoveUp="@(() => MovePlanAsync(plan.Id, -1))"
@@ -297,6 +295,7 @@
             catch (Exception)
             {
                 Snackbar.Add("Could not close the previous workout. Try again.", Severity.Warning);
+                return;
             }
             await RefreshInProgressAsync();
             Navigation.NavigateTo(AppRoutes.Workout(planId, forceNew: true));
@@ -326,6 +325,7 @@
             catch (Exception)
             {
                 Snackbar.Add("Could not close the previous workout. Try again.", Severity.Warning);
+                return;
             }
             await RefreshInProgressAsync();
         }
@@ -405,6 +405,7 @@
         _plans = await PlanService.GetAllPlansAsync();
         _sortedPlans = null;
         Snackbar.Add(string.Format("'{0}' restored.", plan.Name), Severity.Success);
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task ExportSinglePlan(Guid planId, string planName)
@@ -479,16 +480,13 @@
         if (oldIndex == newIndex)
             return;
 
-        // Perform local reordering
         var sortedPlans = SortedPlans;
         var itemToMove = sortedPlans[oldIndex];
         sortedPlans.RemoveAt(oldIndex);
         sortedPlans.Insert(newIndex, itemToMove);
 
-        // Persist the new ordering in a single transaction
         await PlanService.ReorderPlansAsync(sortedPlans.Select(p => p.Id).ToList());
 
-        // Reload plans from DB to make sure they are in sync
         _plans = await PlanService.GetAllPlansAsync();
         _sortedPlans = null;
 
@@ -547,7 +545,7 @@
     public async ValueTask DisposeAsync()
     {
         SyncNotifier.RemoteDataMerged -= OnRemoteDataMerged;
-        await Physiquinator.UI.Services.JsSafeInvoker.RunSafeAsync(() => DestroySortableAsync().AsTask());
+        await JsInteropGuard.RunSafeAsync(() => DestroySortableAsync().AsTask());
 
         _dotNetRef?.Dispose();
     }

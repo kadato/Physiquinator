@@ -1,4 +1,5 @@
 using Microsoft.JSInterop;
+using Physiquinator.Core.Services;
 
 namespace Physiquinator.UI.Services;
 
@@ -11,35 +12,19 @@ public static class InfiniteScrollInterop
 {
     private const string ModulePath = "./_content/Physiquinator.UI/js/infiniteScroll.js";
 
-    public static async ValueTask ObserveAsync<T>(IJSRuntime js, string sentinelId, DotNetObjectReference<T> dotNetRef, string methodName)
-        where T : class
-    {
-        try
-        {
-            var module = await js.InvokeAsync<IJSObjectReference>("import", ModulePath);
-            await module.InvokeVoidAsync("observe", sentinelId, dotNetRef, methodName);
-            await module.DisposeAsync();
-        }
-        catch (JSDisconnectedException)
-        {
-            // Circuit gone, ignore.
-        }
-        catch (OperationCanceledException)
-        {
-            // Operation canceled, ignore.
-        }
-        catch (Exception ex) when (JsSafeInvoker.IsJSDisconnected(ex))
-        {
-            // JSDisconnected via reflection, ignore.
-        }
-    }
+    public static ValueTask ObserveAsync<T>(IJSRuntime js, string sentinelId, DotNetObjectReference<T> dotNetRef, string methodName)
+        where T : class =>
+        new(InvokeModuleAsync(js, "observe", sentinelId, dotNetRef, methodName));
 
-    public static async ValueTask DisposeAsync(IJSRuntime js, string sentinelId)
+    public static ValueTask DisposeAsync(IJSRuntime js, string sentinelId) =>
+        new(InvokeModuleAsync(js, "dispose", sentinelId));
+
+    private static async Task InvokeModuleAsync(IJSRuntime js, string identifier, params object?[] args)
     {
         try
         {
             var module = await js.InvokeAsync<IJSObjectReference>("import", ModulePath);
-            await module.InvokeVoidAsync("dispose", sentinelId);
+            await module.InvokeVoidAsync(identifier, args);
             await module.DisposeAsync();
         }
         catch (JSDisconnectedException)
@@ -50,7 +35,7 @@ public static class InfiniteScrollInterop
         {
             // Operation canceled, ignore.
         }
-        catch (Exception ex) when (JsSafeInvoker.IsJSDisconnected(ex))
+        catch (Exception ex) when (JsInteropGuard.IsJSDisconnected(ex))
         {
             // JSDisconnected via reflection, ignore.
         }

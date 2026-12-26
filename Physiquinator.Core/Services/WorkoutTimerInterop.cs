@@ -23,10 +23,14 @@ public sealed class WorkoutTimerInterop(IJSRuntime js) : IAsyncDisposable
         if (_module != null)
             return;
 
-        await InvokeSafeAsync(async () => _module = await js.InvokeAsync<IJSObjectReference>("import", ModulePath));
+        Func<Task> load = async () =>
+        {
+            _module = await js.InvokeAsync<IJSObjectReference>("import", ModulePath);
+        };
+        await JsInteropGuard.RunSafeAsync(load);
     }
 
-    /// <param name="remainingMs">Seconds left in the active rest.</param>
+    /// <param name="remainingMs">Milliseconds left in the active rest.</param>
     /// <param name="activeDurationMs">Full interval of the active rest (for progress fraction).</param>
     /// <param name="continueMode">True when the rest is extended or synced (bar continues from its
     /// current position), false for a fresh rest or reset (bar restarts).</param>
@@ -79,14 +83,10 @@ public sealed class WorkoutTimerInterop(IJSRuntime js) : IAsyncDisposable
     }
 
     private Task InvokeModuleAsync(Func<IJSObjectReference, ValueTask> action) =>
-        InvokeSafeAsync(() =>
+        JsInteropGuard.RunSafeAsync(() =>
         {
             if (_module != null)
                 return action(_module).AsTask();
             return Task.CompletedTask;
         });
-
-    /// <summary>Runs a JS call, swallowing exceptions raised during WebView teardown.</summary>
-    private static Task InvokeSafeAsync(Func<Task> action) =>
-        JsInteropGuard.RunSafeAsync(action);
 }

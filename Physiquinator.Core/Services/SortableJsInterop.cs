@@ -30,10 +30,7 @@ public static class SortableJsInterop
             }
             return await js.InvokeAsync<bool>(initFunction, listId, dotNetRef);
         }
-        catch (Exception ex) when (ex is JSException
-            or InvalidOperationException
-            or OperationCanceledException
-            or ObjectDisposedException)
+        catch (Exception ex) when (IsIgnorableJsException(ex))
         {
             // Teardown and disconnect failures (JSDisconnectedException derives
             // from InvalidOperationException) surface here when the circuit or
@@ -49,12 +46,15 @@ public static class SortableJsInterop
         {
             await js.InvokeVoidAsync(destroyFunction);
         }
-        catch (Exception ex) when (ex is JSException
-            or InvalidOperationException
-            or OperationCanceledException
-            or ObjectDisposedException)
+        catch (Exception ex) when (IsIgnorableJsException(ex))
         {
             // Scripts not ready yet, or the runtime is already gone.
         }
     }
+
+    private static bool IsIgnorableJsException(Exception ex) =>
+        ex is JSException
+            or InvalidOperationException
+            or OperationCanceledException
+            or ObjectDisposedException;
 }

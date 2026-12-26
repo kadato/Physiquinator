@@ -105,11 +105,6 @@
     window.physiquinatorAiChat = {
         initScrollArea: initScrollArea,
         scrollToBottom: scrollToBottom,
-        scrollIfNear: scrollIfNear,
-        isNearBottom: isNearBottom
+        scrollIfNear: scrollIfNear
     };
-    if (window.physiquinatorHelpers) {
-        window.physiquinatorHelpers.scrollAiToBottom = scrollToBottom;
-        window.physiquinatorHelpers.scrollAiIfNear = scrollIfNear;
-    }
 })();

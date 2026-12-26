@@ -13,9 +13,8 @@ public sealed class ShareCardInterop(IJSRuntime js)
 
     private IJSObjectReference? _module;
 
-    public async Task<byte[]?> CaptureElementAsPngAsync(string selector)
-    {
-        try
+    public Task<byte[]?> CaptureElementAsPngAsync(string selector) =>
+        JsInteropGuard.RunSafeAsync<byte[]?>(async () =>
         {
             _module ??= await js.InvokeAsync<IJSObjectReference>("import", ModulePath);
 
@@ -28,22 +27,5 @@ public sealed class ShareCardInterop(IJSRuntime js)
                 return null;
 
             return Convert.FromBase64String(dataUrl[prefix.Length..]);
-        }
-        catch (JSDisconnectedException)
-        {
-            return null;
-        }
-        catch (ObjectDisposedException)
-        {
-            return null;
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-    }
+        });
 }

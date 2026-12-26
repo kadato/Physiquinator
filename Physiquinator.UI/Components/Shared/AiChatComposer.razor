@@ -71,7 +71,7 @@
 
 		try
 		{
-			var isCoarse = await JsSafeInvoker.InvokeSafeAsync<bool>(JS, "physiquinatorHelpers.isCoarsePointer");
+			var isCoarse = await JsInteropGuard.InvokeSafeAsync<bool>(JS, "physiquinatorHelpers.isCoarsePointer");
 			if (!isCoarse && _inputField != null)
 				await _inputField.FocusAsync();
 		}

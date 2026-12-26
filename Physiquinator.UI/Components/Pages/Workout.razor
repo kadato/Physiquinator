@@ -1,6 +1,5 @@
 @page "/workout/{PlanId:guid}"
 @using Microsoft.Extensions.Logging
-@using System.Globalization
 @using Physiquinator.UI.Components.Workout
 @inject WorkoutPlanService PlanService
 @inject WorkoutSessionService SessionService
@@ -71,7 +70,7 @@ else
                                         IsRestComplete="_isRestComplete"
                                         AddRestSeconds="@RestAlertSettings.AddTimeSeconds"
                                         OnReset="ResetRest"
-                                        OnSkip="SkipRestFromPanel"
+                                        OnSkip="SkipRest"
                                         OnAddTime="AddRestTime" />
                     </div>
                     <div class="workout-rest-takeover__next"
@@ -172,7 +171,7 @@ else
                         <div class="workout-focus__steppers">
                             <div class="workout-focus__stepper">
                                     <SetMetricStepper Value="@ToDisplayWeight(FocusedInputs.Weight)"
-                                                      ValueChanged="@(val => HandleWeightStepperChanged((ActiveExerciseIndex, FocusedActiveSetIndex, ToKgWeight(val))))"
+                                                      ValueChanged="@(val => _setInputs.SetWeight(ActiveExerciseIndex, FocusedActiveSetIndex, ToKgWeight(val)))"
                                                       Step="@WeightStep"
                                                       Min="@WeightMin"
                                                       IsInteger="false"
@@ -184,7 +183,7 @@ else
                             </div>
                             <div class="workout-focus__stepper">
                                 <SetMetricStepper Value="@((double?)FocusedInputs.Reps)"
-                                                  ValueChanged="@(val => HandleRepsStepperChanged((ActiveExerciseIndex, FocusedActiveSetIndex, val.HasValue ? (int)Math.Round(val.Value) : (int?)null)))"
+                                                  ValueChanged="@(val => _setInputs.SetReps(ActiveExerciseIndex, FocusedActiveSetIndex, val.HasValue ? (int)Math.Round(val.Value) : (int?)null))"
                                                   Step="1"
                                                   Min="1"
                                                   IsInteger="true"
@@ -552,7 +551,6 @@ else
         {
             if (FocusedExercise == null) return (null, -1, -1, "");
 
-            // If the current focused exercise still has sets remaining after this active set:
             if (FocusedActiveSetIndex + 1 < FocusedTotalSets)
             {
                 var nextSetIdx = FocusedActiveSetIndex + 1;
@@ -560,7 +558,6 @@ else
                 return (FocusedExercise, ActiveExerciseIndex, nextSetIdx, FormatLogPreview(FocusedExercise, inputs));
             }
 
-            // Otherwise, look for the next upcoming exercise in the plan:
             var pos = FocusedPosition;
             if (pos < 0 || pos >= UpcomingExercises.Count - 1) return (null, -1, -1, "");
             var next = UpcomingExercises[pos + 1];
@@ -625,23 +622,16 @@ else
     private string FormatLogPreview(ExercisePlan ex, (double? Weight, int? Reps) inputs)
     {
         if (ex.LogType == ExerciseLogType.Duration)
-        {
-            var time = $"{inputs.Reps ?? DefaultReps}s";
-            if (ExerciseWeightFormatter.IsBodyweightOnly(inputs.Weight))
-                return time;
-            var weight = inputs.Weight!.Value;
-            var sign = weight > 0 ? "+" : "-";
-            return $"{sign}{ExerciseWeightFormatter.FormatWeight(Math.Abs(weight), Unit)} {UnitSuffix} × {time}";
-        }
-        var w = ToDisplayWeight(inputs.Weight);
+            return FormatLoggedAmount(ex, inputs.Weight ?? 0.0, inputs.Reps ?? DefaultReps);
+
         var r = inputs.Reps ?? DefaultReps;
-        var unit = WeightUnitService.Current == WeightUnit.Pounds ? "LB" : "KG";
         if (ex.LogType == ExerciseLogType.BodyweightReps)
         {
             var bw = GetBodyweightStepperDisplayText(inputs.Weight);
             return $"{bw} × {r}";
         }
-        return $"{(w?.ToString("0.##", CultureInfo.InvariantCulture) ?? "0")} {unit} × {r}";
+        var weight = inputs.Weight is { } kg ? ExerciseWeightFormatter.FormatWeight(kg, Unit) : "0";
+        return $"{weight} {UnitSuffix} × {r}";
     }
 
     private static string FormatUpNextRest(int restIntervalSeconds) =>
@@ -709,12 +699,10 @@ else
 
     private void FocusNext()
     {
-        if (UpcomingExercises.Count <= 1) return;
-        var idx = UpcomingExercises.ToList().FindIndex(u => u.ExerciseIndex == ActiveExerciseIndex);
-        if (idx >= 0 && idx < UpcomingExercises.Count - 1)
-        {
-            ActiveExerciseIndex = UpcomingExercises[idx + 1].ExerciseIndex;
-        }
+        var next = NextExerciseInfo;
+        if (next.Exercise is null)
+            return;
+        ActiveExerciseIndex = next.ExerciseIndex;
     }
 
     private void FocusExercise(int exIdx)
@@ -1209,6 +1197,21 @@ else
         return (start, end);
     }
 
+    private int GetFirstUncompletedExerciseInGroup(int exerciseIndex)
+    {
+        var (start, end) = GetSupersetGroupBounds(exerciseIndex);
+        if (start < 0)
+            return -1;
+
+        for (var i = start; i <= end; i++)
+        {
+            if (!SessionService.IsExerciseDone(i))
+                return i;
+        }
+
+        return -1;
+    }
+
     private (ExercisePlan? Exercise, int ExerciseIndex, int SetIndex, string Preview) SupersetPartnerInfo
     {
         get
@@ -1224,8 +1227,6 @@ else
             var plan = SessionService.CurrentPlan!;
             var ex = plan.Exercises[nextIdx];
             var setIdx = SessionService.GetFirstUncompletedSetIndex(nextIdx);
-            if (setIdx == -1)
-                setIdx = _activeSetIndices.GetValueOrDefault(nextIdx, 0);
             var inputs = _setInputs.GetOrDefault(nextIdx, setIdx, (ex.DefaultWeightKg ?? 0, ex.DefaultReps ?? DefaultReps));
             return (ex, nextIdx, setIdx, FormatLogPreview(ex, inputs));
         }
@@ -1311,18 +1312,6 @@ else
         target.Clear();
         foreach (var (key, value) in items)
             target[key] = value;
-    }
-
-    private void HandleWeightStepperChanged((int ExerciseIndex, int SetIndex, double? Weight) input)
-    {
-        var (exIdx, setIdx, weight) = input;
-        _setInputs.SetWeight(exIdx, setIdx, weight);
-    }
-
-    private void HandleRepsStepperChanged((int ExerciseIndex, int SetIndex, int? Reps) input)
-    {
-        var (exIdx, setIdx, reps) = input;
-        _setInputs.SetReps(exIdx, setIdx, reps);
     }
 
     private void DismissTimesUp()
@@ -1500,7 +1489,12 @@ else
             await StartJsTimerAsync();
             await ScrollRestTimerIntoViewAsync();
 
-            if (SessionService.IsExerciseDone(exerciseIndex))
+            var firstInGroup = GetFirstUncompletedExerciseInGroup(exerciseIndex);
+            if (firstInGroup >= 0)
+            {
+                ActiveExerciseIndex = firstInGroup;
+            }
+            else if (SessionService.IsExerciseDone(exerciseIndex))
             {
                 ActiveExerciseIndex = SessionService.GetUpNextExerciseIndex();
             }
@@ -1729,6 +1723,23 @@ else
             await ScrollRestTimerIntoViewAsync();
         }
 
+        await RefreshRestUiAsync();
+    }
+
+    private async Task SkipRest()
+    {
+        if (_disposed) return;
+
+        await TimerInterop.StopTimerAsync();
+        _isRestComplete = false;
+        ActiveExerciseIndex = SessionService.GetUpNextExerciseIndex();
+        SessionService.SkipRest();
+        await SafeStateHasChangedAsync();
+        await ScrollActiveCardIntoViewAsync();
+    }
+
+    private async Task RefreshRestUiAsync()
+    {
         if (_hud != null)
         {
             _hud.Refresh(OverallProgressPct);
@@ -1737,25 +1748,7 @@ else
         {
             _restPanel.Refresh();
         }
-
         await SafeStateHasChangedAsync();
-    }
-
-    private async Task SkipRest()
-    {
-        if (_disposed) return;
-
-        await TimerInterop.StopTimerAsync();
-        _isRestComplete = true;
-        ActiveExerciseIndex = SessionService.GetUpNextExerciseIndex();
-        SessionService.SkipRest();
-        await SafeStateHasChangedAsync();
-    }
-
-    private async Task SkipRestFromPanel()
-    {
-        await SkipRest();
-        await ScrollActiveCardIntoViewAsync();
     }
 
     private async Task AddRestTime(int seconds)
@@ -1771,15 +1764,7 @@ else
             SessionService.StartRest(seconds);
             await StartJsTimerAsync();
             await ScrollRestTimerIntoViewAsync();
-            if (_hud != null)
-            {
-                _hud.Refresh(OverallProgressPct);
-            }
-            if (_restPanel != null)
-            {
-                _restPanel.Refresh();
-            }
-            await SafeStateHasChangedAsync();
+            await RefreshRestUiAsync();
             return;
         }
 
@@ -1790,15 +1775,7 @@ else
         {
             await StartJsTimerAsync(remainingMs, continueMode: true);
         }
-        if (_hud != null)
-        {
-            _hud.Refresh(OverallProgressPct);
-        }
-        if (_restPanel != null)
-        {
-            _restPanel.Refresh();
-        }
-        await SafeStateHasChangedAsync();
+        await RefreshRestUiAsync();
     }
 
     private async Task PlayRestCompleteAlertsAsync()
@@ -1878,7 +1855,7 @@ else
             {
                 // Ignore cancellation, circuit is gone
             }
-            catch (Exception ex) when (JsSafeInvoker.IsJSDisconnected(ex))
+            catch (Exception ex) when (JsInteropGuard.IsJSDisconnected(ex))
             {
                 // Ignore disconnect, circuit is gone
             }
@@ -2044,23 +2021,21 @@ else
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
+        SessionService.RestCompletedWhileBackground -= OnSessionRestCompletedWhileBackground;
+        SessionService.RestStateChanged -= OnSessionRestStateChanged;
+        SessionService.CompletedSetsChanged -= OnCompletedSetsChanged;
+        SessionService.AppActivated -= OnSessionAppActivated;
+        RestAlertSettings.Changed -= OnRestAlertSettingsChanged;
+
+        HideUndoToast();
         if (_elapsedTimer != null)
         {
             await _elapsedTimer.DisposeAsync();
             _elapsedTimer = null;
         }
 
-        await TimerInterop.SetKeepScreenOnAsync(false);
-        await TimerInterop.UnregisterBackHandlerAsync();
         await TimerInterop.DisposeAsync();
-
-        _disposed = true;
-        HideUndoToast();
-        SessionService.RestCompletedWhileBackground -= OnSessionRestCompletedWhileBackground;
-        SessionService.RestStateChanged -= OnSessionRestStateChanged;
-        SessionService.CompletedSetsChanged -= OnCompletedSetsChanged;
-        SessionService.AppActivated -= OnSessionAppActivated;
-        RestAlertSettings.Changed -= OnRestAlertSettingsChanged;
         _dotNetRef?.Dispose();
     }
 

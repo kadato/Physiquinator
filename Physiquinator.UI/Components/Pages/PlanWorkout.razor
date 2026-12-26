@@ -13,7 +13,6 @@
 @inject IFileTransferService FileTransfer
 @inject TimeProvider TimeProvider
 @inject ILogger<PlanWorkout> Logger
-@inject IJSRuntime JS
 @inject WorkoutTimerInterop TimerInterop
 @inject UserProfileService UserProfileService
 @inject WeightUnitService WeightUnitService
@@ -36,7 +35,7 @@ else
     <div class="plan-page app-fab-page-padding">
     <PageHeader Title="@PageTitleText" />
 
-    <MudForm @bind-IsValid="_formValid">
+    <MudForm>
         <MudStack Spacing="3" Class="plan-editor-stack">
             <section class="plan-section">
                 <MudPaper Class="plan-details-card plan-section__card" Elevation="0">
@@ -153,7 +152,6 @@ else
     [Parameter]
     public Guid? PlanId { get; set; }
 
-    private bool _formValid;
     private bool _dirty;
     private bool _planLoadComplete;
     private bool _planNotFound;
@@ -254,25 +252,9 @@ else
             return true;
         if (_isSheetOpen)
             return false;
-        if (_dirty)
-        {
-            if (_lastSaveTask is { } pending)
-                await pending;
-
-            if (_dirty)
-            {
-                var confirmed = await DialogService.ConfirmAsync(
-                    "Discard changes?",
-                    "You have unsaved changes. They will be lost.",
-                    confirmText: "Discard",
-                    confirmColor: Color.Error);
-                if (!confirmed)
-                    return false;
-            }
-        }
-        await JsSafeInvoker.RunSafeAsync(() => TimerInterop.UnregisterBackHandlerAsync());
-        _backRegistered = false;
-        Navigation.NavigateTo(AppRoutes.Home, replace: true);
+        if (!await ConfirmDiscardAsync())
+            return false;
+        await NavigateHomeAfterUnregisterAsync();
         return true;
     }
 
@@ -294,6 +276,13 @@ else
 
     private async Task GoHome()
     {
+        if (!await ConfirmDiscardAsync())
+            return;
+        await NavigateHomeAfterUnregisterAsync();
+    }
+
+    private async Task<bool> ConfirmDiscardAsync()
+    {
         if (_dirty)
         {
             if (_lastSaveTask is { } pending)
@@ -301,16 +290,20 @@ else
 
             if (_dirty)
             {
-                var confirmed = await DialogService.ConfirmAsync(
+                return await DialogService.ConfirmAsync(
                     "Discard changes?",
                     "You have unsaved changes. They will be lost.",
                     confirmText: "Discard",
                     confirmColor: Color.Error);
-                if (!confirmed) return;
             }
         }
 
-        await JsSafeInvoker.RunSafeAsync(() => TimerInterop.UnregisterBackHandlerAsync());
+        return true;
+    }
+
+    private async Task NavigateHomeAfterUnregisterAsync()
+    {
+        await JsInteropGuard.RunSafeAsync(() => TimerInterop.UnregisterBackHandlerAsync());
         _backRegistered = false;
         Navigation.NavigateTo(AppRoutes.Home, replace: true);
     }
@@ -609,7 +602,7 @@ else
         }
 
         _dirty = false;
-        await JsSafeInvoker.RunSafeAsync(() => TimerInterop.UnregisterBackHandlerAsync());
+        await JsInteropGuard.RunSafeAsync(() => TimerInterop.UnregisterBackHandlerAsync());
         _backRegistered = false;
         Navigation.NavigateTo(AppRoutes.Home, replace: true);
     }
@@ -626,7 +619,7 @@ else
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
-        await JsSafeInvoker.RunSafeAsync(() => TimerInterop.UnregisterBackHandlerAsync());
+        await JsInteropGuard.RunSafeAsync(() => TimerInterop.UnregisterBackHandlerAsync());
         Dispose();
     }
 

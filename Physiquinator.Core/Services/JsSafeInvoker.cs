@@ -8,94 +8,45 @@ namespace Physiquinator.Core.Services;
 /// </summary>
 public static class JsInteropGuard
 {
-    public static async Task InvokeVoidSafeAsync(IJSRuntime js, string identifier, params object?[] args)
-    {
-        try
-        {
-            await js.InvokeVoidAsync(identifier, args);
-        }
-        catch (JSDisconnectedException)
-        {
-            // Circuit gone, ignore.
-        }
-        catch (OperationCanceledException)
-        {
-            // Operation canceled, ignore.
-        }
-        catch (ObjectDisposedException)
-        {
-            // Module disposed during teardown.
-        }
-        catch (InvalidOperationException)
-        {
-            // JS runtime not available, for example prerendering.
-        }
-        catch (Exception ex) when (IsJSDisconnected(ex))
-        {
-            // JSDisconnected via reflection, ignore.
-        }
-    }
+    public static Task InvokeVoidSafeAsync(IJSRuntime js, string identifier, params object?[] args) =>
+        RunSafeAsync(() => js.InvokeVoidAsync(identifier, args).AsTask());
 
-    public static async Task<T?> InvokeSafeAsync<T>(IJSRuntime js, string identifier, params object?[] args)
-    {
-        try
-        {
-            return await js.InvokeAsync<T>(identifier, args);
-        }
-        catch (JSDisconnectedException)
-        {
-            return default;
-        }
-        catch (OperationCanceledException)
-        {
-            return default;
-        }
-        catch (ObjectDisposedException)
-        {
-            return default;
-        }
-        catch (InvalidOperationException)
-        {
-            return default;
-        }
-        catch (Exception ex) when (IsJSDisconnected(ex))
-        {
-            return default;
-        }
-    }
+    public static Task<T?> InvokeSafeAsync<T>(IJSRuntime js, string identifier, params object?[] args) =>
+        RunSafeAsync<T>(() => js.InvokeAsync<T>(identifier, args).AsTask());
 
-    private static async Task RunCoreAsync(Func<Task> action)
+    public static async Task RunSafeAsync(Func<Task> action)
     {
         try
         {
             await action();
         }
-        catch (JSDisconnectedException)
+        catch (Exception ex) when (IsIgnorableTeardownException(ex))
         {
-            // Circuit gone, ignore.
-        }
-        catch (OperationCanceledException)
-        {
-            // Operation canceled, ignore.
-        }
-        catch (ObjectDisposedException)
-        {
-            // Module disposed during teardown.
-        }
-        catch (InvalidOperationException)
-        {
-            // JS runtime not available.
-        }
-        catch (Exception ex) when (IsJSDisconnected(ex))
-        {
-            // JSDisconnected via reflection, ignore.
+            // Teardown and disconnect failures are expected; ignore them.
         }
     }
 
-    public static Task RunSafeAsync(Func<Task> action) => RunCoreAsync(action);
+    public static async Task<T?> RunSafeAsync<T>(Func<Task<T>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (Exception ex) when (IsIgnorableTeardownException(ex))
+        {
+            return default;
+        }
+    }
 
-    public static ValueTask RunSafeAsync(Func<ValueTask> action) => new(RunCoreAsync(() => action().AsTask()));
+    public static ValueTask RunSafeAsync(Func<ValueTask> action) =>
+        new(RunSafeAsync(() => action().AsTask()));
 
     public static bool IsJSDisconnected(Exception ex) =>
         ex.GetType().Name.Contains("JSDisconnected", StringComparison.Ordinal);
+
+    private static bool IsIgnorableTeardownException(Exception ex) =>
+        ex is JSDisconnectedException
+            or OperationCanceledException
+            or ObjectDisposedException
+            or InvalidOperationException;
 }

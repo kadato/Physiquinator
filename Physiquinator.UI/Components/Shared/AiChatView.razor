@@ -17,15 +17,12 @@
 @inject ILogger<AiChatView> ChatLogger
 @implements IDisposable
 
-<div class="ai-chat-view @(IsDialog ? "ai-chat-view--dialog" : "ai-chat-view--page")">
+<div class="ai-chat-view ai-chat-view--page">
 	<div class="ai-chat-view__header">
 		<div class="d-inline-flex align-center gap-2">
-			@if (!IsDialog)
-			{
-				<button type="button" class="ai-header-btn ai-header-btn--back" aria-label="@("Go back")" @onclick="GoBack">
-					<MudIcon Icon="@Icons.Material.Filled.ArrowBack" Size="Size.Small" />
-				</button>
-			}
+			<button type="button" class="ai-header-btn ai-header-btn--back" aria-label="@("Go back")" @onclick="GoBack">
+				<MudIcon Icon="@Icons.Material.Filled.ArrowBack" Size="Size.Small" />
+			</button>
 			<div class="ai-mode-tabs" role="tablist">
 				<button type="button"
 						role="tab"
@@ -58,12 +55,6 @@
 					@("Clear chat")
 				</MudButton>
 			}
-			@if (IsDialog && OnClose.HasDelegate)
-			{
-				<button type="button" class="ai-header-btn" aria-label="@("Close")" @onclick="() => OnClose.InvokeAsync()">
-					<MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
-				</button>
-			}
 		</div>
 	</div>
 
@@ -82,7 +73,7 @@
 					<MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => SetTab(1))" Class="ai-banner-button">
 						@("Use clipboard")
 					</MudButton>
-					<MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small" OnClick="NavigateToSettings" Class="ai-banner-button">
+					<MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small" OnClick="@(() => Navigation.NavigateTo(AppRoutes.Settings))" Class="ai-banner-button">
 						@("Open settings")
 					</MudButton>
 				</div>
@@ -210,16 +201,16 @@
 		@if (AiAssistant.Messages.Count == 0 && !IsApiKeyMissing)
 		{
 			<div class="ai-chat-quick-actions mb-3">
-				<button type="button" class="ai-quick-btn" @onclick="OnProgressiveOverloadClick">
+				<button type="button" class="ai-quick-btn" @onclick="@(() => SendPrompt("Suggest progressive overload recommendations for my active workout plans."))">
 					<span>@("Progressive overload")</span>
 				</button>
-				<button type="button" class="ai-quick-btn" @onclick="OnPerformanceStatsClick">
+				<button type="button" class="ai-quick-btn" @onclick="@(() => SendPrompt("Show my current workout stats and recent performance."))">
 					<span>@("Performance stats")</span>
 				</button>
-				<button type="button" class="ai-quick-btn" @onclick="OnDeloadPlanClick">
+				<button type="button" class="ai-quick-btn" @onclick="@(() => SendPrompt("Create a deload version of my primary workout plan."))">
 					<span>@("Deload plan")</span>
 				</button>
-				<button type="button" class="ai-quick-btn" @onclick="OnWorkoutAdviceClick">
+				<button type="button" class="ai-quick-btn" @onclick="@(() => SendPrompt("Analyze my training volume and recommend recovery adjustments."))">
 					<span>@("Workout advice")</span>
 				</button>
 			</div>
@@ -809,10 +800,6 @@
 </div>
 
 @code {
-	[Parameter] public bool IsDialog { get; set; }
-	[Parameter] public EventCallback OnClose { get; set; }
-	[Parameter] public EventCallback OnNavigateToSettings { get; set; }
-
 	private int _activeTab = 0;
 	private AiChatComposer? _composer;
 	private bool _isSending = false;
@@ -845,8 +832,6 @@
 	private List<AiBridgeDiff> _bridgeDiffs = [];
 
 	private sealed record AiBridgeDiff(
-		string ToolName,
-		string Summary,
 		IReadOnlyList<string> Added,
 		IReadOnlyList<string> Removed,
 		IReadOnlyList<string> Modified);
@@ -1282,7 +1267,7 @@
 		Func<Task<IReadOnlyList<BodyweightLogEntity>>>? getBodyweightLogs = null)
 	{
 		if (!action.IsValid)
-			return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []);
+			return new AiBridgeDiff([], [], []);
 
 		getBodyweightLogs ??= async () =>
 		{
@@ -1290,25 +1275,17 @@
 			catch { return []; }
 		};
 
-		try
+		var tool = action.ToolName.ToLowerInvariant();
+		return tool switch
 		{
-			var tool = action.ToolName.ToLowerInvariant();
-			return tool switch
-			{
-				"create_workout_plan" => BuildCreatePlanDiff(action),
-				"update_workout_plan" => await BuildUpdatePlanDiffAsync(action),
-				"log_bodyweight" or "log_bodyweight_entry" => await BuildBodyweightDiffAsync(action, getBodyweightLogs),
-				"delete_workout_plan" => await BuildDeletePlanDiffAsync(action),
-				"delete_bodyweight_entry" => await BuildDeleteBodyweightDiffAsync(action, getBodyweightLogs),
-				"update_workout_schedule" => BuildScheduleDiff(action),
-				_ => new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], [])
-			};
-		}
-		catch (Exception ex)
-		{
-			ChatLogger.LogDebug(ex, "AI bridge diff build failed.");
-			return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []);
-		}
+			"create_workout_plan" => BuildCreatePlanDiff(action),
+			"update_workout_plan" => await BuildUpdatePlanDiffAsync(action),
+			"log_bodyweight" or "log_bodyweight_entry" => await BuildBodyweightDiffAsync(action, getBodyweightLogs),
+			"delete_workout_plan" => await BuildDeletePlanDiffAsync(action),
+			"delete_bodyweight_entry" => await BuildDeleteBodyweightDiffAsync(action, getBodyweightLogs),
+			"update_workout_schedule" => BuildScheduleDiff(action),
+			_ => new AiBridgeDiff([], [], [])
+		};
 	}
 
 	private static AiBridgeDiff BuildScheduleDiff(AiBridgeAction action)
@@ -1324,17 +1301,17 @@
 					.Where(s => !string.IsNullOrWhiteSpace(s))
 					.Select(s => s!)
 					.ToList();
-				return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], [$"Training days: {string.Join(", ", days)}"]);
+				return new AiBridgeDiff([], [], [$"Training days: {string.Join(", ", days)}"]);
 			}
 		}
 		catch { /* fallback */ }
-		return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []);
+		return new AiBridgeDiff([], [], []);
 	}
 
 	private AiBridgeDiff BuildCreatePlanDiff(AiBridgeAction action)
 	{
 		var exercises = ParseExerciseSummaries(action.ArgumentsJson);
-		return new AiBridgeDiff(action.ToolName, action.HumanSummary, exercises, [], []);
+		return new AiBridgeDiff(exercises, [], []);
 	}
 
 	private async Task<AiBridgeDiff> BuildUpdatePlanDiffAsync(AiBridgeAction action)
@@ -1343,7 +1320,7 @@
 		{
 			using var doc = JsonDocument.Parse(action.ArgumentsJson);
 			var root = doc.RootElement;
-			Guid? planId = TryExtractPlanId(root);
+			Guid planId = TryExtractPlanId(root) ?? Guid.Empty;
 			string? newName = TryGetStringProperty(root, "name");
 			List<ExerciseDiffItem> newExercises = [];
 			if (root.TryGetProperty("exercises", out var exArr) && exArr.ValueKind == JsonValueKind.Array)
@@ -1351,21 +1328,10 @@
 				newExercises = ParseExerciseDiffItems(exArr);
 			}
 
-			if (planId == null || planId == Guid.Empty)
-			{
-				var addedItems = newExercises.Select(FormatExerciseDiffItem).ToList();
-				var modifiedItems = new List<string>();
-				if (!string.IsNullOrWhiteSpace(newName))
-				{
-					modifiedItems.Add($"Rename to \"{newName}\"");
-				}
-				return new AiBridgeDiff(action.ToolName, action.HumanSummary, addedItems, [], modifiedItems);
-			}
-
 			WorkoutPlan? existingPlan = null;
 			try
 			{
-				existingPlan = await PlanService.GetPlanAsync(planId.Value);
+				existingPlan = await PlanService.GetPlanAsync(planId);
 			}
 			catch (Exception ex)
 			{
@@ -1376,7 +1342,7 @@
 			if (existingPlan == null)
 			{
 				var addedFallback = newExercises.Select(FormatExerciseDiffItem).ToList();
-				return new AiBridgeDiff(action.ToolName, action.HumanSummary, addedFallback, [], []);
+				return new AiBridgeDiff(addedFallback, [], []);
 			}
 
 			if (newExercises.Count == 0)
@@ -1386,7 +1352,7 @@
 				{
 					modifiedNameOnly.Add($"Rename \"{existingPlan.Name}\" to \"{newName}\"");
 				}
-				return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], modifiedNameOnly);
+				return new AiBridgeDiff([], [], modifiedNameOnly);
 			}
 
 			var oldByName = existingPlan.Exercises
@@ -1422,9 +1388,10 @@
 				{
 					var newEx = kvp.Value;
 					var deltas = new List<string>();
-					if (oldEx.SetCount != newEx.TargetSets)
+					var targetSets = newEx.TargetSets ?? oldEx.SetCount;
+					if (oldEx.SetCount != targetSets)
 					{
-						deltas.Add($"sets {oldEx.SetCount} to {newEx.TargetSets}");
+						deltas.Add($"sets {oldEx.SetCount} to {targetSets}");
 					}
 					if ((oldEx.DefaultReps ?? 0) != (newEx.TargetReps ?? 0) && newEx.TargetReps.HasValue)
 					{
@@ -1439,10 +1406,6 @@
 						var sign = deltaVal > 0 ? "+" : "";
 						deltas.Add($"weight {oldW} to {newW} ({sign}{deltaVal:0.##}kg)");
 					}
-					else if (oldEx.DefaultWeightKg.HasValue != newEx.TargetWeightKg.HasValue && newEx.TargetWeightKg == null)
-					{
-						deltas.Add($"weight {oldEx.DefaultWeightKg:0.##}kg to bodyweight");
-					}
 					if (newEx.RestSeconds.HasValue && oldEx.RestIntervalSeconds != newEx.RestSeconds.Value)
 					{
 						deltas.Add($"rest {oldEx.RestIntervalSeconds}s to {newEx.RestSeconds.Value}s");
@@ -1452,20 +1415,16 @@
 					{
 						modified.Add($"{newEx.Name}: {string.Join(", ", deltas)}");
 					}
-					else if (oldEx.RestIntervalSeconds != newEx.RestSeconds || oldEx.SetCount != newEx.TargetSets)
-					{
-						modified.Add($"{newEx.Name}: updated");
-					}
 				}
 			}
 
-			return new AiBridgeDiff(action.ToolName, action.HumanSummary, added, removed, modified);
+			return new AiBridgeDiff(added, removed, modified);
 		}
 		catch (Exception ex)
 		{
 			// JSON parsing or plan lookup failed, fallback to summary only.
 			ChatLogger.LogDebug(ex, "AI bridge diff build failed.");
-			return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []);
+			return new AiBridgeDiff([], [], []);
 		}
 	}
 
@@ -1482,27 +1441,27 @@
 			string? dateStr = null;
 			if (root.TryGetProperty("date", out var d) && d.ValueKind == JsonValueKind.String) dateStr = d.GetString();
 
-			var displayDate = string.IsNullOrWhiteSpace(dateStr) ? DateOnly.FromDateTime(Time.GetLocalNow().LocalDateTime).ToString("yyyy-MM-dd") : dateStr!;
+			var displayDate = string.IsNullOrWhiteSpace(dateStr) ? DateOnly.FromDateTime(Time.GetLocalNow().LocalDateTime).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : dateStr!;
 			var summary = weight.HasValue ? $"Log {weight.Value:0.##} kg for {displayDate}" : action.HumanSummary;
 
-			if (weight.HasValue && !string.IsNullOrWhiteSpace(dateStr))
+			if (weight.HasValue)
 			{
 				var logs = await getLogs();
-				var existing = logs.FirstOrDefault(l => string.Equals(l.Date, dateStr, StringComparison.Ordinal));
+				var existing = logs.FirstOrDefault(l => string.Equals(l.Date, displayDate, StringComparison.Ordinal));
 				if (existing != null)
 				{
 					var delta = weight.Value - existing.BodyweightKg;
 					var sign = delta > 0 ? "+" : "";
-					return new AiBridgeDiff(action.ToolName, summary, [$"{summary} (was {existing.BodyweightKg:0.##} kg, {sign}{delta:0.##}kg)"], [], []);
+					return new AiBridgeDiff([$"{summary} (was {existing.BodyweightKg:0.##} kg, {sign}{delta:0.##}kg)"], [], []);
 				}
 			}
 
-			return new AiBridgeDiff(action.ToolName, summary, [summary], [], []);
+			return new AiBridgeDiff([summary], [], []);
 		}
 		catch (Exception ex)
 		{
 			ChatLogger.LogDebug(ex, "AI bridge diff build failed.");
-			return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []);
+			return new AiBridgeDiff([], [], []);
 		}
 	}
 
@@ -1518,7 +1477,7 @@
 				var plan = await PlanService.GetPlanAsync(planId.Value);
 				if (plan != null)
 				{
-					return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [$"Delete \"{plan.Name}\" ({plan.Exercises.Count} exercises)"], []);
+					return new AiBridgeDiff([], [$"Delete \"{plan.Name}\" ({plan.Exercises.Count} exercises)"], []);
 				}
 			}
 		}
@@ -1526,7 +1485,7 @@
 		{
 			ChatLogger.LogDebug(ex, "AI bridge diff build failed.");
 		}
-		return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []);
+		return new AiBridgeDiff([], [], []);
 	}
 
 	private async Task<AiBridgeDiff> BuildDeleteBodyweightDiffAsync(AiBridgeAction action, Func<Task<IReadOnlyList<BodyweightLogEntity>>> getLogs)
@@ -1537,23 +1496,22 @@
 			var root = doc.RootElement;
 			string? dateStr = null;
 			if (root.TryGetProperty("date", out var d) && d.ValueKind == JsonValueKind.String) dateStr = d.GetString();
-			else if (root.TryGetProperty("id", out var idProp) && idProp.ValueKind == JsonValueKind.String) dateStr = idProp.GetString();
 			if (!string.IsNullOrWhiteSpace(dateStr))
 			{
 				var logs = await getLogs();
 				var existing = logs.FirstOrDefault(l => string.Equals(l.Date, dateStr, StringComparison.Ordinal));
 				if (existing != null)
 				{
-					return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [$"Delete {existing.BodyweightKg:0.##} kg for {existing.Date}"], []);
+					return new AiBridgeDiff([], [$"Delete {existing.BodyweightKg:0.##} kg for {existing.Date}"], []);
 				}
-				return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [$"Delete entry for {dateStr}"], []);
+				return new AiBridgeDiff([], [$"Delete entry for {dateStr}"], []);
 			}
 		}
 		catch (Exception ex)
 		{
 			ChatLogger.LogDebug(ex, "AI bridge diff build failed.");
 		}
-		return new AiBridgeDiff(action.ToolName, action.HumanSummary, [], [], []);
+		return new AiBridgeDiff([], [], []);
 	}
 
 	private static Guid? TryExtractPlanId(JsonElement root)
@@ -1596,7 +1554,7 @@
 		return [];
 	}
 
-	private sealed record ExerciseDiffItem(string Name, int TargetSets, int? TargetReps, double? TargetWeightKg, int? RestSeconds);
+	private sealed record ExerciseDiffItem(string Name, int? TargetSets, int? TargetReps, double? TargetWeightKg, int? RestSeconds);
 
 	private static List<ExerciseDiffItem> ParseExerciseDiffItems(JsonElement array)
 	{
@@ -1605,7 +1563,7 @@
 		{
 			if (el.ValueKind != JsonValueKind.Object) continue;
 			var name = el.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "Exercise" : "Exercise";
-			int sets = 4;
+			int? sets = null;
 			if (el.TryGetProperty("targetSets", out var ts) && ts.TryGetInt32(out var tsv)) sets = tsv;
 			else if (el.TryGetProperty("sets", out var s) && s.TryGetInt32(out var sv)) sets = sv;
 			else if (el.TryGetProperty("setCount", out var sc) && sc.TryGetInt32(out var scv)) sets = scv;
@@ -1634,8 +1592,9 @@
 	{
 		var repsStr = item.TargetReps.HasValue ? $"{item.TargetReps}" : "?";
 		var weightStr = item.TargetWeightKg.HasValue ? $"{item.TargetWeightKg.Value:0.##}kg" : "bodyweight";
+		var setsStr = item.TargetSets?.ToString() ?? "4";
 		var restStr = item.RestSeconds.HasValue ? $", {item.RestSeconds}s rest" : "";
-		return $"{item.Name} {item.TargetSets}x{repsStr} @{weightStr}{restStr}";
+		return $"{item.Name} {setsStr}x{repsStr} @{weightStr}{restStr}";
 	}
 
 	private static string FormatExistingExercise(ExercisePlan ex)
@@ -1714,18 +1673,8 @@
 				return;
 
 			_lastScrollTimestamp = now;
-			await ScrollIfNearAsync();
+			await Physiquinator.UI.Services.JsSafeInvoker.ScrollAiIfNearAsync(JS);
 		});
-	}
-
-	private async Task ScrollToBottomAsync()
-	{
-		await Physiquinator.UI.Services.JsSafeInvoker.ScrollAiToBottomAsync(JS);
-	}
-
-	private async Task ScrollIfNearAsync()
-	{
-		await Physiquinator.UI.Services.JsSafeInvoker.ScrollAiIfNearAsync(JS);
 	}
 
 	protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -1741,27 +1690,14 @@
 		if (_pendingScrollToBottom || firstRender)
 		{
 			_pendingScrollToBottom = false;
-			await ScrollToBottomAsync();
+			await Physiquinator.UI.Services.JsSafeInvoker.ScrollAiToBottomAsync(JS);
 		}
 	}
 
 	private void StopGeneration() => AiAssistant.CancelCurrentTurn();
 
-	private async Task RegenerateAsync()
-	{
-		if (_isSending) return;
-		_isSending = true;
-		try
-		{
-			await AiAssistant.RegenerateLastResponseAsync(ConfirmDestructiveToolAsync);
-		}
-		finally
-		{
-			_isSending = false;
-			await InvokeAsync(StateHasChanged);
-			await ScrollIfNearAsync();
-		}
-	}
+	private Task RegenerateAsync() =>
+		RunSendingAsync(() => AiAssistant.RegenerateLastResponseAsync(ConfirmDestructiveToolAsync));
 
 	private async Task CopyTextAsync(string content, string successMessage)
 	{
@@ -1773,43 +1709,29 @@
 			Snackbar.Add("Could not copy to clipboard. Check clipboard permission and try again.", Severity.Error);
 	}
 
-	private Task OnProgressiveOverloadClick() =>
-		SendPrompt("Suggest progressive overload recommendations for my active workout plans.");
-
-	private Task OnPerformanceStatsClick() =>
-		SendPrompt("Show my current workout stats and recent performance.");
-
-	private Task OnWorkoutAdviceClick() =>
-		SendPrompt("Analyze my training volume and recommend recovery adjustments.");
-
-	private Task OnDeloadPlanClick() =>
-		SendPrompt("Create a deload version of my primary workout plan.");
-
 	private Task SendPrompt(string prompt) =>
 		_composer?.SendPromptAsync(prompt) ?? Task.CompletedTask;
 
 	private async Task SendTextAsync(string text)
 	{
-		if (string.IsNullOrWhiteSpace(text) || _isSending) return;
+		if (string.IsNullOrWhiteSpace(text)) return;
+		await RunSendingAsync(() => AiAssistant.SendUserMessageAsync(text, ConfirmDestructiveToolAsync));
+	}
+
+	private async Task RunSendingAsync(Func<Task> send)
+	{
+		if (_isSending) return;
 		_isSending = true;
 		try
 		{
-			await AiAssistant.SendUserMessageAsync(text, ConfirmDestructiveToolAsync);
+			await send();
 		}
 		finally
 		{
 			_isSending = false;
 			await InvokeAsync(StateHasChanged);
-			await ScrollIfNearAsync();
+			await Physiquinator.UI.Services.JsSafeInvoker.ScrollAiIfNearAsync(JS);
 		}
-	}
-
-	private async Task NavigateToSettings()
-	{
-		if (OnNavigateToSettings.HasDelegate)
-			await OnNavigateToSettings.InvokeAsync();
-		else
-			Navigation.NavigateTo(AppRoutes.Settings);
 	}
 
 	private async Task ClearHistory()

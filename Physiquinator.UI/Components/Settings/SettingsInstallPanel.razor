@@ -139,7 +139,7 @@
     {
         if (_dotNetRef != null)
         {
-            await JsSafeInvoker.RunSafeAsync(() => PwaInstall.UnwatchAsync(_dotNetRef));
+            await PwaInstall.UnwatchAsync(_dotNetRef);
             _dotNetRef.Dispose();
             _dotNetRef = null;
         }

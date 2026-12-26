@@ -1,4 +1,5 @@
 using Microsoft.JSInterop;
+using Physiquinator.Core.Services;
 
 namespace Physiquinator.UI.Services;
 
@@ -42,20 +43,20 @@ public enum PwaInstallOutcome
 /// physiquinatorPwa helpers. pwaInstall.js is loaded by every host
 /// shell. pwaInstall.js prefers navigator.install() and falls back to
 /// the captured beforeinstallprompt event. Every call goes through
-/// <see cref="JsSafeInvoker"/>. Prerendering and a closed circuit return
+/// <see cref="JsInteropGuard"/>. Prerendering and a closed circuit return
 /// a safe default instead of throwing.
 /// </summary>
 public sealed class PwaInstallInterop(IJSRuntime js)
 {
     public async Task<PwaInstallState> GetStateAsync()
     {
-        var state = await JsSafeInvoker.InvokeSafeAsync<string>(js, "physiquinatorPwa.getState");
+        var state = await JsInteropGuard.InvokeSafeAsync<string>(js, "physiquinatorPwa.getState");
         return ParseState(state);
     }
 
     public async Task<PwaInstallOutcome> InstallAsync()
     {
-        var outcome = await JsSafeInvoker.InvokeSafeAsync<string>(js, "physiquinatorPwa.install");
+        var outcome = await JsInteropGuard.InvokeSafeAsync<string>(js, "physiquinatorPwa.install");
         return ParseOutcome(outcome);
     }
 
@@ -67,11 +68,11 @@ public sealed class PwaInstallInterop(IJSRuntime js)
     /// </summary>
     public Task WatchAsync<T>(DotNetObjectReference<T> dotNetRef)
         where T : class =>
-        JsSafeInvoker.InvokeVoidSafeAsync(js, "physiquinatorPwa.watch", dotNetRef);
+        JsInteropGuard.InvokeVoidSafeAsync(js, "physiquinatorPwa.watch", dotNetRef);
 
     public Task UnwatchAsync<T>(DotNetObjectReference<T> dotNetRef)
         where T : class =>
-        JsSafeInvoker.InvokeVoidSafeAsync(js, "physiquinatorPwa.unwatch", dotNetRef);
+        JsInteropGuard.InvokeVoidSafeAsync(js, "physiquinatorPwa.unwatch", dotNetRef);
 
     public static PwaInstallState ParseState(string? value) => value switch
     {

@@ -27,12 +27,6 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<!-- THESIS: A workout is a meet. Every set is an attempt declared, loaded, judged. Category ships dark gym photo + neon halo; we refuse image-as-atmosphere and give the sport's own Operate interface, the attempt board. -->
-<!-- OWN-WORLD: Tokyo Night #1A1B26 / #D5D6DB, ink #C0CAF5 / #1A1B26, hairline 1px muted blue, plate red #F7768E blue #7AA2F7 gold #E0AF68, amber #E0AF68 live, mono tokens 11px 0.14em, 12-col 40px, crosshair + and 8px dot matrix, 0 radius mechanical tiles -->
-<!-- STORY: Hybrid daily athlete sweeps the board in seconds: streak, this week, last, 53-week flap heatmap, plan cards as attempt forms. Then logs sets thumb-fast, watches seven-seg rest tick, sees PR as GOOD LIFT -->
-<!-- FIRST VIEWPORT: Sticky top rail 56px (PHYSIQUINATOR mono left, REST 01:14 amber center when live, ◯◯● lights right). Below, flap meet card (3 tiles) + flap heatmap micro-tiles, then triplicate plan cards with plate-color load dots + ink START foot -->
-<!-- FORM: Split-flap mechanical display + design-annual plate proofs, assigned #6, Tokyo Night palette, raised with zone tonal, hairline-edge, density-tier, damped-needle disciplines -->
-<!-- FINISH: unreviewed and undocumented is unfinished. This build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance -->
 @if (AppInit.IsReady)
 {
     <div class="@appShellClasses">
@@ -96,7 +90,7 @@
         {
             <MudIconButton Class="app-fab app-fab--secondary app-fab--bl-1 app-fab--back"
                            Icon="@Icons.Material.Filled.ArrowBack"
-                           OnClick="GoBack"
+                           OnClick="NavigateToExplicitParent"
                            aria-label="@("Go back")" />
         }
     </div>
@@ -127,7 +121,6 @@ else
     private bool _updatePromptShown;
     private DotNetObjectReference<MainLayout>? _appBackRef;
     private bool _appBackRegistered;
-    private bool _fabScrollAttached;
     private string? _lastRoutePath;
 
     protected override async Task OnInitializedAsync()
@@ -223,20 +216,6 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         UpdateNavigationState();
-        if (AppInit.IsReady && !_fabScrollAttached)
-        {
-            try
-            {
-                _fabScrollAttached = await JSRuntime.InvokeAsync<bool>("physiquinatorFab.attach");
-            }
-            catch
-            {
-                // JS is not ready during prerender or WebView teardown. The back
-                // FAB stays visible, which is the safe fallback. The next render
-                // retries.
-            }
-        }
-
         if (firstRender && !_appBackRegistered)
         {
             _appBackRegistered = true;
@@ -274,10 +253,9 @@ else
         var routeChanged = !string.Equals(_lastRoutePath, path, StringComparison.OrdinalIgnoreCase);
         _lastRoutePath = path;
         UpdateNavigationState();
-        _ = Physiquinator.UI.Services.JsSafeInvoker.InvokeVoidSafeAsync(JSRuntime, "physiquinatorFab.reset");
         if (routeChanged)
         {
-            _ = Physiquinator.UI.Services.JsSafeInvoker.InvokeVoidSafeAsync(JSRuntime, "physiquinatorHelpers.scrollMainToTop");
+            _ = JsInteropGuard.InvokeVoidSafeAsync(JSRuntime, "physiquinatorHelpers.scrollMainToTop");
         }
         _ = InvokeAsync(StateHasChanged);
     }
@@ -443,14 +421,9 @@ else
         return null;
     }
 
-    private void GoBack()
-    {
-        NavigateToExplicitParent();
-    }
-
     private async Task OnSkipClicked()
     {
-        await Physiquinator.UI.Services.JsSafeInvoker.InvokeVoidSafeAsync(JSRuntime, "physiquinator.focusMain");
+        await JsInteropGuard.InvokeVoidSafeAsync(JSRuntime, "physiquinator.focusMain");
     }
 
     public void Dispose()
@@ -460,7 +433,7 @@ else
         AppInit.ProgressChanged -= OnAppStateChanged;
         Navigation.LocationChanged -= OnLocationChanged;
         if (_appBackRegistered)
-            _ = Physiquinator.UI.Services.JsSafeInvoker.InvokeVoidSafeAsync(JSRuntime, "physiquinatorBack.unregisterAppBackHandler");
+            _ = JsInteropGuard.InvokeVoidSafeAsync(JSRuntime, "physiquinatorBack.unregisterAppBackHandler");
         _appBackRef?.Dispose();
     }
 }

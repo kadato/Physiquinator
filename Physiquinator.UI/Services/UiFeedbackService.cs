@@ -22,9 +22,6 @@ public sealed class UiFeedbackService(ISnackbar snackbar)
     public void Error(string message) =>
         _snackbar.Add(message, Severity.Error);
 
-    public void Error(string action, Exception ex) =>
-        _snackbar.Add(action, Severity.Error);
-
     /// <summary>Shows a success snackbar with an Undo action that invokes the callback when clicked.</summary>
     public void SuccessWithUndo(string message, Func<Task> onUndo)
     {
@@ -46,24 +43,9 @@ public sealed class UiFeedbackService(ISnackbar snackbar)
             Success(successMessage);
             return true;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Error(errorPrefix, ex);
-            return false;
-        }
-    }
-
-    public async Task<bool> TryExecuteAsync<T>(Func<Task<T>> action, Func<T, string> successMessage, string errorPrefix)
-    {
-        try
-        {
-            var result = await action();
-            Success(successMessage(result));
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Error(errorPrefix, ex);
+            Error(errorPrefix);
             return false;
         }
     }

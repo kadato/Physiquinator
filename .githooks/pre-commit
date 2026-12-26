@@ -1,33 +1,59 @@
 #!/bin/sh
-# Pre-commit hook to format staged C# and Razor files and run unit tests.
+# Pre-commit hook: format only staged files in affected projects and run unit
+# tests only when C# or Razor code in testable projects changed.
 
 staged=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(cs|razor|xaml)$' || true)
 if [ -z "$staged" ]; then
     exit 0
 fi
 
-echo "Running code format checks..."
 fail=0
-for proj in \
-    Physiquinator.Core/Physiquinator.Core.csproj \
-    Physiquinator.UI/Physiquinator.UI.csproj \
-    Physiquinator.Web/Physiquinator.Web.csproj \
-    Physiquinator.Tests/Physiquinator.Tests.csproj; do
-    if ! dotnet format "$proj" --verify-no-changes --severity warn; then
-        echo "Format check failed for $proj. Run: dotnet format $proj"
+run_tests=0
+
+check_project() {
+    dir="$1"
+    proj="$2"
+    files=$(echo "$staged" | grep "^${dir}/" || true)
+    if [ -z "$files" ]; then
+        return 0
+    fi
+    if echo "$files" | grep -qE '\.(cs|razor)$'; then
+        run_tests=1
+    fi
+    no_restore=""
+    if [ -f "${dir}/obj/project.assets.json" ]; then
+        no_restore="--no-restore"
+    fi
+    echo "Checking format for $proj..."
+    # shellcheck disable=SC2086
+    if ! dotnet format "$proj" --verify-no-changes $no_restore --severity warn --include $files; then
+        echo "Format check failed for $proj. Run: dotnet format $proj --include $files"
         fail=1
     fi
-done
+}
+
+check_project "Physiquinator.Core" "Physiquinator.Core/Physiquinator.Core.csproj"
+check_project "Physiquinator.UI" "Physiquinator.UI/Physiquinator.UI.csproj"
+check_project "Physiquinator.Web" "Physiquinator.Web/Physiquinator.Web.csproj"
+check_project "Physiquinator.Tests" "Physiquinator.Tests/Physiquinator.Tests.csproj"
 
 if [ $fail -ne 0 ]; then
     echo "Formatting errors found. Please format code before committing."
     exit 1
 fi
 
-echo "Running unit tests..."
-if ! dotnet test Physiquinator.Tests/Physiquinator.Tests.csproj --no-restore; then
-    echo "Unit tests failed. Resolve failing tests before committing."
-    exit 1
+if [ $run_tests -eq 1 ]; then
+    echo "Running unit tests..."
+    no_restore=""
+    if [ -f "Physiquinator.Tests/obj/project.assets.json" ]; then
+        no_restore="--no-restore"
+    fi
+    if ! dotnet test Physiquinator.Tests/Physiquinator.Tests.csproj $no_restore; then
+        echo "Unit tests failed. Resolve failing tests before committing."
+        exit 1
+    fi
+else
+    echo "Skipping unit tests (no C# or Razor changes in Core, UI, Web, or Tests)."
 fi
 
 exit 0

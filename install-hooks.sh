@@ -4,7 +4,6 @@
 set -e
 
 git config core.hooksPath .githooks
-git update-index --add --chmod=+x .githooks/pre-commit
-git update-index --add --chmod=+x .githooks/commit-msg
+chmod +x .githooks/commit-msg .githooks/pre-commit .githooks/pre-push
 
 echo "Git hooks installed."

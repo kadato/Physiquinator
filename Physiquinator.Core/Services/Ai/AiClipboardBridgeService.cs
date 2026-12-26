@@ -1,5 +1,6 @@
 using Physiquinator.Core.Data;
 using Physiquinator.Core.Models;
+using Physiquinator.Core.Services.Ai.Tools;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -686,21 +687,8 @@ public sealed partial class AiClipboardBridgeService(
         return null;
     }
 
-    private static string? ValidatePlanIdArg(JsonElement args)
-    {
-        string[] keys = ["planId", "id", "plan_id", "planID"];
-        foreach (var key in keys)
-        {
-            if (args.TryGetProperty(key, out JsonElement prop)
-                && prop.ValueKind == JsonValueKind.String
-                && Guid.TryParse(prop.GetString(), out Guid guid)
-                && guid != Guid.Empty)
-            {
-                return null;
-            }
-        }
-        return "Missing or invalid GUID 'planId'.";
-    }
+    private static string? ValidatePlanIdArg(JsonElement args) =>
+        AiToolSchemaHelper.TryParsePlanId(args, out _) ? null : "Missing or invalid GUID 'planId'.";
 
     private static string? ValidateLogBodyweightArgs(JsonElement args)
     {
@@ -755,7 +743,9 @@ public sealed partial class AiClipboardBridgeService(
 
         foreach (JsonElement dayElem in daysProp.EnumerateArray())
         {
-            if (dayElem.ValueKind != JsonValueKind.String || !Enum.TryParse<DayOfWeek>(dayElem.GetString(), true, out _))
+            if (dayElem.ValueKind != JsonValueKind.String
+                || !Enum.TryParse<DayOfWeek>(dayElem.GetString(), true, out DayOfWeek day)
+                || !Enum.IsDefined(day))
                 return $"Invalid weekday value '{dayElem.GetRawText()}'.";
         }
         return null;
@@ -779,7 +769,6 @@ public sealed partial class AiClipboardBridgeService(
         return toolName.ToLowerInvariant() switch
         {
             ToolLogBodyweight => toolRegistry.TryGetTool(ToolLogBodyweightEntry, out _) ? ToolLogBodyweightEntry : toolName,
-            ToolLogBodyweightEntry => toolRegistry.TryGetTool(ToolLogBodyweight, out _) ? ToolLogBodyweight : toolName,
             "get_bodyweight" => toolRegistry.TryGetTool("get_bodyweight_history", out _) ? "get_bodyweight_history" : toolName,
             "get_stats" => toolRegistry.TryGetTool("get_workout_history_stats", out _) ? "get_workout_history_stats" : toolName,
             "update_schedule" => toolRegistry.TryGetTool("update_workout_schedule", out _) ? "update_workout_schedule" : toolName,
@@ -795,13 +784,13 @@ public sealed partial class AiClipboardBridgeService(
         {
             "create_workout_plan" => FormatCreatePlanSummary(args),
             "update_workout_plan" => FormatUpdatePlanSummary(args),
-            "delete_workout_plan" => $"Delete workout plan (ID: {GetPlanIdString(args)})",
+            "delete_workout_plan" => $"Delete workout plan (ID: {AiToolSchemaHelper.GetPlanIdString(args)})",
             ToolLogBodyweight or ToolLogBodyweightEntry => FormatLogBodyweightSummary(args),
             "delete_bodyweight_entry" => FormatDeleteBodyweightSummary(args),
             "change_app_theme" => $"Change app theme to {GetPropertyString(args, "theme")}",
             "update_rest_timer_settings" => "Update rest timer sound and vibration settings",
             "update_workout_schedule" => FormatScheduleSummary(args),
-            "generate_deload_plan" => $"Generate deload plan (from ID: {GetPlanIdString(args)})",
+            "generate_deload_plan" => $"Generate deload plan (from ID: {AiToolSchemaHelper.GetPlanIdString(args)})",
             "calculate_progressive_overload" => "Calculate progressive overload recommendations",
             "get_workout_plans" => "Read current workout plans",
             "get_bodyweight_history" => "Read bodyweight log history",
@@ -815,17 +804,6 @@ public sealed partial class AiClipboardBridgeService(
     private static string GetPropertyString(JsonElement args, string propertyName) =>
         args.TryGetProperty(propertyName, out JsonElement prop) && prop.ValueKind == JsonValueKind.String ? prop.GetString() ?? "" : "";
 
-    private static string GetPlanIdString(JsonElement args)
-    {
-        string[] keys = ["planId", "id", "plan_id", "planID"];
-        foreach (var key in keys)
-        {
-            var val = GetPropertyString(args, key);
-            if (!string.IsNullOrWhiteSpace(val)) return val;
-        }
-        return "";
-    }
-
     private static string FormatCreatePlanSummary(JsonElement args)
     {
         var planName = args.TryGetProperty("name", out JsonElement pName) && pName.ValueKind == JsonValueKind.String ? pName.GetString() : "New Plan";
@@ -836,7 +814,7 @@ public sealed partial class AiClipboardBridgeService(
     private static string FormatUpdatePlanSummary(JsonElement args)
     {
         var uName = args.TryGetProperty("name", out JsonElement upName) && upName.ValueKind == JsonValueKind.String ? upName.GetString() : "Plan";
-        var id = GetPlanIdString(args);
+        var id = AiToolSchemaHelper.GetPlanIdString(args);
         return $"Update workout plan \"{uName}\" (ID: {id})";
     }
 

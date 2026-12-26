@@ -6,9 +6,6 @@ public static class McpClientSnippets
     public const string FallbackEndpoint = "https://physiquinator.example/mcp";
     public const string EnvVarName = "PHYSIQUINATOR_MCP_KEY";
 
-    public static string ExportEnv(string? token) =>
-        $"export {EnvVarName}=\"{(string.IsNullOrWhiteSpace(token) ? "YOUR_API_KEY" : token)}\"";
-
     public static string Claude(string? endpoint, string? token)
     {
         var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
@@ -72,12 +69,5 @@ public static class McpClientSnippets
             "  -H 'Content-Type: application/json' \\\n" +
             "  -H 'Accept: application/json, text/event-stream' \\\n" +
             "  -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{}}'";
-    }
-
-    public static string HealthCheckCurl(string? endpoint, string? token)
-    {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
-        var bearer = string.IsNullOrWhiteSpace(token) ? $"${EnvVarName}" : token;
-        return $"curl -s -X POST {url} -H \"Authorization: Bearer {bearer}\" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{{}}}}' | head -c 2000";
     }
 }

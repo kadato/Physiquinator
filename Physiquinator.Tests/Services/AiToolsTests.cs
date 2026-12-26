@@ -3,6 +3,7 @@ using Physiquinator.Core.Models;
 using Physiquinator.Core.Services;
 using Physiquinator.Core.Services.Ai;
 using Physiquinator.Core.Services.Ai.Tools;
+using Physiquinator.Tests.TestDoubles;
 using System.Text.Json;
 using Xunit;
 
@@ -20,28 +21,12 @@ public class AiToolsTests
         var planService = new WorkoutPlanService(planRepo);
 
         var prefs = new InMemoryPreferences();
-        var dbPathProvider = new TestDatabasePathProvider(dbPath);
+        var dbPathProvider = new TempDbPathProvider(dbPath);
         var sessionService = new WorkoutSessionService(time);
 
         var profileService = new UserProfileService(db, sessionService, prefs, dbPathProvider, time);
 
         return (db, planRepo, historyRepo, planService, profileService);
-    }
-
-    private sealed class TestDatabasePathProvider(string path) : IDatabasePathProvider
-    {
-        public string GetDatabasePath(Guid profileId) => path;
-    }
-
-    private sealed class InMemoryPreferences : IAppPreferences
-    {
-        private readonly Dictionary<string, string> _strDict = [];
-        private readonly Dictionary<string, bool> _boolDict = [];
-
-        public string Get(string key, string defaultValue) => _strDict.TryGetValue(key, out var v) ? v : defaultValue;
-        public bool Get(string key, bool defaultValue) => _boolDict.TryGetValue(key, out var v) ? v : defaultValue;
-        public void Set(string key, string value) => _strDict[key] = value;
-        public void Set(string key, bool value) => _boolDict[key] = value;
     }
 
     [Fact]

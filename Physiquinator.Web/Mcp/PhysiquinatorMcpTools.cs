@@ -18,14 +18,6 @@ public static class PhysiquinatorMcpTools
     private const string ConfirmationRequestKey = "physiquinator-confirm";
     private const string ConfirmProperty = "confirm";
 
-#pragma warning disable IDE0028 // The with(comparer) collection syntax needs preview language; keep the stable-compatible spelling.
-    private static readonly HashSet<string> DestructiveToolNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "delete_workout_plan",
-        "delete_bodyweight_entry"
-    };
-#pragma warning restore IDE0028
-
     public static async ValueTask<ListToolsResult> ListToolsAsync(
         RequestContext<ListToolsRequestParams> context,
         CancellationToken _)
@@ -53,7 +45,7 @@ public static class PhysiquinatorMcpTools
             return ErrorResult($"Tool '{toolName}' is not available.");
         }
 
-        if (IsDestructive(toolName))
+        if (AiToolRegistry.IsDestructiveTool(toolName))
         {
             if (context.Server.IsMrtrSupported)
             {
@@ -118,7 +110,7 @@ public static class PhysiquinatorMcpTools
             InputSchema = SerializeSchema(tool.ParametersSchema),
             Annotations = new ToolAnnotations
             {
-                DestructiveHint = IsDestructive(tool.Name) ? true : null,
+                DestructiveHint = AiToolRegistry.IsDestructiveTool(tool.Name) ? true : null,
                 ReadOnlyHint = IsReadOnly(tool.Name) ? true : null
             }
         };
@@ -232,8 +224,6 @@ public static class PhysiquinatorMcpTools
             required = Array.Empty<string>()
         });
     }
-
-    private static bool IsDestructive(string toolName) => DestructiveToolNames.Contains(toolName);
 
     private static bool IsReadOnly(string toolName) => toolName.StartsWith("get_", StringComparison.OrdinalIgnoreCase);
 

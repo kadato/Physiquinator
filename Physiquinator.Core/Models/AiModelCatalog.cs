@@ -96,7 +96,4 @@ public static class AiModelCatalog
         var parts = modelId.Split('/');
         return parts.Length > 1 ? parts[^1] : modelId;
     }
-
-    public static string GetModelTooltip(string displayName, string? description) =>
-        string.IsNullOrWhiteSpace(description) ? displayName : $"{displayName}: {description}";
 }

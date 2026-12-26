@@ -11,12 +11,7 @@ public sealed class GetAppSettingsTool(
     public string Name => "get_app_settings";
     public string Description => "Get current app configuration (Theme preference, Rest alert timer settings, Workout schedule days, Auto-update checks).";
 
-    public object ParametersSchema => new
-    {
-        type = "object",
-        properties = new { },
-        required = Array.Empty<string>()
-    };
+    public object ParametersSchema => AiToolSchemaHelper.EmptySchema();
 
     public Task<string> ExecuteAsync(string argumentsJson)
     {
@@ -151,10 +146,13 @@ public sealed class UpdateWorkoutScheduleTool(WorkoutScheduleService scheduleSer
         var parsedDays = new List<DayOfWeek>();
         foreach (JsonElement dayElem in daysProp.EnumerateArray())
         {
-            if (Enum.TryParse<DayOfWeek>(dayElem.GetString(), true, out DayOfWeek day))
+            if (dayElem.ValueKind != JsonValueKind.String
+                || !Enum.TryParse<DayOfWeek>(dayElem.GetString(), true, out DayOfWeek day)
+                || !Enum.IsDefined(day))
             {
-                parsedDays.Add(day);
+                return JsonSerializer.Serialize(new { success = false, error = $"Invalid weekday value '{dayElem.GetRawText()}'." });
             }
+            parsedDays.Add(day);
         }
 
         await scheduleService.SetDaysAsync(parsedDays);

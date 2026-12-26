@@ -28,6 +28,7 @@ public sealed class AiAssistantService(
 
     private CancellationTokenSource? _turnCts;
     private Task? _inFlightTurn;
+    private int _conversationVersion;
     private ReadOnlyCollection<AiChatMessage>? _messagesView;
 
     public event Action? OnMessagesChanged;
@@ -85,12 +86,6 @@ public sealed class AiAssistantService(
         preferences.Set(PreferenceKeys.AiApiKey, settings.ApiKey);
         preferences.Set(PreferenceKeys.AiModelName, settings.ModelName);
         preferences.Set(PreferenceKeys.AiSystemPrompt, settings.CustomSystemPrompt);
-    }
-
-    public Task<List<string>> FetchAvailableModelsAsync(CancellationToken cancellationToken = default)
-    {
-        AiProviderSettings settings = GetSettings();
-        return client.GetAvailableModelsAsync(settings, cancellationToken);
     }
 
     public Task<AiModelsFetchResult> FetchAvailableModelsResultAsync(CancellationToken cancellationToken = default)
@@ -168,6 +163,7 @@ public sealed class AiAssistantService(
     {
         // A turn still streaming would keep appending to the list that was just
         // cleared and then persist its own partial output as chat history.
+        _conversationVersion++;
         _turnCts?.Cancel();
         _messages.Clear();
         _apiHistory = [];
@@ -183,6 +179,7 @@ public sealed class AiAssistantService(
     /// </summary>
     public void ReloadForActiveProfile()
     {
+        _conversationVersion++;
         _turnCts?.Cancel();
         _messages.Clear();
         _messages.AddRange(RestoreHistory(preferences, userProfileService));
@@ -212,8 +209,9 @@ public sealed class AiAssistantService(
         _turnCts?.Dispose();
         var turnCts = new CancellationTokenSource();
         _turnCts = turnCts;
+        var conversationVersion = _conversationVersion;
 
-        Task turn = ExecuteUserTurnAsync(userPrompt, confirmToolAsync, turnCts.Token);
+        Task turn = ExecuteUserTurnAsync(userPrompt, confirmToolAsync, turnCts.Token, conversationVersion);
         _inFlightTurn = turn;
         try
         {
@@ -231,7 +229,8 @@ public sealed class AiAssistantService(
 
         // Persist the visible conversation after the turn settles, including
         // cancelled turns, so a closed app does not lose the chat.
-        SaveHistory();
+        if (conversationVersion == _conversationVersion)
+            SaveHistory();
     }
 
     /// <summary>
@@ -274,7 +273,8 @@ public sealed class AiAssistantService(
     private async Task ExecuteUserTurnAsync(
         string userPrompt,
         Func<AiToolCallInfo, Task<bool>>? confirmToolAsync,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int conversationVersion)
     {
         AddUserMessage(userPrompt);
         AiChatMessage assistantMessage = AddInitialAssistantMessage();
@@ -292,10 +292,13 @@ public sealed class AiAssistantService(
             _apiHistory = BuildApiMessageHistory(settings);
             var toolsSchema = toolRegistry.GetOpenAiToolsSchema();
 
-            await ExecuteConversationLoopAsync(settings, toolsSchema, assistantMessage, confirmToolAsync, cancellationToken);
+            await ExecuteConversationLoopAsync(settings, toolsSchema, assistantMessage, confirmToolAsync, cancellationToken, conversationVersion);
         }
         catch (OperationCanceledException)
         {
+            if (conversationVersion != _conversationVersion)
+                return;
+
             assistantMessage.IsThinking = false;
             if (string.IsNullOrWhiteSpace(assistantMessage.Content))
                 assistantMessage.Content = "Stopped. No changes were made.";
@@ -313,10 +316,10 @@ public sealed class AiAssistantService(
             return;
         var lastUserIndex = _messages.FindLastIndex(lastAssistantIndex, m => m.Role == AiMessageRole.User);
         var prompt = lastUserIndex >= 0 ? _messages[lastUserIndex].Content : _messages[lastAssistantIndex].Content;
-        if (lastAssistantIndex >= 0)
-            _messages.RemoveAt(lastAssistantIndex);
         if (lastUserIndex >= 0)
-            _messages.RemoveAt(lastUserIndex);
+            _messages.RemoveRange(lastUserIndex, _messages.Count - lastUserIndex);
+        else
+            _messages.RemoveAt(lastAssistantIndex);
         _apiHistory = [];
         OnMessagesChanged?.Invoke();
         if (!string.IsNullOrWhiteSpace(prompt))
@@ -364,7 +367,8 @@ public sealed class AiAssistantService(
         object? toolsSchema,
         AiChatMessage currentAssistantMessage,
         Func<AiToolCallInfo, Task<bool>>? confirmToolAsync,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int conversationVersion)
     {
         const int maxToolLoops = 5;
         AiChatMessage assistantMsg = currentAssistantMessage;
@@ -372,6 +376,8 @@ public sealed class AiAssistantService(
         for (var loop = 0; loop < maxToolLoops; loop++)
         {
             (List<AiToolCallInfo>? executedToolCalls, var errorMessage) = await ConsumeResponseStreamAsync(settings, toolsSchema, assistantMsg, cancellationToken);
+            if (conversationVersion != _conversationVersion)
+                return;
 
             if (!string.IsNullOrEmpty(errorMessage))
             {
@@ -404,12 +410,16 @@ public sealed class AiAssistantService(
                 assistantMsg.ReasoningContent,
                 executedToolCalls,
                 confirmToolAsync,
-                cancellationToken);
+                cancellationToken,
+                conversationVersion);
+            if (conversationVersion != _conversationVersion)
+                return;
 
             assistantMsg = AddInitialAssistantMessage();
         }
 
-        SetMaxLoopsReached(assistantMsg);
+        if (conversationVersion == _conversationVersion)
+            SetMaxLoopsReached(assistantMsg);
     }
 
 
@@ -543,16 +553,18 @@ public sealed class AiAssistantService(
         string reasoningContent,
         List<AiToolCallInfo> toolCalls,
         Func<AiToolCallInfo, Task<bool>>? confirmToolAsync,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int conversationVersion)
     {
-        _apiHistory.Add(new AiChatMessage
+        var assistantMessage = new AiChatMessage
         {
             Role = AiMessageRole.Assistant,
             Content = assistantContent,
             ReasoningContent = reasoningContent,
             ToolCalls = toolCalls,
             Timestamp = _time.GetLocalNow().LocalDateTime
-        });
+        };
+        var toolResponseMessages = new List<AiChatMessage>(toolCalls.Count);
 
         foreach (AiToolCallInfo toolCall in toolCalls)
         {
@@ -565,6 +577,7 @@ public sealed class AiAssistantService(
                 {
                     SetActiveToolStatus(toolCall.Name, $"Waiting for confirmation: {FormatToolDisplayName(toolCall.Name)}…");
                     var approved = await confirmToolAsync(toolCall);
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (approved)
                     {
                         SetActiveToolStatus(toolCall.Name, $"Running {FormatToolDisplayName(toolCall.Name)}…");
@@ -586,7 +599,7 @@ public sealed class AiAssistantService(
                 ClearActiveToolStatus();
             }
 
-            _apiHistory.Add(new AiChatMessage
+            toolResponseMessages.Add(new AiChatMessage
             {
                 Role = AiMessageRole.Tool,
                 ToolCallId = toolCall.Id,
@@ -596,6 +609,12 @@ public sealed class AiAssistantService(
             });
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        if (conversationVersion != _conversationVersion)
+            return;
+
+        _apiHistory.Add(assistantMessage);
+        _apiHistory.AddRange(toolResponseMessages);
         TrimApiHistory(_apiHistory);
     }
 

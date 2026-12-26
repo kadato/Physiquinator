@@ -214,12 +214,19 @@ public static partial class AiMarkdownFormatter
         return sb.ToString();
     }
 
-    private static bool IsHorizontalRule(string trimmed) =>
-        trimmed is "---" or "***" or "___" ||
-        (trimmed.Length >= 3 && trimmed.Trim('-', '*', '_', ' ').Length == 0 && trimmed.Contains('-', StringComparison.Ordinal));
+    private static bool IsHorizontalRule(string trimmed)
+    {
+        var compact = trimmed.Replace(" ", string.Empty, StringComparison.Ordinal);
+        if (compact.Length < 3)
+            return false;
+        var marker = compact[0];
+        if (marker is not ('-' or '*' or '_'))
+            return false;
+        return compact.All(c => c == marker);
+    }
 
     private static bool IsTableRow(string trimmed) =>
-        trimmed.StartsWith('|') && trimmed.EndsWith('|') && trimmed.Contains('|', StringComparison.Ordinal);
+        trimmed.StartsWith('|') && trimmed.EndsWith('|');
 
     private static bool IsTableSeparator(string? line)
     {
@@ -246,23 +253,38 @@ public static partial class AiMarkdownFormatter
             codePlaceholders.Add(m.Groups[1].Value);
             return $"\u0000CODE{codePlaceholders.Count - 1}\u0000";
         });
-        encoded = LinkRegex().Replace(encoded, m => BuildLink(m.Groups[1].Value, m.Groups[2].Value));
-        encoded = AutolinkRegex().Replace(encoded, m => BuildLink(m.Value, m.Value));
-        encoded = BoldRegex().Replace(encoded, "<strong>$1</strong>");
-        encoded = ItalicRegex().Replace(encoded, "<em>$1</em>");
-        encoded = StrikeRegex().Replace(encoded, "<del>$1</del>");
+        var linkPlaceholders = new List<string>();
+        encoded = LinkRegex().Replace(encoded, m =>
+        {
+            linkPlaceholders.Add(BuildLink(FormatEmphasis(m.Groups[1].Value), m.Groups[2].Value));
+            return $"\u0000LINK{linkPlaceholders.Count - 1}\u0000";
+        });
+        encoded = AutolinkRegex().Replace(encoded, m =>
+        {
+            linkPlaceholders.Add(BuildLink(m.Value, m.Value));
+            return $"\u0000LINK{linkPlaceholders.Count - 1}\u0000";
+        });
+        encoded = FormatEmphasis(encoded);
+        for (var i = 0; i < linkPlaceholders.Count; i++)
+            encoded = encoded.Replace($"\u0000LINK{i}\u0000", linkPlaceholders[i], StringComparison.Ordinal);
         for (var i = 0; i < codePlaceholders.Count; i++)
             encoded = encoded.Replace($"\u0000CODE{i}\u0000", $"<code class=\"ai-inline-code\">{codePlaceholders[i]}</code>", StringComparison.Ordinal);
         return encoded;
     }
 
+    private static string FormatEmphasis(string text) =>
+        StrikeRegex().Replace(
+            ItalicRegex().Replace(
+                BoldRegex().Replace(text, "<strong>$1</strong>"),
+                "<em>$1</em>"),
+            "<del>$1</del>");
+
     private static string BuildLink(string text, string url)
     {
         var href = url.Trim();
         if (!IsSafeUrl(href))
-            return WebUtility.HtmlEncode($"[{WebUtility.HtmlDecode(text)}]({url})");
-        var safeHref = WebUtility.HtmlEncode(href);
-        return $"<a class=\"ai-md-link\" href=\"{safeHref}\" target=\"_blank\" rel=\"noopener\">{text}</a>";
+            return $"[{text}]({url})";
+        return $"<a class=\"ai-md-link\" href=\"{href}\" target=\"_blank\" rel=\"noopener\">{text}</a>";
     }
 
     private static bool IsSafeUrl(string url) =>

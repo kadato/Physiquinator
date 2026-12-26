@@ -113,7 +113,7 @@ public sealed class UpdateWorkoutPlanTool(WorkoutPlanService planService) : IAiT
         type = "object",
         properties = new
         {
-            planId = AiToolSchemaHelper.PlanIdProperty("GUID ID of the plan to update"),
+            planId = new { type = StringType, description = "GUID ID of the plan to update" },
             name = new { type = StringType, description = "New name of the plan (optional)" },
             exercises = new
             {
@@ -153,17 +153,12 @@ public sealed class UpdateWorkoutPlanTool(WorkoutPlanService planService) : IAiT
 
         if (root.TryGetProperty("exercises", out JsonElement exArray) && exArray.ValueKind == JsonValueKind.Array)
         {
-            plan.Exercises = ParseUpdatedExercises(exArray, plan.Exercises);
+            plan.Exercises = WorkoutPlanToolHelper.ParseExerciseList(exArray, plan.Exercises);
         }
 
         await planService.SavePlanAsync(plan);
         return JsonSerializer.Serialize(new { success = true, message = $"Updated workout plan '{plan.Name}'." });
     }
-
-    private static List<ExercisePlan> ParseUpdatedExercises(
-        JsonElement exArray,
-        IReadOnlyList<ExercisePlan> existingExercises) =>
-        WorkoutPlanToolHelper.ParseExerciseList(exArray, existingExercises);
 }
 
 public sealed class DeleteWorkoutPlanTool(WorkoutPlanService planService) : IAiTool

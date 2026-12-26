@@ -27,7 +27,6 @@ public sealed class AiBridgePromptResult
     public int BodyweightLogCount { get; init; }
     public int RecentSessionCount { get; init; }
     public int ExerciseProgressionCount { get; init; }
-    public int CharacterCount => Prompt.Length;
     public int EstimatedTokens => string.IsNullOrEmpty(Prompt) ? 0 : Math.Max(1, (Prompt.Length + 3) / 4);
 }
 
@@ -38,12 +37,6 @@ public sealed class AiBridgeActionDto
 
     [JsonPropertyName("arguments")]
     public JsonElement Arguments { get; set; }
-}
-
-public sealed class AiBridgePayloadDto
-{
-    [JsonPropertyName("actions")]
-    public List<AiBridgeActionDto> Actions { get; set; } = [];
 }
 
 public sealed class AiBridgeAction

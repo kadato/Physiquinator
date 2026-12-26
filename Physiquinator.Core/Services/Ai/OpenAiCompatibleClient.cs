@@ -8,17 +8,13 @@ using System.Text.Json.Serialization;
 
 namespace Physiquinator.Core.Services.Ai;
 
-public abstract class AiChatResponseBase
+public sealed class StreamingChatChunk
 {
+    public string DeltaContent { get; set; } = string.Empty;
     public string ReasoningContent { get; set; } = string.Empty;
     public List<AiToolCallInfo> ToolCalls { get; set; } = [];
     public bool IsError { get; set; }
     public string ErrorMessage { get; set; } = string.Empty;
-}
-
-public sealed class StreamingChatChunk : AiChatResponseBase
-{
-    public string DeltaContent { get; set; } = string.Empty;
 }
 
 public sealed record AiModelsFetchResult(
@@ -174,7 +170,7 @@ public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAi
         var endpointUrl = GetChatCompletionsUrl(settings.GetEffectiveBaseUrl());
         using HttpRequestMessage request = BuildHttpRequest(endpointUrl, settings, messageHistory, toolsSchema, maxTokens);
 
-        HttpResponseMessage? response = null;
+        HttpResponseMessage response = null!;
         string? connectionError = null;
         try
         {
@@ -188,13 +184,6 @@ public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAi
         if (connectionError != null)
         {
             yield return new StreamingChatChunk { IsError = true, ErrorMessage = connectionError };
-            yield break;
-        }
-
-        if (response == null)
-        {
-            logger?.LogWarning("AI chat request failed: no HTTP response received from {Endpoint}.", endpointUrl);
-            yield return new StreamingChatChunk { IsError = true, ErrorMessage = "No response from AI provider (connection failed before headers)." };
             yield break;
         }
 
@@ -342,50 +331,43 @@ public sealed class OpenAiCompatibleClient(HttpClient httpClient, ILogger<OpenAi
             chunk.ReasoningContent = thElem.GetString() ?? string.Empty;
         }
 
-        ParseStreamingToolCalls(delta, chunk.ToolCalls);
-        return chunk;
-    }
-
-    private static void ParseStreamingToolCalls(JsonElement delta, List<AiToolCallInfo> toolCalls) =>
-        AppendToolCalls(delta, toolCalls, static tc =>
+        if (delta.TryGetProperty("tool_calls", out JsonElement toolCallsElem) && toolCallsElem.ValueKind == JsonValueKind.Array)
         {
-            var tcId = tc.TryGetProperty("id", out JsonElement idp) ? idp.GetString() ?? string.Empty : string.Empty;
-            var fnName = string.Empty;
-            var fnArgs = string.Empty;
-
-            if (tc.TryGetProperty("function", out JsonElement fn))
+            foreach (JsonElement tc in toolCallsElem.EnumerateArray())
             {
-                if (fn.TryGetProperty("name", out JsonElement np))
+                var tcId = tc.TryGetProperty("id", out JsonElement idp) ? idp.GetString() ?? string.Empty : string.Empty;
+                var fnName = string.Empty;
+                var fnArgs = string.Empty;
+
+                if (tc.TryGetProperty("function", out JsonElement fn))
                 {
-                    fnName = np.GetString() ?? string.Empty;
+                    if (fn.TryGetProperty("name", out JsonElement np))
+                    {
+                        fnName = np.GetString() ?? string.Empty;
+                    }
+
+                    if (fn.TryGetProperty("arguments", out JsonElement ap))
+                    {
+                        fnArgs = ap.GetString() ?? string.Empty;
+                    }
                 }
 
-                if (fn.TryGetProperty("arguments", out JsonElement ap))
-                {
-                    fnArgs = ap.GetString() ?? string.Empty;
-                }
+                chunk.ToolCalls.Add(new AiToolCallInfo { Id = tcId, Name = fnName, ArgumentsJson = fnArgs });
             }
-
-            return new AiToolCallInfo { Id = tcId, Name = fnName, ArgumentsJson = fnArgs };
-        });
-
-    private static void AppendToolCalls(JsonElement container, List<AiToolCallInfo> toolCalls, Func<JsonElement, AiToolCallInfo> factory)
-    {
-        if (!container.TryGetProperty("tool_calls", out JsonElement toolCallsElem) || toolCallsElem.ValueKind != JsonValueKind.Array)
-        {
-            return;
         }
 
-        foreach (JsonElement tc in toolCallsElem.EnumerateArray())
-        {
-            toolCalls.Add(factory(tc));
-        }
+        return chunk;
     }
 
     private static List<object> FormatMessagesPayload(List<AiChatMessage> messageHistory)
     {
         return [.. messageHistory.Select<AiChatMessage, object>(m =>
         {
+            if (m.Role == AiMessageRole.System)
+            {
+                return new { role = "system", content = m.Content ?? string.Empty };
+            }
+
             if (m.Role == AiMessageRole.User)
             {
                 return new { role = "user", content = m.Content };

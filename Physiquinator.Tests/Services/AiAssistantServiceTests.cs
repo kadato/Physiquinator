@@ -29,13 +29,8 @@ public class AiAssistantServiceTests
             db,
             new WorkoutSessionService(TimeProvider.System),
             prefs,
-            new FixedPathDatabasePathProvider(dbPath),
+            new TempDbPathProvider(dbPath),
             TimeProvider.System);
-    }
-
-    private sealed class FixedPathDatabasePathProvider(string path) : IDatabasePathProvider
-    {
-        public string GetDatabasePath(Guid profileId) => path;
     }
 
     [Fact]
@@ -118,7 +113,7 @@ public class AiAssistantServiceTests
         prefs.Set(PreferenceKeys.AiApiKey, "test-key");
 
         var toolExecuted = false;
-        var stubTool = new StubDestructiveTool(() => toolExecuted = true);
+        var stubTool = new StubTool("delete_workout_plan", "Stub destructive tool", () => toolExecuted = true);
         var callCount = 0;
         var client = new OpenAiCompatibleClient(new HttpClient(new StubHandler(_ =>
         {
@@ -231,7 +226,7 @@ public class AiAssistantServiceTests
         })));
 
         var updateExecuted = false;
-        var updateTool = new StubUpdateTool(() => updateExecuted = true);
+        var updateTool = new StubTool("update_workout_plan", "Stub update tool", () => updateExecuted = true);
         var assistant = new AiAssistantService(prefs, profileService, client, new AiToolRegistry([updateTool]), TimeProvider.System);
 
         var observedStatuses = new List<string>();
@@ -254,10 +249,10 @@ public class AiAssistantServiceTests
         Assert.Null(assistant.ActiveToolStatus);
     }
 
-    private sealed class StubUpdateTool(Action onExecute) : IAiTool
+    private sealed class StubTool(string name, string description, Action onExecute) : IAiTool
     {
-        public string Name => "update_workout_plan";
-        public string Description => "Stub update tool";
+        public string Name => name;
+        public string Description => description;
         public object ParametersSchema => new { type = "object" };
 
         public Task<string> ExecuteAsync(string argumentsJson)
@@ -281,19 +276,6 @@ public class AiAssistantServiceTests
                 ? await request.Content.ReadAsStringAsync(cancellationToken)
                 : string.Empty;
             return responder(body);
-        }
-    }
-
-    private sealed class StubDestructiveTool(Action onExecute) : IAiTool
-    {
-        public string Name => "delete_workout_plan";
-        public string Description => "Stub destructive tool";
-        public object ParametersSchema => new { type = "object" };
-
-        public Task<string> ExecuteAsync(string argumentsJson)
-        {
-            onExecute();
-            return Task.FromResult("{\"success\":true}");
         }
     }
 }

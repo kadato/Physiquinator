@@ -13,11 +13,12 @@
     <Exec Command="node &quot;$(MSBuildThisFileDirectory)tools/minify-css.mjs&quot; &quot;%(AppStylesheetDir.FullPath)&quot;" />
   </Target>
 
-  <!-- Minify MAUI WebView CSS assets (Android APK / Windows MSIX) without mutating source CSS files. -->
+  <!-- Minify MAUI WebView CSS assets (Android APK / Windows MSIX) without mutating source CSS files.
+       Gated to Release (or MinifyMauiCss=true) so Debug inner-loop builds skip spawning Node. -->
   <Target Name="MinifyMauiAppStylesheets"
           AfterTargets="ConvertStaticWebAssetsToMauiAssets"
           BeforeTargets="ResizetizeCollectItems;GetMauiItems"
-          Condition="'$(UseMaui)' == 'true' and Exists('$(MSBuildThisFileDirectory)node_modules/lightningcss')">
+          Condition="'$(UseMaui)' == 'true' and ('$(Configuration)' == 'Release' or '$(MinifyMauiCss)' == 'true') and Exists('$(MSBuildThisFileDirectory)node_modules/lightningcss')">
     <ItemGroup>
       <_MauiCssToMinify Include="@(MauiAsset)"
                         Condition="('%(Filename)%(Extension)' == 'app-overrides.css' or '%(Filename)%(Extension)' == 'tokens.css' or '%(Filename)%(Extension)' == 'workout.css' or $([System.String]::Copy('%(Filename)%(Extension)').EndsWith('.bundle.scp.css'))) and $([System.String]::Copy('%(Link)').Replace('\', '/').Contains('_content/Physiquinator.UI/'))" />
@@ -28,7 +29,7 @@
     <MakeDir Directories="$(_MauiMinCssDir)" Condition="'@(_MauiCssToMinify)' != ''" />
     <Copy SourceFiles="@(_MauiCssToMinify)"
           DestinationFolder="$(_MauiMinCssDir)"
-          SkipUnchangedFiles="false"
+          SkipUnchangedFiles="true"
           Condition="'@(_MauiCssToMinify)' != ''" />
     <Exec Command="node &quot;$(MSBuildThisFileDirectory)tools/minify-css.mjs&quot; &quot;$(_MauiMinCssDir)&quot;"
           Condition="'@(_MauiCssToMinify)' != ''" />

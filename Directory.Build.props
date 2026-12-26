@@ -8,13 +8,15 @@
   </PropertyGroup>
 
   <!-- Code quality analysis for non-MAUI projects (MAUI platform code and source generators would add noise).
-       Warnings are treated as errors so Sonar/StyleCop/CA findings break the build instead of piling up. -->
+       Warnings are treated as errors so findings break the build instead of piling up.
+       Full SonarAnalyzer and EnforceCodeStyleInBuild run in Release (CI) or when RunAnalyzersInDebug=true
+       to keep local Debug inner-loop builds fast and light on RAM. -->
   <PropertyGroup Condition="'$(UseMaui)' != 'true'">
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <EnforceCodeStyleInBuild Condition="'$(Configuration)' == 'Release' or '$(RunAnalyzersInDebug)' == 'true'">true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(UseMaui)' != 'true'">
+  <ItemGroup Condition="'$(UseMaui)' != 'true' and ('$(Configuration)' == 'Release' or '$(RunAnalyzersInDebug)' == 'true')">
     <PackageReference Include="SonarAnalyzer.CSharp">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>

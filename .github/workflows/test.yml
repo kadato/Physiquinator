@@ -18,8 +18,18 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
 
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+        restore-keys: |
+          ${{ runner.os }}-nuget-
+
     - name: Restore dependencies
-      run: dotnet restore Physiquinator.Tests/Physiquinator.Tests.csproj
+      run: |
+        dotnet restore Physiquinator.Tests/Physiquinator.Tests.csproj
+        dotnet restore Physiquinator.UI/Physiquinator.UI.csproj
 
     - name: Build
       run: dotnet build Physiquinator.Tests/Physiquinator.Tests.csproj --no-restore --configuration Release
@@ -29,10 +39,10 @@ jobs:
 
     - name: Format check (Core, UI, Web + Tests)
       run: |
-        dotnet format Physiquinator.Core/Physiquinator.Core.csproj --verify-no-changes --severity warn
-        dotnet format Physiquinator.UI/Physiquinator.UI.csproj --verify-no-changes --severity warn
-        dotnet format Physiquinator.Web/Physiquinator.Web.csproj --verify-no-changes --severity warn
-        dotnet format Physiquinator.Tests/Physiquinator.Tests.csproj --verify-no-changes --severity warn
+        dotnet format Physiquinator.Core/Physiquinator.Core.csproj --verify-no-changes --no-restore --severity warn
+        dotnet format Physiquinator.UI/Physiquinator.UI.csproj --verify-no-changes --no-restore --severity warn
+        dotnet format Physiquinator.Web/Physiquinator.Web.csproj --verify-no-changes --no-restore --severity warn
+        dotnet format Physiquinator.Tests/Physiquinator.Tests.csproj --verify-no-changes --no-restore --severity warn
 
     - name: Publish test results
       uses: dorny/test-reporter@v3

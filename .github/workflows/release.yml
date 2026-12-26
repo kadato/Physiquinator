@@ -20,17 +20,13 @@ jobs:
   test:
     uses: ./.github/workflows/test.yml
 
-  build-android:
-    runs-on: windows-latest
-    needs: test
+  version:
+    runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.get_version.outputs.version }}
       version_code: ${{ steps.version_code.outputs.code }}
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v7
-
     - name: Get version
       id: get_version
       shell: bash
@@ -40,19 +36,6 @@ jobs:
         else
           echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
         fi
-
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v6
-
-    - name: Install MAUI workload
-      run: dotnet workload install maui
-
-    - name: Decode signing keystore
-      run: |
-        New-Item -ItemType Directory -Force -Path ./keystore
-        [IO.File]::WriteAllBytes('./keystore/physiquinator-release.keystore', [Convert]::FromBase64String($env:ANDROID_KEYSTORE_BASE64))
-      env:
-        ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
 
     - name: Compute Android versionCode
       id: version_code
@@ -64,13 +47,42 @@ jobs:
         PATCH="${PARTS[2]:-0}"
         echo "code=$((MAJOR * 10000 + MINOR * 100 + PATCH))" >> $GITHUB_OUTPUT
 
+  build-android:
+    runs-on: windows-latest
+    needs: [test, version]
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+        restore-keys: |
+          ${{ runner.os }}-nuget-
+
+    - name: Install MAUI workload
+      run: dotnet workload install maui
+
+    - name: Decode signing keystore
+      run: |
+        New-Item -ItemType Directory -Force -Path ./keystore
+        [IO.File]::WriteAllBytes('./keystore/physiquinator-release.keystore', [Convert]::FromBase64String($env:ANDROID_KEYSTORE_BASE64))
+      env:
+        ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+
     - name: Build Android APK
       run: |
         dotnet publish Physiquinator.csproj `
           -f net11.0-android `
           -c Release `
-          -p:ApplicationDisplayVersion=${{ steps.get_version.outputs.version }} `
-          -p:ApplicationVersion=${{ steps.version_code.outputs.code }} `
+          -p:ApplicationDisplayVersion=${{ needs.version.outputs.version }} `
+          -p:ApplicationVersion=${{ needs.version.outputs.version_code }} `
           -p:AndroidPackageFormat=apk `
           -p:AndroidKeyStore=true `
           -p:AndroidSigningKeyStore=./keystore/physiquinator-release.keystore `
@@ -92,7 +104,7 @@ jobs:
 
   build-windows:
     runs-on: windows-latest
-    needs: [test, build-android]
+    needs: [test, version]
 
     steps:
     - name: Checkout code
@@ -100,6 +112,14 @@ jobs:
 
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+        restore-keys: |
+          ${{ runner.os }}-nuget-
 
     - name: Install MAUI workload
       run: dotnet workload install maui
@@ -109,8 +129,8 @@ jobs:
         dotnet publish Physiquinator.csproj `
           -f net11.0-windows10.0.19041.0 `
           -c Release `
-          -p:ApplicationDisplayVersion=${{ needs.build-android.outputs.version }} `
-          -p:ApplicationVersion=${{ needs.build-android.outputs.version_code }} `
+          -p:ApplicationDisplayVersion=${{ needs.version.outputs.version }} `
+          -p:ApplicationVersion=${{ needs.version.outputs.version_code }} `
           -p:WindowsPackageType=None `
           -p:PhysiquinatorGoogleDesktopClientId="$env:GOOGLE_OAUTH_DESKTOP_CLIENT_ID" `
           -o ./artifacts/windows
@@ -124,7 +144,7 @@ jobs:
         path: ./artifacts/windows/**/*
 
   create-release:
-    needs: [build-android, build-windows]
+    needs: [version, build-android, build-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -163,7 +183,7 @@ jobs:
     - name: Generate What's new notes
       shell: bash
       run: |
-        VERSION="${{ needs.build-android.outputs.version }}"
+        VERSION="${{ needs.version.outputs.version }}"
         PREV=$(git tag --sort=-version:refname | grep -vx "v${VERSION}" | head -1 || true)
         echo "Previous tag: ${PREV:-<none>}"
         RANGE="${PREV:+${PREV}..}HEAD"
@@ -204,8 +224,8 @@ jobs:
     - name: Create Release
       uses: softprops/action-gh-release@v3
       with:
-        tag_name: v${{ needs.build-android.outputs.version }}
-        name: Physiquinator v${{ needs.build-android.outputs.version }}
+        tag_name: v${{ needs.version.outputs.version }}
+        name: Physiquinator v${{ needs.version.outputs.version }}
         body_path: RELEASE_NOTES.md
         files: |
           release/android/Physiquinator-Android.apk

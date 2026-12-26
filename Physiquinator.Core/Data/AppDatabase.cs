@@ -75,29 +75,26 @@ public sealed class AppDatabase
         await _switchLock.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (_database != null)
+            // Flush the WAL file into the main database so a hot-swap or a
+            // subsequent process kill does not leave committed pages only in
+            // the -wal sidecar. Without this a crash between the close and
+            // the next open could appear as lost data on Android.
+            try
             {
-                // Flush the WAL file into the main database so a hot-swap or a
-                // subsequent process kill does not leave committed pages only in
-                // the -wal sidecar. Without this a crash between the close and
-                // the next open could appear as lost data on Android.
-                try
-                {
-                    await _database.ExecuteAsync("PRAGMA wal_checkpoint(TRUNCATE);").ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    _logger?.LogWarning(ex, "WAL checkpoint failed during database switch.");
-                }
+                await _database.ExecuteAsync("PRAGMA wal_checkpoint(TRUNCATE);").ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "WAL checkpoint failed during database switch.");
+            }
 
-                try
-                {
-                    await _database.CloseAsync().ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    _logger?.LogWarning(ex, "Database close failed during database switch.");
-                }
+            try
+            {
+                await _database.CloseAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "Database close failed during database switch.");
             }
             _database = new SQLiteAsyncConnection(dbPath);
             _initializationTask = InitializeAsync();
@@ -130,10 +127,6 @@ public sealed class AppDatabase
     /// <summary>sqlite-net CreateTable does not add columns on existing installs.</summary>
     private static async Task MigrateAsync(SQLiteAsyncConnection db)
     {
-        var userVersion = await db.ExecuteScalarAsync<int>("PRAGMA user_version;").ConfigureAwait(false);
-        if (userVersion >= CurrentSchemaVersion)
-            return;
-
         // One column listing per table instead of one existence query per
         // column. Missing columns are decided in memory below.
         List<PragmaColumnRow> sessionColumns = await db.QueryAsync<PragmaColumnRow>(

@@ -11,26 +11,11 @@ public sealed record WorkoutDaySummary(
 
 public static class WorkoutDayStats
 {
-    private static readonly IReadOnlySet<DayOfWeek> EmptySchedule = new HashSet<DayOfWeek>();
-
-    /// <summary>
-    /// Legacy overload for backward compatibility and testing.
-    /// </summary>
-    public static WorkoutDaySummary Compute(
-        IReadOnlyDictionary<DateOnly, int> activityByDay,
-        DateOnly endLocal,
-        DateOnly gridStartLocal,
-        IReadOnlySet<DayOfWeek>? schedule = null)
-    {
-        return Compute(activityByDay, endLocal, gridStartLocal,
-            date => schedule ?? EmptySchedule);
-    }
-
     /// <summary>
     /// Weeks are Monday-Sunday, matching the activity heatmap grid.
     /// Session totals sum per-day counts from <paramref name="activityByDay"/> (multiple sessions on one day count separately).
     /// When <paramref name="getSchedule"/> resolves a non-empty schedule for a date, streaks count completed scheduled days only.
-    /// Non-scheduled (rest) days never break a streak. When it is null or returns an empty schedule, the legacy
+    /// Non-scheduled (rest) days never break a streak. When it returns an empty schedule, the legacy
     /// calendar-day streak with a one-day grace period is used.
     /// </summary>
     public static WorkoutDaySummary Compute(
@@ -62,13 +47,8 @@ public static class WorkoutDayStats
     private static int ComputeCurrentStreak(
         IReadOnlyDictionary<DateOnly, int> activityByDay,
         DateOnly endLocal,
-        Func<DateOnly, IReadOnlySet<DayOfWeek>>? getSchedule)
+        Func<DateOnly, IReadOnlySet<DayOfWeek>> getSchedule)
     {
-        if (getSchedule is null)
-        {
-            return ComputeCurrentCalendarStreak(activityByDay, endLocal);
-        }
-
         var todaySchedule = getSchedule(endLocal);
         if (todaySchedule.Count == 0)
         {
@@ -157,14 +137,14 @@ public static class WorkoutDayStats
         IReadOnlyDictionary<DateOnly, int> activityByDay,
         DateOnly rangeStart,
         DateOnly rangeEnd,
-        Func<DateOnly, IReadOnlySet<DayOfWeek>>? getSchedule)
+        Func<DateOnly, IReadOnlySet<DayOfWeek>> getSchedule)
     {
         var best = 0;
         var run = 0;
         for (DateOnly d = rangeStart; d <= rangeEnd; d = d.AddDays(1))
         {
-            var sched = getSchedule?.Invoke(d);
-            if (sched is not null && sched.Count > 0 && !sched.Contains(d.DayOfWeek))
+            var sched = getSchedule(d);
+            if (sched.Count > 0 && !sched.Contains(d.DayOfWeek))
                 continue;
 
             if (activityByDay.GetValueOrDefault(d, 0) > 0)

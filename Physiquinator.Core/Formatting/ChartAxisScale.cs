@@ -69,25 +69,6 @@ public static class ChartAxisScale
         return new Scale(step, max);
     }
 
-    public static double SuggestYAxisMax(double maxValue)
-    {
-        if (maxValue <= 0)
-            return 10;
-
-        var target = maxValue * 1.05;
-        var step = NiceStepCeiling(target / 4);
-        return Math.Ceiling(target / (4 * step)) * 4 * step;
-    }
-
-    public static double SuggestYAxisMin(double minValue)
-    {
-        if (minValue <= 0)
-            return 0;
-
-        var padded = minValue * 0.92;
-        return Math.Floor(padded / 10) * 10;
-    }
-
     private static double NiceStepCeiling(double roughStep)
     {
         if (roughStep <= 0)

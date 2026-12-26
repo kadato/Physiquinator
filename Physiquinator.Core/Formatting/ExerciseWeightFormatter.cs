@@ -35,10 +35,6 @@ public static class ExerciseWeightFormatter
     public static string FormatWeightWithUnit(double kg, WeightUnit unit) =>
         $"{FormatWeight(kg, unit)} {UnitSuffix(unit)}";
 
-    /// <summary>Formats a stored kilogram value with thousands grouping, for example, "12,345.5".</summary>
-    public static string FormatWeightGrouped(double kg, WeightUnit unit) =>
-        ToDisplay(kg, unit).ToString(unit == WeightUnit.Pounds ? "#,##0.#" : "#,##0.##", s_invariant);
-
     /// <summary>
     /// Formats a stored kilogram total with grouping and a non-breaking unit
     /// suffix, for example, "12,346 kg" or "27,216 lb". Volumes are aggregates where
@@ -149,9 +145,6 @@ public static class ExerciseWeightFormatter
             var effective = ComputeEffectiveWeight(offsetKg, bodyweightKg, bodyweightPercent);
             if (effective.HasValue)
                 return FormatWeight(effective.Value, unit);
-
-            if (offsetKg.HasValue)
-                return FormatWeight(offsetKg.Value, unit);
 
             return "-";
         }

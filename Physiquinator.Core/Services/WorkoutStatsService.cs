@@ -29,6 +29,9 @@ public sealed class WorkoutStatsService(
         if (_cache is { } c && _cacheKey is { } k && k.EndLocal == endLocal && k.Weeks == weeks)
             return c;
 
+        if (_scheduleService is not null)
+            await _scheduleService.EnsureLoadedAsync().ConfigureAwait(false);
+
         (DateTime utcStart, DateTime utcEndExclusive) = HeatmapGrid.GetHeatmapQueryUtcBounds(endLocal, weeks);
         DateOnly gridStart = HeatmapGrid.GetMondayOfWeek(endLocal).AddDays(-7 * (weeks - 1));
 

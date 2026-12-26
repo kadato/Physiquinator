@@ -133,7 +133,7 @@
         }
     }
 
-    private async Task SubmitDemoAsync()
+    private async Task RunAuthAsync(string identifier, string fallbackError, params object?[] args)
     {
         if (_busy)
             return;
@@ -142,11 +142,11 @@
         _error = null;
         try
         {
-            LoginCallResult result = await JSRuntime.InvokeAsync<LoginCallResult>("physiquinatorAuth.demoLogin");
+            LoginCallResult result = await JSRuntime.InvokeAsync<LoginCallResult>(identifier, args);
             if (!result.Ok)
             {
                 _error = string.IsNullOrWhiteSpace(result.Message)
-                    ? "Demo account is unavailable."
+                    ? fallbackError
                     : result.Message;
                 return;
             }
@@ -163,36 +163,13 @@
         }
     }
 
-    private async Task SubmitAsync()
+    private Task SubmitDemoAsync() =>
+        RunAuthAsync("physiquinatorAuth.demoLogin", "Demo account is unavailable.");
+
+    private Task SubmitAsync()
     {
-        if (_busy)
-            return;
-
-        _busy = true;
-        _error = null;
-        try
-        {
-            var endpoint = _mode == AuthMode.Login ? "login" : "register";
-            LoginCallResult result = await JSRuntime.InvokeAsync<LoginCallResult>(
-                "physiquinatorAuth.login", endpoint, _username, _password);
-            if (!result.Ok)
-            {
-                _error = string.IsNullOrWhiteSpace(result.Message)
-                    ? "Authentication failed."
-                    : result.Message;
-                return;
-            }
-
-            Navigation.NavigateTo("/", forceLoad: true);
-        }
-        catch
-        {
-            _error = "Could not connect to the server.";
-        }
-        finally
-        {
-            _busy = false;
-        }
+        var endpoint = _mode == AuthMode.Login ? "login" : "register";
+        return RunAuthAsync("physiquinatorAuth.login", "Authentication failed.", endpoint, _username, _password);
     }
 
     // Deserialized from the JS auth call.

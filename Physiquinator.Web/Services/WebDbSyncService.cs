@@ -48,8 +48,7 @@ public sealed class WebDbSyncService(
                     "physiquinatorDb.saveFromServer",
                     cancellationToken,
                     Path.GetFileName(file),
-                    CompressToBase64(bytes),
-                    true);
+                    CompressToBase64(bytes));
 
                 _exported[file] = GetStamp(file);
             }

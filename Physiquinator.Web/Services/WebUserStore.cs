@@ -68,7 +68,7 @@ public sealed class WebUserStore
     }
 
     /// <summary>The seeded demo account login (AUTH_DEMO_USERNAME, default "demo").</summary>
-    public string DemoUsername { get; private set; } = "demo";
+    public string DemoUsername { get; } = Environment.GetEnvironmentVariable("AUTH_DEMO_USERNAME") ?? "demo";
 
     private async Task EnsureInitializedAsync() => await _initializationTask;
 
@@ -76,9 +76,8 @@ public sealed class WebUserStore
     {
         await _database.CreateTableAsync<WebUserEntity>();
 
-        var demoUsername = Environment.GetEnvironmentVariable("AUTH_DEMO_USERNAME") ?? "demo";
+        var demoUsername = DemoUsername;
         var demoPassword = Environment.GetEnvironmentVariable("AUTH_DEMO_PASSWORD") ?? "demo1234";
-        DemoUsername = demoUsername;
 
         if (await _database.Table<WebUserEntity>()
                 .Where(user => user.Username == demoUsername)

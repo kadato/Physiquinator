@@ -102,13 +102,20 @@ public static class WebAuthEndpoints
 
     private static async Task<AuthCredentials?> ReadCredentialsAsync(HttpContext context)
     {
-        if (!context.Request.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) == true)
+        if (context.Request.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) != true)
             return null;
 
         try
         {
-            return await context.Request.ReadFromJsonAsync<AuthCredentials>(
+            AuthCredentials? credentials = await context.Request.ReadFromJsonAsync<AuthCredentials>(
                 cancellationToken: context.RequestAborted);
+            if (credentials is null ||
+                string.IsNullOrWhiteSpace(credentials.Username) ||
+                string.IsNullOrEmpty(credentials.Password))
+            {
+                return null;
+            }
+            return credentials;
         }
         catch (System.Text.Json.JsonException)
         {

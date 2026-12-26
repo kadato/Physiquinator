@@ -120,10 +120,6 @@ public sealed class WebDemoRefreshService(
             if (planIds.Count != 4)
                 return true;
 
-            var sessionCount = db.ExecuteScalar<int>("SELECT COUNT(*) FROM WorkoutSessionLogs");
-            if (sessionCount == 0)
-                return true;
-
             var latest = db.Table<WorkoutSessionLogEntity>()
                 .OrderByDescending(s => s.StartedAtUtc)
                 .FirstOrDefault();

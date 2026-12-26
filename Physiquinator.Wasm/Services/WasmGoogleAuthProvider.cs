@@ -20,7 +20,30 @@ public sealed class WasmGoogleAuthProvider(IJSRuntime jsRuntime, IConfiguration?
     public async Task<GoogleAuthToken?> SignInAsync(string clientId, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clientId);
+        return await RequestAccessTokenAsync(clientId, "consent", cancellationToken).ConfigureAwait(false);
+    }
 
+    public async Task<GoogleAuthToken?> RefreshTokenAsync(
+        string clientId,
+        string refreshToken,
+        CancellationToken cancellationToken = default)
+    {
+        // GIS browser token clients don't issue long-lived refresh tokens; try silent re-request.
+        try
+        {
+            return await RequestAccessTokenAsync(clientId, string.Empty, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private async Task<GoogleAuthToken?> RequestAccessTokenAsync(
+        string clientId,
+        string promptMode,
+        CancellationToken cancellationToken)
+    {
         WasmGoogleTokenDto? result;
         try
         {
@@ -28,7 +51,7 @@ public sealed class WasmGoogleAuthProvider(IJSRuntime jsRuntime, IConfiguration?
                 "physiquinatorGoogleAuth.requestAccessToken",
                 cancellationToken,
                 clientId,
-                "consent").ConfigureAwait(false);
+                promptMode).ConfigureAwait(false);
         }
         catch (JSException ex)
         {
@@ -44,36 +67,6 @@ public sealed class WasmGoogleAuthProvider(IJSRuntime jsRuntime, IConfiguration?
             result.AccessToken,
             RefreshToken: null,
             DateTimeOffset.UtcNow.AddSeconds(expiresIn));
-    }
-
-    public async Task<GoogleAuthToken?> RefreshTokenAsync(
-        string clientId,
-        string refreshToken,
-        CancellationToken cancellationToken = default)
-    {
-        // GIS browser token clients don't issue long-lived refresh tokens; try silent re-request.
-        try
-        {
-            var result = await jsRuntime.InvokeAsync<WasmGoogleTokenDto?>(
-                "physiquinatorGoogleAuth.requestAccessToken",
-                cancellationToken,
-                clientId,
-                string.Empty).ConfigureAwait(false);
-
-            if (result is null || string.IsNullOrWhiteSpace(result.AccessToken))
-                return null;
-
-            _lastAccessToken = result.AccessToken;
-            var expiresIn = result.ExpiresIn > 0 ? result.ExpiresIn : 3600;
-            return new GoogleAuthToken(
-                result.AccessToken,
-                RefreshToken: null,
-                DateTimeOffset.UtcNow.AddSeconds(expiresIn));
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     public async Task SignOutAsync(CancellationToken cancellationToken = default)

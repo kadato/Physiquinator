@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 
 namespace Physiquinator.Web.Services;
@@ -35,6 +36,13 @@ public static class WebDbRestoreEndpoint
 
         return endpoints.MapPost(pattern, async (HttpContext context) =>
         {
+            if (context.User.Identity?.IsAuthenticated != true)
+                return Results.Unauthorized();
+
+            var tenantKey = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(tenantKey))
+                return Results.Unauthorized();
+
             if (CircuitsHaveStarted)
                 return Results.Ok(new { restored = 0 });
 
@@ -58,8 +66,11 @@ public static class WebDbRestoreEndpoint
 
             foreach (BrowserDbFile file in request.Files)
             {
+                if (string.IsNullOrEmpty(file.Name) || string.IsNullOrEmpty(file.Data))
+                    continue;
+
                 var name = Path.GetFileName(file.Name);
-                if (!IsAllowedDatabaseName(name) || string.IsNullOrEmpty(file.Data))
+                if (!IsAllowedDatabaseName(name, tenantKey))
                     continue;
 
                 try
@@ -103,9 +114,25 @@ public static class WebDbRestoreEndpoint
         .RequireRateLimiting("restore");
     }
 
-    private static bool IsAllowedDatabaseName(string name) =>
-        name.StartsWith("physiquinator", StringComparison.Ordinal)
-        && name.EndsWith(".db3", StringComparison.Ordinal);
+    private static bool IsAllowedDatabaseName(string name, string tenantKey)
+    {
+        var prefix = $"physiquinator_{tenantKey}";
+        const string suffix = ".db3";
+        if (name.Length < prefix.Length + suffix.Length ||
+            !name.StartsWith(prefix, StringComparison.Ordinal) ||
+            !name.EndsWith(suffix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var profilePart = name[prefix.Length..(name.Length - suffix.Length)];
+        if (profilePart.Length == 0)
+            return true;
+
+        return profilePart.Length == 37
+            && profilePart[0] == '_'
+            && Guid.TryParse(profilePart[1..], out _);
+    }
 
     private sealed record BrowserDbFile(string Name, string Data);
 

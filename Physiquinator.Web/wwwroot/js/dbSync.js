@@ -115,12 +115,8 @@
         // Stores a database pushed from the server. The bytes are gzip-compressed
         // before base64 to keep the circuit payload small. Decompress them back to
         // the raw file so the restore path stays format-agnostic.
-        async saveFromServer(name, base64, compressed) {
+        async saveFromServer(name, base64) {
             const bytes = base64ToBytes(base64);
-            if (!compressed) {
-                return this.put(name, new Blob([bytes]));
-            }
-
             const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
             return this.put(name, await new Response(stream).blob());
         }

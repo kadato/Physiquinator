@@ -170,25 +170,22 @@ else
                             @("Sets")
                         </span>
                     </div>
-                    @if (_sets.Any())
+                    @if (_editMode)
                     {
-                        @if (_editMode)
-                        {
-                            <MudStack Row="true" Spacing="1">
-                                <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" StartIcon="@Icons.Material.Filled.Add" OnClick="AddSetAsync">
-                                    @("Add set")
-                                </MudButton>
-                                <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" OnClick="ToggleEditMode">
-                                    @("Finish editing")
-                                </MudButton>
-                            </MudStack>
-                        }
-                        else
-                        {
-                            <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" StartIcon="@Icons.Material.Filled.Edit" OnClick="ToggleEditMode">
-                                @("Edit")
+                        <MudStack Row="true" Spacing="1">
+                            <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" StartIcon="@Icons.Material.Filled.Add" OnClick="AddSetAsync">
+                                @("Add set")
                             </MudButton>
-                        }
+                            <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" OnClick="ToggleEditMode">
+                                @("Finish editing")
+                            </MudButton>
+                        </MudStack>
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Text" Size="Size.Small" Class="premium-btn" StartIcon="@Icons.Material.Filled.Edit" OnClick="ToggleEditMode">
+                            @("Edit")
+                        </MudButton>
                     }
                 </div>
                 <div class="infinite-table-list">
@@ -291,8 +288,7 @@ else
                         </div>
                     }
                 </div>
-                <InfiniteScrollSentinel IsLoadingMore="_isLoadingMore"
-                                        HasMoreItems="_hasMoreListItems"
+                <InfiniteScrollSentinel HasMoreItems="_hasMoreListItems"
                                         SentinelId="@LoadMoreSentinelId"
                                         OnLoadMore="OnLoadMoreVisible" />
             </MudPaper>
@@ -325,19 +321,19 @@ else
     @* Off-screen share card, captured to PNG by the Share button. Mounted only
        while a share is in flight so a session page does not keep a second full
        copy of every logged set in the DOM. *@
-    @if (_shareOptions != null)
+    @if (_shareOptions is { } shareOptions)
     {
         <WorkoutShareCard PlanName="@_session.PlanName"
                           DateLabel="@ShareDateLabel"
                           DurationLabel="@(DurationLabel ?? "-")"
                           VolumeLabel="@TotalVolumeLabel"
-                          SetsLogged="@ShareSetsLogged"
+                          SetsLogged="@ShareSetsLogged(shareOptions)"
                           Exercises="@ShareCardExercises()"
-                          Theme="@ShareTheme"
-                          IncludeVolume="@ShareIncludeVolume"
-                          IncludeDuration="@ShareIncludeDuration"
-                          IncludeSets="@ShareIncludeSets"
-                          IncludedExerciseNames="@ShareIncludedExerciseNames" />
+                          Theme="@shareOptions.Theme"
+                          IncludeVolume="@shareOptions.IncludeVolume"
+                          IncludeDuration="@shareOptions.IncludeDuration"
+                          IncludeSets="@shareOptions.IncludeSets"
+                          IncludedExerciseNames="@shareOptions.IncludedExerciseNames" />
     }
 }
 
@@ -350,7 +346,6 @@ else
     [SupplyParameterFromQuery(Name = "hq")]
     public string? HistoryQuery { get; set; }
 
-    private const int ListPageSize = 50;
     private const string LoadMoreSentinelId = "history-detail-load-more-sentinel";
 
     private bool _ready;
@@ -359,7 +354,6 @@ else
     private List<WorkoutSetLogEntity> _sets = new();
     private int _loadedListCount;
     private bool _hasMoreListItems;
-    private bool _isLoadingMore;
     private Guid? _planGuid;
     private List<string> _distinctExerciseNames = new();
     private Dictionary<string, ExerciseLogType> _logTypesByExercise = new();
@@ -439,10 +433,21 @@ else
 
     private void RebuildExerciseNames()
     {
-        _distinctExerciseNames = _sets
+        var names = _sets
             .Select(s => s.ExerciseName)
             .Where(n => !string.IsNullOrWhiteSpace(n))
             .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (_snapshot != null)
+        {
+            names.AddRange(_snapshot.Exercises
+                .Where(e => !string.IsNullOrWhiteSpace(e.Name)
+                    && !names.Contains(e.Name, StringComparer.OrdinalIgnoreCase))
+                .Select(e => e.Name));
+        }
+
+        _distinctExerciseNames = names
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
@@ -452,25 +457,18 @@ else
         _prevSessionId = null;
         _nextSessionId = null;
         if (_session is null) return;
-        try
+
+        (WorkoutSessionLogEntity? older, WorkoutSessionLogEntity? newer) =
+            await HistoryRepo.GetAdjacentSessionsAsync(_session);
+
+        if (newer is not null)
         {
-            (WorkoutSessionLogEntity? older, WorkoutSessionLogEntity? newer) =
-                await HistoryRepo.GetAdjacentSessionsAsync(_session);
-
-            if (newer is not null)
-            {
-                _nextSessionId = newer.Id;
-            }
-
-            if (older is not null)
-            {
-                _prevSessionId = older.Id;
-            }
+            _nextSessionId = newer.Id;
         }
-        catch
+
+        if (older is not null)
         {
-            _prevSessionId = null;
-            _nextSessionId = null;
+            _prevSessionId = older.Id;
         }
     }
 
@@ -483,19 +481,15 @@ else
     /// <summary>Reveals the next chunk of logged sets for the lazy list (no pagination UI).</summary>
     private void ResetListPaging()
     {
-        _loadedListCount = Math.Min(ListPageSize, _sets.Count);
-        _hasMoreListItems = _loadedListCount < _sets.Count;
+        (_loadedListCount, _hasMoreListItems) = ListPaging.First(_sets.Count);
     }
 
     public Task<bool> OnLoadMoreVisible()
     {
-        if (_isLoadingMore || !_hasMoreListItems || _sets.Count == 0)
+        if (!_hasMoreListItems || _sets.Count == 0)
             return Task.FromResult(false);
 
-        _isLoadingMore = true;
-        _loadedListCount = Math.Min(_loadedListCount + ListPageSize, _sets.Count);
-        _hasMoreListItems = _loadedListCount < _sets.Count;
-        _isLoadingMore = false;
+        (_loadedListCount, _hasMoreListItems) = ListPaging.Next(_loadedListCount, _sets.Count);
         StateHasChanged();
         return Task.FromResult(_hasMoreListItems);
     }
@@ -902,27 +896,13 @@ else
         ? ""
         : UiDateFormats.LocalDateTimeCompact(_session.StartedAtUtc);
 
-    private string ShareTheme => _shareOptions?.Theme ?? "light";
-
-    private bool ShareIncludeVolume => _shareOptions?.IncludeVolume ?? true;
-
-    private bool ShareIncludeDuration => _shareOptions?.IncludeDuration ?? true;
-
-    private bool ShareIncludeSets => _shareOptions?.IncludeSets ?? true;
-
-    private HashSet<string>? ShareIncludedExerciseNames => _shareOptions?.IncludedExerciseNames;
-
-    private int ShareSetsLogged
+    private int ShareSetsLogged(ShareCardOptions options)
     {
-        get
-        {
-            if (_shareOptions == null) return TotalSetCount;
-            if (!_shareOptions.IncludeSets) return TotalSetCount;
-            if (_shareOptions.IncludedExerciseNames == null) return TotalSetCount;
-            return ShareCardExercises()
-                .Where(e => _shareOptions.IncludedExerciseNames.Contains(e.ExerciseName))
-                .Sum(e => e.Sets.Count);
-        }
+        if (!options.IncludeSets) return TotalSetCount;
+        if (options.IncludedExerciseNames == null) return TotalSetCount;
+        return ShareCardExercises()
+            .Where(e => options.IncludedExerciseNames.Contains(e.ExerciseName))
+            .Sum(e => e.Sets.Count);
     }
 
     /// <summary>One compact line for start and end. The end shows time only on the same day.</summary>
@@ -956,57 +936,42 @@ else
                         FormatShareSetMetrics(s),
                         s.IsWarmup))]))];
 
-    private string FormatShareSetMetrics(WorkoutSetLogEntity set)
+    private (string Weight, string Reps) FormatShareSetParts(WorkoutSetLogEntity set)
     {
         var type = GetLogType(set.ExerciseName);
-        string weight;
-        if (type == ExerciseLogType.Duration)
-        {
-            weight = "";
-        }
-        else if (type == ExerciseLogType.BodyweightReps)
-        {
-            var eff = ExerciseWeightFormatter.ComputeEffectiveWeight(set.WeightKg, _bodyweightKg, GetBodyweightPercent(set.ExerciseName));
-            weight = eff.HasValue ? ExerciseWeightFormatter.FormatWeightWithUnit(eff.Value, WeightUnitService.Current) : "BW";
-        }
-        else
-        {
-            weight = set.WeightKg is { } w ? ExerciseWeightFormatter.FormatWeightWithUnit(w, WeightUnitService.Current) : "";
-        }
-
-        string reps;
+        var weight = FormatShareWeight(set, type);
+        var reps = "";
         if (set.Reps is { } r)
-        {
             reps = type == ExerciseLogType.Duration ? $"{r}s" : $"{r} reps";
-        }
-        else
-        {
-            reps = "";
-        }
+        return (weight, reps);
+    }
 
+    private string FormatShareWeight(WorkoutSetLogEntity set, ExerciseLogType type)
+    {
+        if (type == ExerciseLogType.Duration)
+            return "";
+        if (type == ExerciseLogType.BodyweightReps)
+        {
+            double? effective = ExerciseWeightFormatter.ComputeEffectiveWeight(
+                set.WeightKg, _bodyweightKg, GetBodyweightPercent(set.ExerciseName));
+            return effective is { } eff
+                ? ExerciseWeightFormatter.FormatWeightWithUnit(eff, WeightUnitService.Current)
+                : "BW";
+        }
+        return set.WeightKg is { } weight
+            ? ExerciseWeightFormatter.FormatWeightWithUnit(weight, WeightUnitService.Current)
+            : "";
+    }
+
+    private string FormatShareSetMetrics(WorkoutSetLogEntity set)
+    {
+        var (weight, reps) = FormatShareSetParts(set);
         return $"{weight} × {reps}".Trim(' ', '×');
     }
 
     private string FormatSetForShare(WorkoutSetLogEntity set)
     {
-        var type = GetLogType(set.ExerciseName);
-        var weight = type switch
-        {
-            ExerciseLogType.Duration => "",
-            ExerciseLogType.BodyweightReps => ExerciseWeightFormatter.ComputeEffectiveWeight(set.WeightKg, _bodyweightKg, GetBodyweightPercent(set.ExerciseName)) is { } eff
-                ? ExerciseWeightFormatter.FormatWeightWithUnit(eff, WeightUnitService.Current)
-                : "BW",
-            _ => set.WeightKg is { } w ? ExerciseWeightFormatter.FormatWeightWithUnit(w, WeightUnitService.Current) : ""
-        };
-        string reps;
-        if (set.Reps is { } r)
-        {
-            reps = type == ExerciseLogType.Duration ? $"{r}s" : $"{r} reps";
-        }
-        else
-        {
-            reps = "";
-        }
+        var (weight, reps) = FormatShareSetParts(set);
         return $"{weight} {reps}".Trim();
     }
 

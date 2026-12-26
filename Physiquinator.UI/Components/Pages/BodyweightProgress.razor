@@ -131,8 +131,7 @@ else
                         </div>
                     }
                 </div>
-                <InfiniteScrollSentinel IsLoadingMore="_isLoadingMore"
-                                        HasMoreItems="_hasMoreListItems"
+                <InfiniteScrollSentinel HasMoreItems="_hasMoreListItems"
                                         SentinelId="@LoadMoreSentinelId"
                                         OnLoadMore="OnLoadMoreVisible" />
             </MudPaper>
@@ -150,7 +149,6 @@ else
         AllTime
     }
 
-    private const int ListPageSize = 50;
     private const string LoadMoreSentinelId = "bodyweight-load-more-sentinel";
 
     /// <summary>Show per-entry dots only for sparse series. Dense series render as a clean line.</summary>
@@ -161,7 +159,6 @@ else
     private IReadOnlyList<BodyweightEntry> _entries = Array.Empty<BodyweightEntry>();
     private int _loadedListCount;
     private bool _hasMoreListItems;
-    private bool _isLoadingMore;
     private BodyweightTimeRange _range = BodyweightTimeRange.AllTime;
     private string[] _chartPointLabels = Array.Empty<string>();
     private List<ProgressChartSeries> _chartSeries = [];
@@ -199,19 +196,15 @@ else
     /// <summary>Reveals the next chunk of entries for the lazy list (no pagination UI).</summary>
     private void ResetListPaging()
     {
-        _loadedListCount = Math.Min(ListPageSize, _entries.Count);
-        _hasMoreListItems = _loadedListCount < _entries.Count;
+        (_loadedListCount, _hasMoreListItems) = ListPaging.First(_entries.Count);
     }
 
     public Task<bool> OnLoadMoreVisible()
     {
-        if (_isLoadingMore || !_hasMoreListItems || _entries.Count == 0)
+        if (!_hasMoreListItems || _entries.Count == 0)
             return Task.FromResult(false);
 
-        _isLoadingMore = true;
-        _loadedListCount = Math.Min(_loadedListCount + ListPageSize, _entries.Count);
-        _hasMoreListItems = _loadedListCount < _entries.Count;
-        _isLoadingMore = false;
+        (_loadedListCount, _hasMoreListItems) = ListPaging.Next(_loadedListCount, _entries.Count);
         StateHasChanged();
         return Task.FromResult(_hasMoreListItems);
     }
@@ -265,7 +258,7 @@ else
 
         // Single-row edits keep the reader's place in the list instead of
         // collapsing back to the first page.
-        _loadedListCount = Math.Max(_loadedListCount, Math.Min(ListPageSize, _entries.Count));
+        _loadedListCount = Math.Max(_loadedListCount, Math.Min(ListPaging.PageSize, _entries.Count));
         _hasMoreListItems = _loadedListCount < _entries.Count;
     }
 
@@ -403,8 +396,8 @@ else
         }
 
         ApplyLocalEntryChange(entry.DateOnly, null);
-        if (entry.DateOnly == DateOnly.FromDateTime(DateTime.Today) && _allEntries.FirstOrDefault() is { } newest)
-            UpdateProfileBodyweight(newest.BodyweightKg);
+        if (entry.DateOnly == Today)
+            UpdateProfileBodyweight(_allEntries.FirstOrDefault()?.BodyweightKg);
         UiFeedback.SuccessWithUndo("Entry deleted.", () => RestoreEntryAsync(entry));
     }
 
@@ -430,7 +423,7 @@ else
             UpdateProfileBodyweight(kg);
     }
 
-    private void UpdateProfileBodyweight(double kg) =>
+    private void UpdateProfileBodyweight(double? kg) =>
         UserProfileService.UpdateBodyweight(UserProfileService.GetActiveProfile().Id, kg);
 
     private void GoBack() => Navigation.NavigateTo(AppRoutes.History);

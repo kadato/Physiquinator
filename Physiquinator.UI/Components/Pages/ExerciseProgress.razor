@@ -206,8 +206,7 @@ else
                         </div>
                     }
                 </div>
-                <InfiniteScrollSentinel IsLoadingMore="_isLoadingMore"
-                                        HasMoreItems="_hasMoreListItems"
+                <InfiniteScrollSentinel HasMoreItems="_hasMoreListItems"
                                         SentinelId="@LoadMoreSentinelId"
                                         OnLoadMore="OnLoadMoreVisible" />
             </MudPaper>
@@ -269,7 +268,6 @@ else
     public string? HistoryQuery { get; set; }
 
     private const int AllTimeMaxSessions = 200;
-    private const int ListPageSize = 50;
     private const string LoadMoreSentinelId = "exercise-progress-load-more-sentinel";
     private ExerciseLogType _logType = ExerciseLogType.WeightAndReps;
 
@@ -280,7 +278,6 @@ else
     private IReadOnlyList<ExerciseSessionProgressEntry> _rows = Array.Empty<ExerciseSessionProgressEntry>();
     private int _loadedListCount;
     private bool _hasMoreListItems;
-    private bool _isLoadingMore;
     private ExerciseProgressRange _range = ExerciseProgressRange.Last30;
     private ChartMetric _metric = ChartMetric.Volume;
     private string[] _chartPointLabels = Array.Empty<string>();
@@ -395,17 +392,16 @@ else
         }
     }
 
-    private string? FromSessionLabel => _fromSession is null
-        ? null
-        : $"{_fromSession.PlanName} {UiDateFormats.DateOnlyCompact(DateOnly.FromDateTime(_fromSession.StartedAtUtc.ToLocalTime()))}";
-
     private IReadOnlyList<HistoryCrumb> Breadcrumbs
     {
         get
         {
             var crumbs = new List<HistoryCrumb> { HistoryCrumb.History(HistoryQuery) };
-            if (_fromSession is not null && !string.IsNullOrWhiteSpace(FromSessionId))
-                crumbs.Add(new HistoryCrumb(FromSessionLabel ?? "Session", AppRoutes.HistorySession(FromSessionId!, HistoryQuery)));
+            if (_fromSession is { } fromSession && !string.IsNullOrWhiteSpace(FromSessionId))
+            {
+                var fromLabel = $"{fromSession.PlanName} {UiDateFormats.DateOnlyCompact(DateOnly.FromDateTime(fromSession.StartedAtUtc.ToLocalTime()))}";
+                crumbs.Add(new HistoryCrumb(fromLabel, AppRoutes.HistorySession(FromSessionId!, HistoryQuery)));
+            }
             crumbs.Add(HistoryCrumb.Current(_decodedExerciseName));
             return crumbs;
         }
@@ -417,14 +413,14 @@ else
 
         IReadOnlyList<ExerciseSetLogRow> rows =
             await HistoryRepo.GetExerciseSetLogRowsAsync(PlanId, _decodedExerciseName);
-        PersonalRecords records = PersonalRecordCalculator.Compute(rows, _logType, _bodyweightKg, _bodyweightPercent);
+        PersonalRecords records = PersonalRecordCalculator.Compute(rows, _logType, EffectiveBodyweightKg, _bodyweightPercent);
 
         var parameters = new DialogParameters<PersonalRecordsDialog>
         {
             { x => x.ExerciseName, _decodedExerciseName },
             { x => x.Records, records },
             { x => x.LogType, _logType },
-            { x => x.BodyweightKg, _bodyweightKg },
+            { x => x.BodyweightKg, EffectiveBodyweightKg },
             { x => x.BodyweightPercent, _bodyweightPercent },
         };
         var options = new DialogOptions
@@ -526,18 +522,15 @@ else
     /// <summary>Reveals the next chunk of session rows for the lazy list (no pagination UI).</summary>
     private void ResetListPaging()
     {
-        _loadedListCount = Math.Min(ListPageSize, _rows.Count);
-        _hasMoreListItems = _loadedListCount < _rows.Count;
+        (_loadedListCount, _hasMoreListItems) = ListPaging.First(_rows.Count);
     }
+
     public Task<bool> OnLoadMoreVisible()
     {
-        if (_isLoadingMore || !_hasMoreListItems || _rows.Count == 0)
+        if (!_hasMoreListItems || _rows.Count == 0)
             return Task.FromResult(false);
 
-        _isLoadingMore = true;
-        _loadedListCount = Math.Min(_loadedListCount + ListPageSize, _rows.Count);
-        _hasMoreListItems = _loadedListCount < _rows.Count;
-        _isLoadingMore = false;
+        (_loadedListCount, _hasMoreListItems) = ListPaging.Next(_loadedListCount, _rows.Count);
         StateHasChanged();
         return Task.FromResult(_hasMoreListItems);
     }
@@ -614,7 +607,7 @@ else
         var raw = _metric switch
         {
             ChartMetric.BestWeight when _logType == ExerciseLogType.BodyweightReps => ExerciseWeightFormatter.ToDisplay(
-                ((EffectiveBodyweightKg ?? ArbitraryBodyweightKg) * (_bodyweightPercent ?? 100) / 100.0) + (row.BestWeightKg ?? 0),
+                ExerciseWeightFormatter.ComputeEffectiveWeight(row.BestWeightKg, EffectiveBodyweightKg, _bodyweightPercent) ?? 0,
                 WeightUnitService.Current),
             ChartMetric.BestWeight => row.BestWeightKg is { } kg
                 ? ExerciseWeightFormatter.ToDisplay(kg, WeightUnitService.Current)

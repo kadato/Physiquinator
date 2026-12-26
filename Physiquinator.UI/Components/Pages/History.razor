@@ -34,7 +34,7 @@
         <MudTextField T="string"
                       Value="_searchText"
                       ValueChanged="OnSearchTextChanged"
-                      Label="@("Search history")"
+                      aria-label="@("Search history")"
                       Placeholder="@("Plans or exercises")"
                       Immediate="true"
                       Adornment="Adornment.Start"
@@ -102,7 +102,7 @@
                 <button type="button"
                         class="bodyweight-log-row__log-btn"
                         @onclick="LogBodyweightAsync"
-                        @disabled="@CannotLogBodyweight"
+                        @disabled="@(!CanLogBodyweight)"
                         aria-label="@("Log bodyweight")">
                     <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Medium" />
                 </button>
@@ -157,7 +157,10 @@
                     var s = _sessions?.FirstOrDefault(x => x.Id == sid) ?? _listSessions?.FirstOrDefault(x => x.Id == sid);
                     if (s == null) continue;
                     var day = DateOnly.FromDateTime(s.StartedAtUtc.ToLocalTime());
-                    if (_selectDaySessionsCache.ContainsKey(day)) continue;
+                    if (_selectDaySessionsCache.TryGetValue(day, out var daySessions)
+                        && daySessions.Count > 0
+                        && daySessions.All(x => _selectedSessionIds.Contains(x.Id)))
+                        continue;
                     <span class="history-filter-chip history-filter-chip--selected">
                         <span class="history-filter-chip__label">@($"{s.PlanName}, {UiDateFormats.DateOnlyCompact(day)}")</span>
                         <button type="button"
@@ -530,21 +533,22 @@
     {
         if (session == null) return;
 
-        try
-        {
-            await HistoryRepo.RestoreSessionAsync(session, sets);
-        }
-        catch (Exception)
-        {
-            Snackbar.Add("Could not restore the workout. Try again.", Severity.Error);
-            return;
-        }
-
-        await ReloadAsync();
-        Snackbar.Add("Session restored.", Severity.Success);
+        await RestoreSessionsCoreAsync(
+            [(session, sets)],
+            "Could not restore the workout. Try again.",
+            "Session restored.");
     }
 
-    private async Task RestoreSessionsAsync(IReadOnlyList<(WorkoutSessionLogEntity? Session, List<WorkoutSetLogEntity> Sets)> sessions)
+    private async Task RestoreSessionsAsync(IReadOnlyList<(WorkoutSessionLogEntity? Session, List<WorkoutSetLogEntity> Sets)> sessions) =>
+        await RestoreSessionsCoreAsync(
+            [.. sessions.Select(s => (s.Session, (IReadOnlyList<WorkoutSetLogEntity>)s.Sets))],
+            "Could not restore the workouts. Try again.",
+            "Sessions restored.");
+
+    private async Task RestoreSessionsCoreAsync(
+        IReadOnlyList<(WorkoutSessionLogEntity? Session, IReadOnlyList<WorkoutSetLogEntity> Sets)> sessions,
+        string errorMessage,
+        string successMessage)
     {
         foreach (var (session, sets) in sessions)
         {
@@ -555,13 +559,13 @@
             }
             catch (Exception)
             {
-                Snackbar.Add("Could not restore the workouts. Try again.", Severity.Error);
+                Snackbar.Add(errorMessage, Severity.Error);
                 return;
             }
         }
 
         await ReloadAsync();
-        Snackbar.Add("Sessions restored.", Severity.Success);
+        Snackbar.Add(successMessage, Severity.Success);
     }
 
     private async Task ReloadAsync()
@@ -599,15 +603,23 @@
     {
         _ = InvokeAsync(async () =>
         {
-            await LoadHistoryDataAsync();
+            await LoadHistoryDataAsync(applyQuery: false);
             StateHasChanged();
         });
     }
 
-    private async Task LoadHistoryDataAsync()
+    private async Task LoadHistoryDataAsync(bool applyQuery = true)
     {
         _heatmapEndLocal = DateOnly.FromDateTime(DateTime.Today);
-        ApplyQueryToState();
+        if (applyQuery)
+            ApplyQueryToState();
+
+        StatsService.InvalidateCache();
+        _filterDaySessions = null;
+        _searchSessions = null;
+        _searchCacheText = null;
+        _loadedSearchCount = 0;
+        _hasMoreSearchSessions = false;
 
         var statsTask = StatsService.GetSummaryAsync(_heatmapEndLocal, HeatmapWeeks);
         var sessionsTask = HistoryRepo.GetRecentSessionsAsync(SessionPageSize);
@@ -661,14 +673,10 @@
     {
         var target = AppRoutes.HistoryWithQuery(_searchText, _selectedDays);
         var current = Navigation.ToBaseRelativePath(Navigation.Uri);
-        var currentPath = current.Split('?')[0];
         var currentQuery = current.Contains('?') ? current[(current.IndexOf('?') + 1)..] : "";
         var targetQuery = target.Contains('?') ? target[(target.IndexOf('?') + 1)..] : "";
         if (string.Equals(currentQuery, targetQuery, StringComparison.Ordinal)) return;
-        var targetUri = currentPath == "history" || currentPath == "history/"
-            ? target
-            : AppRoutes.HistoryWithQuery(_searchText, _selectedDays);
-        Navigation.NavigateTo(targetUri, replace: true);
+        Navigation.NavigateTo(target, replace: true);
     }
 
     private bool IsSearchActive => !string.IsNullOrWhiteSpace(_searchText);
@@ -752,14 +760,7 @@
         }
     }
 
-    private async Task RefreshBodyweightAsync()
-    {
-        MapLatestBodyweight(await HistoryRepo.GetBodyweightLogsAsync(1));
-    }
-
     private bool CanLogBodyweight => _bodyweightInputKg is { } weight && weight > 0;
-
-    private bool CannotLogBodyweight => !CanLogBodyweight;
 
     private void OnBodyweightInputChanged(double? value) =>
         _bodyweightInputKg = value.HasValue
@@ -783,13 +784,10 @@
         }
 
         var profile = UserProfileService.GetActiveProfile();
-        if (profile != null)
-        {
-            UserProfileService.UpdateBodyweight(profile.Id, kg);
-        }
+        UserProfileService.UpdateBodyweight(profile.Id, kg);
 
         _bodyweightDefault = kg;
-        await RefreshBodyweightAsync();
+        MapLatestBodyweight(await HistoryRepo.GetBodyweightLogsAsync(1));
         Snackbar.Add("Bodyweight logged.", Severity.Success);
     }
 
@@ -832,12 +830,20 @@
         {
             // Match plan names and exercise names in SQL for the selected days
             // only, instead of scanning every set log and filtering in memory.
+            var days = _selectedDays.ToArray();
             try
             {
-                _listSessions = [.. await HistoryRepo.SearchSessionsForLocalDaysAsync(query, _selectedDays)];
+                IReadOnlyList<WorkoutSessionLogEntity> results =
+                    await HistoryRepo.SearchSessionsForLocalDaysAsync(query, days);
+                if (!IsCurrentSearch(query) || !_selectedDays.SetEquals(days))
+                    return;
+                _listSessions = [.. results];
             }
             catch (Exception)
             {
+                if (!IsCurrentSearch(query) || !_selectedDays.SetEquals(days))
+                    return;
+                Snackbar.Add("Could not search workouts. Try again.", Severity.Error);
                 _listSessions = [];
             }
 

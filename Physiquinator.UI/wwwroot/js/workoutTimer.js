@@ -51,7 +51,7 @@ document.addEventListener('visibilitychange', () => {
     }
 });
 
-export function startRestTimer(dotNetRef, intervalMs, totalMs, activeDurationMs, continueMode) {
+export function startRestTimer(dotNetRef, intervalMs, totalMs) {
     if (!totalMs || totalMs <= 0) {
         stopRestTimer();
         return;
@@ -270,7 +270,7 @@ window.physiquinatorBack._workoutConsume = function () {
     confirmLeaveWorkout()
         .then((leave) => {
             backGuardBusy = false;
-            if (!leave) window.history.pushState(backGuardState, '');
+            if (!leave && !hasGuardEntry()) window.history.pushState(backGuardState, '');
         })
         .catch(() => {
             backGuardBusy = false;
@@ -332,10 +332,7 @@ function getAudioContext() {
 
 export function unlockAudioContext() {
     try {
-        const ctx = getAudioContext();
-        if (ctx.state === 'suspended') {
-            ctx.resume();
-        }
+        getAudioContext();
     } catch {
         /* ignore */
     }

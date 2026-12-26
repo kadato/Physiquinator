@@ -96,7 +96,7 @@
                                     </span>
                                     @if (!row.IsOnlyInOne && row.BestDelta.HasValue)
                                     {
-                                        <span class="compare-delta @DeltaClassForNullable(row.BestDelta)">@FormatDeltaWeight(row.BestDelta.Value, row.LogTypeA, row.LogTypeB)</span>
+                                        <span class="compare-delta @DeltaClassForWeight(row.BestDelta)">@FormatDeltaWeight(row.BestDelta.Value, row.LogTypeA, row.LogTypeB)</span>
                                     }
                                 </td>
                                 <td>
@@ -173,6 +173,8 @@
     private WorkoutSessionLogEntity? _builtSessionB;
     private List<WorkoutSetLogEntity>? _builtSetsA;
     private List<WorkoutSetLogEntity>? _builtSetsB;
+    private double? _builtBodyweightKgA;
+    private double? _builtBodyweightKgB;
 
     private string? DurationLabelA => FormatDuration(SessionA);
     private string? DurationLabelB => FormatDuration(SessionB);
@@ -212,6 +214,8 @@
             && ReferenceEquals(SessionB, _builtSessionB)
             && ReferenceEquals(SetsA, _builtSetsA)
             && ReferenceEquals(SetsB, _builtSetsB)
+            && Nullable.Equals(BodyweightKgA, _builtBodyweightKgA)
+            && Nullable.Equals(BodyweightKgB, _builtBodyweightKgB)
             && _rows.Count > 0)
         {
             return;
@@ -221,6 +225,8 @@
         _builtSessionB = SessionB;
         _builtSetsA = SetsA;
         _builtSetsB = SetsB;
+        _builtBodyweightKgA = BodyweightKgA;
+        _builtBodyweightKgB = BodyweightKgB;
         BuildComparison();
     }
 
@@ -306,10 +312,6 @@
                     double effA = ComputeEffectiveForDelta(bestA, logTypeA, percentA, BodyweightKgA);
                     double effB = ComputeEffectiveForDelta(bestB, logTypeB, percentB, BodyweightKgB);
                     bestDelta = effB - effA;
-                }
-                else if (bestA.HasValue || bestB.HasValue)
-                {
-                    bestDelta = null;
                 }
             }
 
@@ -432,7 +434,13 @@
         _ => "compare-delta--neutral"
     };
 
-    private static string DeltaClassForNullable(double? delta) => delta == null ? "compare-delta--neutral" : DeltaClass(delta.Value);
+    private static string DeltaClassForWeight(double? delta) => delta switch
+    {
+        null => "compare-delta--neutral",
+        > 0.005 => "compare-delta--positive",
+        < -0.005 => "compare-delta--negative",
+        _ => "compare-delta--neutral"
+    };
 
     public string BuildComparisonText()
     {

@@ -4,7 +4,6 @@
             if (!element) return;
             
             let startX = 0;
-            let startY = 0;
             let startVal = 0;
             let step = 1;
             let min = 0;
@@ -15,7 +14,6 @@
 
             const onPointerMove = (e) => {
                 const dx = e.clientX - startX;
-                const dy = e.clientY - startY;
                 
                 // Only start dragging after a clear horizontal gesture, so
                 // taps that jitter a few pixels still open the editor.
@@ -103,7 +101,6 @@
                 isInteger = element.getAttribute('data-is-integer') === 'true';
                 
                 startX = e.clientX;
-                startY = e.clientY;
                 hasDragged = false;
                 lastSteps = 0;
                 wasDragged = false;

@@ -1,7 +1,9 @@
 @using System.Globalization
 @using System.Text
+@inject IJSRuntime JSRuntime
+@implements IAsyncDisposable
 
-<div class="progress-line-chart" @onkeydown="OnKeyDown">
+<div class="progress-line-chart" @ref="_chartRoot" @onkeydown="OnKeyDown">
     @if (SelectedPointIndex is { } activeIdx && activeIdx >= 0 && activeIdx < PointCount)
     {
         <div class="progress-line-chart__readout" aria-live="polite">
@@ -46,9 +48,9 @@
                             </linearGradient>
                         </defs>
 
-                        @for (var i = 0; i < YDivisions; i++)
+                        @for (var i = 0; i < DivisionCount; i++)
                         {
-                            var y = (400.0 * i / YDivisions).ToString("0.##", CultureInfo.InvariantCulture);
+                            var y = (400.0 * i / DivisionCount).ToString("0.##", CultureInfo.InvariantCulture);
                             <line x1="0" y1="@y" x2="1000" y2="@y" class="progress-line-chart__gridline" />
                         }
 
@@ -133,6 +135,7 @@
     public bool ShowMarkers { get; set; } = true;
 
     private readonly string _areaGradientId = $"plc-area-{Guid.NewGuid():N}";
+    private ElementReference _chartRoot;
     private int? _selectedIndex;
 
     private int? SelectedPointIndex => _selectedIndex;
@@ -141,11 +144,13 @@
 
     private bool ShowInteractiveMarkers => ShowMarkers && PointCount is > 0 and <= 20;
 
+    private int DivisionCount => Math.Clamp(YDivisions, 2, 8);
+
     private IReadOnlyList<double> YAxisTicks
     {
         get
         {
-            var divs = Math.Clamp(YDivisions, 2, 8);
+            var divs = DivisionCount;
             var span = Math.Max(0.0001, YMax - YMin);
             var ticks = new double[divs + 1];
             for (var i = 0; i <= divs; i++)
@@ -233,6 +238,33 @@
     {
         if (_selectedIndex is { } idx && idx >= PointCount)
             _selectedIndex = null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("physiquinator.observeScrollToEnd", _chartRoot);
+        }
+        catch
+        {
+            /* WebView / interop not ready */
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("physiquinator.unobserveScrollToEnd", _chartRoot);
+        }
+        catch
+        {
+            /* WebView / interop not ready */
+        }
     }
 
     private List<PlotPoint> ComputePoints(IReadOnlyList<double> values)

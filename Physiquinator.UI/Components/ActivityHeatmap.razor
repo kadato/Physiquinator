@@ -1,4 +1,5 @@
 @inject IJSRuntime JSRuntime
+@implements IAsyncDisposable
 
 <div class="sr-only" aria-live="polite" role="status">@A11ySummary</div>
 <div class="activity-heatmap mb-0">
@@ -98,6 +99,7 @@
     private DateOnly _today;
     private DateOnly _endLocal;
     private DateOnly _leftMonday;
+    private int _prevFocusIndex;
     private ElementReference _heatmapScroll;
     private string _gridStyle = "";
     private string _a11ySummary = "";
@@ -114,6 +116,7 @@
     protected override bool ShouldRender()
     {
         var shouldRender =
+            _focusIndex != _prevFocusIndex ||
             !ReferenceEquals(CountsByDay, _prevCountsByDay) ||
             Weeks != _prevWeeks ||
             EndLocal != _prevEndLocal ||
@@ -123,6 +126,7 @@
 
         if (shouldRender)
         {
+            _prevFocusIndex = _focusIndex;
             _prevCountsByDay = CountsByDay;
             _prevWeeks = Weeks;
             _prevEndLocal = EndLocal;
@@ -157,7 +161,19 @@
 
         try
         {
-            await JSRuntime.InvokeVoidAsync("physiquinator.scrollHeatmapToEnd", _heatmapScroll);
+            await JSRuntime.InvokeVoidAsync("physiquinator.observeScrollToEnd", _heatmapScroll);
+        }
+        catch
+        {
+            /* WebView / interop not ready */
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("physiquinator.unobserveScrollToEnd", _heatmapScroll);
         }
         catch
         {
@@ -185,21 +201,10 @@
     private void EnsureFocusIndex()
     {
         if (_focusIndexInitialized && IsCellEnabled(_focusIndex))
-        {
-            _focusIndex = Math.Min(_focusIndex, 7 * Weeks - 1);
             return;
-        }
 
-        var todayIdx = IndexAt(RowFromMonday(_endLocal), Weeks - 1);
-        _focusIndex = IsCellEnabled(todayIdx) ? todayIdx : LastEnabledIndex();
+        _focusIndex = IndexAt(RowFromMonday(_endLocal), Weeks - 1);
         _focusIndexInitialized = true;
-    }
-
-    private int LastEnabledIndex()
-    {
-        var idx = 7 * Weeks - 1;
-        while (idx > 0 && !IsCellEnabled(idx)) idx--;
-        return idx;
     }
 
     private int ClampToEnabled(int index)

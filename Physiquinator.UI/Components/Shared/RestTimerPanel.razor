@@ -92,6 +92,7 @@
     private string SecondsUnitsPadded => (RestSecondsRemaining % 60 % 10).ToString();
 
     private string? _liveStatus;
+    private bool _wasResting;
     private int _lastActiveDurationSeconds;
 
     [Parameter, EditorRequired]
@@ -122,6 +123,8 @@
 
     protected override void OnInitialized()
     {
+        _wasResting = SessionService.IsResting;
+        _lastActiveDurationSeconds = SessionService.ActiveRestDurationSeconds;
         SessionService.RestStateChanged += OnSessionRestStateChanged;
     }
 
@@ -140,13 +143,16 @@
     {
         _ = InvokeAsync(() =>
         {
-            if (!SessionService.IsResting)
+            var isResting = SessionService.IsResting;
+            var activeDuration = SessionService.ActiveRestDurationSeconds;
+            if (!isResting)
                 _liveStatus = "Rest ended";
-            else if (SessionService.ActiveRestDurationSeconds != _lastActiveDurationSeconds)
+            else if (!_wasResting || activeDuration <= _lastActiveDurationSeconds)
                 _liveStatus = "Rest started";
             else
                 _liveStatus = "Rest time added";
-            _lastActiveDurationSeconds = SessionService.ActiveRestDurationSeconds;
+            _wasResting = isResting;
+            _lastActiveDurationSeconds = activeDuration;
             StateHasChanged();
         });
     }
@@ -158,29 +164,18 @@
             ? "rest-timer-panel rest-timer-panel--active rest-timer-panel--complete"
             : "rest-timer-panel rest-timer-panel--active";
 
-    private string DigitsClass
+    private string UrgencySuffix => RestSecondsRemaining switch
     {
-        get
-        {
-            if (RestSecondsRemaining <= UrgentRestThresholdSeconds)
-                return "rest-timer-digits--urgent";
-            if (RestSecondsRemaining <= ImminentRestThresholdSeconds)
-                return "rest-timer-digits--imminent";
-            return "";
-        }
-    }
+        <= UrgentRestThresholdSeconds => "urgent",
+        <= ImminentRestThresholdSeconds => "imminent",
+        _ => ""
+    };
 
-    private string EdgeFillClass
-    {
-        get
-        {
-            if (RestSecondsRemaining <= UrgentRestThresholdSeconds)
-                return "rest-timer-edge-fill--urgent";
-            if (RestSecondsRemaining <= ImminentRestThresholdSeconds)
-                return "rest-timer-edge-fill--imminent";
-            return "";
-        }
-    }
+    private string DigitsClass =>
+        UrgencySuffix is { Length: > 0 } suffix ? $"rest-timer-digits--{suffix}" : "";
+
+    private string EdgeFillClass =>
+        UrgencySuffix is { Length: > 0 } suffix ? $"rest-timer-edge-fill--{suffix}" : "";
 
     private string AddTimeLabel => FormatSeconds(AddRestSeconds);
 

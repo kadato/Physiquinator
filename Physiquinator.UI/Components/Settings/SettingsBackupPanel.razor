@@ -576,16 +576,7 @@
             if (json == null)
                 return;
 
-            PlanImportPreview preview;
-            try
-            {
-                preview = await PlanService.PreviewPlansImportAsync(json);
-            }
-            catch (Exception)
-            {
-                UiFeedback.Error("Could not import the plans. Try again.");
-                return;
-            }
+            var preview = await PlanService.PreviewPlansImportAsync(json);
 
             var proceed = await ShowImportPreviewAsync(
                 "Import plans",

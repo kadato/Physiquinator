@@ -1,4 +1,4 @@
-<MudCard Class="plan-card" Elevation="0" data-plan-index="@(PlanIndex.ToString("D2"))">
+<MudCard Class="plan-card" Elevation="0">
     <div class="plan-card__header-bar">
         <div class="plan-card__header-left">
             <span class="plan-card__meta-chip">@ExerciseCountLabel</span>
@@ -56,7 +56,6 @@
     [Parameter] public string PlanName { get; set; } = "";
     [Parameter] public int ExerciseCount { get; set; }
     [Parameter] public string LastDoneLabel { get; set; } = "";
-    [Parameter] public int PlanIndex { get; set; } = 1;
     [Parameter] public EventCallback OnStart { get; set; }
     [Parameter] public EventCallback OnEdit { get; set; }
     [Parameter] public EventCallback OnExport { get; set; }

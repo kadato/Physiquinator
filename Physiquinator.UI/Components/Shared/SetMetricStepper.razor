@@ -5,7 +5,7 @@
     var rowClass = Compact ? "set-metric-stepper__row set-metric-stepper__row--compact" : "set-metric-stepper__row";
     var btnDecClass = Compact ? "set-metric-stepper__btn set-metric-stepper__btn--dec set-metric-stepper__btn--compact" : "set-metric-stepper__btn set-metric-stepper__btn--dec";
     var btnIncClass = Compact ? "set-metric-stepper__btn set-metric-stepper__btn--inc set-metric-stepper__btn--compact" : "set-metric-stepper__btn set-metric-stepper__btn--inc";
-    var valueSlotClass = Compact ? "set-metric-stepper__value-slot set-metric-stepper__value-slot--compact" : "set-metric-stepper__value-slot";
+    var valueSlotClass = "set-metric-stepper__value-slot";
     var valueClass = Compact ? "set-metric-stepper__value set-metric-stepper__value--compact" : "set-metric-stepper__value";
     var inputClass = Compact ? "set-metric-stepper__input set-metric-stepper__input--compact" : "set-metric-stepper__input";
     RenderFragment stepperRow = @<div class="@rowClass">
@@ -226,13 +226,7 @@ else
     private async Task Adjust(int direction)
     {
         var current = Value ?? 0;
-        var next = current + (direction * Step);
-        if (next < Min)
-            next = Min;
-        if (Max.HasValue && next > Max.Value)
-            next = Max.Value;
-
-        next = NormalizeValue(next);
+        var next = ClampValue(current + (direction * Step));
         await SetValueAsync(next);
     }
 
@@ -261,19 +255,15 @@ else
             return;
         }
 
-        if (!double.TryParse(_editText, System.Globalization.NumberStyles.Any,
-                System.Globalization.CultureInfo.InvariantCulture, out var parsed)
-            && !double.TryParse(_editText, out parsed))
+        if (!double.TryParse(_editText, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.CurrentCulture, out var parsed)
+            && !double.TryParse(_editText, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out parsed))
         {
             return;
         }
 
-        if (parsed < Min)
-            parsed = Min;
-        if (Max.HasValue && parsed > Max.Value)
-            parsed = Max.Value;
-
-        await SetValueAsync(NormalizeValue(parsed));
+        await SetValueAsync(ClampValue(parsed));
     }
 
     private async Task OnEditKeyDown(KeyboardEventArgs e)
@@ -282,6 +272,15 @@ else
             await CommitEdit();
         else if (e.Key is "Escape")
             _editing = false;
+    }
+
+    private double ClampValue(double value)
+    {
+        if (value < Min)
+            return Min;
+        if (Max.HasValue && value > Max.Value)
+            return Max.Value;
+        return value;
     }
 
     private double NormalizeValue(double value)
@@ -301,7 +300,7 @@ else
     private async Task SetValueFromDragAsync(double? value)
     {
         if (value.HasValue)
-            value = NormalizeValue(value.Value);
+            value = NormalizeValue(ClampValue(value.Value));
 
         Value = value;
         await ValueChanged.InvokeAsync(value);

@@ -13,7 +13,10 @@ function loadHtml2Canvas() {
             const script = document.createElement('script');
             script.src = '_content/Physiquinator.UI/js/html2canvas.min.js';
             script.onload = () => resolve(window.html2canvas);
-            script.onerror = () => reject(new Error('Could not create the share image.'));
+            script.onerror = () => {
+                html2canvasPromise = null;
+                reject(new Error('Could not create the share image.'));
+            };
             document.head.appendChild(script);
         });
     }

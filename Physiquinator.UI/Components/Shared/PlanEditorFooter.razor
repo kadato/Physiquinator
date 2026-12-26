@@ -1,7 +1,7 @@
 @* Plan Editor FABs *@
 
 @* Save FAB, bottom-right primary *@
-<MudIconButton Class="@SaveFabClasses"
+<MudIconButton Class="app-fab app-fab--primary app-fab--br-1"
                Icon="@Icons.Material.Filled.Check"
                OnClick="OnSave"
                aria-label="@("Save plan")" />
@@ -23,8 +23,6 @@
 
 
 @code {
-    private static string SaveFabClasses => "app-fab app-fab--primary app-fab--br-1";
-
     [Parameter]
     public bool IsNew { get; set; }
 

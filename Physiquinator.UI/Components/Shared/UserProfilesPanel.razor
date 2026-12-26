@@ -135,6 +135,9 @@
         }
     }
 
+    private void NavigateToSettingsWithToast(string message) =>
+        Navigation.NavigateTo($"{AppRoutes.Settings}?toast={Uri.EscapeDataString(message)}", forceLoad: true);
+
     private async Task DeleteProfileAsync(Guid id, string name)
     {
         var isActive = id == _activeProfile.Id;
@@ -151,8 +154,7 @@
         try
         {
             await UserProfileService.DeleteProfileAsync(id);
-            Snackbar.Add(string.Format("Profile '{0}' deleted.", name), Severity.Success);
-            Navigation.NavigateTo(AppRoutes.Settings, forceLoad: true);
+            NavigateToSettingsWithToast(string.Format("Profile '{0}' deleted.", name));
         }
         catch (Exception)
         {
@@ -175,8 +177,7 @@
         try
         {
             await UserProfileService.SwitchProfileAsync(id);
-            Snackbar.Add("Switched profile.", Severity.Success);
-            Navigation.NavigateTo(AppRoutes.Settings, forceLoad: true);
+            NavigateToSettingsWithToast("Switched profile.");
         }
         catch (Exception)
         {

@@ -35,6 +35,7 @@
                   Value="_settingsSearch"
                   ValueChanged="OnSearchChanged"
                   aria-label="@("Search settings")"
+                  Placeholder="@("Search settings")"
                   Adornment="Adornment.Start"
                   AdornmentIcon="@Icons.Material.Filled.Search"
                   Clearable="true"
@@ -366,7 +367,7 @@
                                           Label="@("API Base URL")"
                                           Variant="Variant.Outlined"
                                           @bind-Value="_aiSettings.BaseUrl"
-                                          Placeholder="@GetEndpointPlaceholder(_aiSettings.Provider)"
+                                          Placeholder="@AiProviderSettings.GetDefaultBaseUrl(_aiSettings.Provider)"
                                           HelperText="@("Base URL only. Do not add /chat/completions.")" />
 
                             <MudTextField T="string"
@@ -758,6 +759,11 @@
 </MudStack>
 
 @code {
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "toast")]
+    public string? ToastMessage { get; set; }
+
+    private bool _toastShown;
     private WeightUnit _weightUnit = WeightUnit.Kilograms;
     private bool _restAlertsEnabled = true;
     private bool _restSoundVibrationEnabled = true;
@@ -809,25 +815,32 @@
         if (!SearchActive)
             return true;
 
-        var query = _settingsSearch.Trim();
-        return keywords.Any(k => k.Contains(query, StringComparison.OrdinalIgnoreCase));
+        var terms = _settingsSearch
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Where(term => term.Any(char.IsLetterOrDigit))
+            .ToArray();
+        if (terms.Length == 0)
+            return false;
+
+        return terms.All(term =>
+            keywords.Any(keyword => keyword.Contains(term, StringComparison.OrdinalIgnoreCase)));
     }
 
     private static readonly string[] AppearanceKeywords = ["appearance", "theme", "dark", "light", "mode", "tokyo", "dracula", "monokai", "nord", "solarized", "github", "night owl", "one dark"];
-    private static readonly string[] InstallKeywords = ["install", "pwa", "home screen", "shortcut", "offline"];
+    private static readonly string[] InstallKeywords = ["install", "app", "pwa", "home screen", "shortcut", "offline"];
     private bool _installPanelVisible;
 
     private void OnInstallPanelVisibilityChanged(bool visible) => _installPanelVisible = visible;
     private static readonly string[] UnitsKeywords = ["units", "kg", "lb", "weight"];
     private static readonly string[] RestTimerKeywords = ["rest", "timer", "notification", "sound", "vibration", "overlay", "screen", "battery", "wake", "lock"];
     private static readonly string[] ProfilesKeywords = ["profiles", "profile", "user", "multi"];
-    private static readonly string[] ScheduleKeywords = ["schedule", "streak", "days", "training"];
+    private static readonly string[] ScheduleKeywords = ["schedule", "workout", "streak", "days", "training"];
     private static readonly string[] SignOutKeywords = ["account", "sign out", "signout", "logout"];
     private static readonly string[] AiKeywords = ["ai", "assistant", "chat", "openai", "openrouter", "ollama", "model", "api"];
     private static readonly string[] BackupKeywords = ["sync", "cloud", "google", "drive", "backup", "export", "import", "data", "restore"];
     private static readonly string[] UpdatesKeywords = ["updates", "update", "version", "release"];
     private static readonly string[] PrivacyKeywords = ["privacy", "data", "tracking", "cookies", "policy"];
-    private static readonly string[] RemoveDataKeywords = ["remove", "delete", "reset", "wipe"];
+    private static readonly string[] RemoveDataKeywords = ["remove", "all", "data", "delete", "reset", "wipe"];
 
     private bool GeneralTabVisible => PanelMatches(AppearanceKeywords)
         || (_installPanelVisible && PanelMatches(InstallKeywords))
@@ -924,6 +937,17 @@
         return Task.CompletedTask;
     }
 
+    protected override void OnAfterRender(bool firstRender)
+    {
+        var toast = ToastMessage;
+        if (!firstRender || _toastShown || string.IsNullOrWhiteSpace(toast))
+            return;
+
+        _toastShown = true;
+        UiFeedback.Success(toast);
+        Navigation.NavigateTo(AppRoutes.Settings, replace: true);
+    }
+
     /// <summary>
     /// The permission changes in the system settings screen, outside the app,
     /// so re-read it when the app comes back to the foreground instead of on
@@ -962,8 +986,6 @@
     private string? _aiTestResult;
     private bool _aiTestOk;
     private CancellationTokenSource? _fetchModelsCts;
-
-    private static string GetEndpointPlaceholder(AiProviderType provider) => AiProviderSettings.GetDefaultBaseUrl(provider);
 
     private static string ProviderDisplayName(AiProviderType provider) => provider switch
     {
@@ -1232,11 +1254,15 @@
             _latestRelease = result.Latest;
             _updateAvailable = result.IsUpdateAvailable;
             _downloadUrl = result.DownloadUrl;
-            if (!_updateAvailable)
+            if (result.Latest is not { } release)
+            {
+                UiFeedback.Error("Could not check for updates. Try again.");
+            }
+            else if (!_updateAvailable)
             {
                 UiFeedback.Success("You are on the latest version.");
             }
-            else if (result.Latest is { } release)
+            else
             {
                 var parameters = new DialogParameters<UpdateDialog>
                 {

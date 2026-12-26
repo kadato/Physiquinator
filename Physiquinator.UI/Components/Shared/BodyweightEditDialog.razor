@@ -14,6 +14,10 @@
     <DialogContent>
         <form @onsubmit="Confirm" @onsubmit:preventDefault>
             <MudStack Spacing="2" Class="py-2">
+                @if (!string.IsNullOrWhiteSpace(DateLabel))
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@DateLabel</MudText>
+                }
                 @if (!string.IsNullOrWhiteSpace(Description))
                 {
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">@Description</MudText>

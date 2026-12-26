@@ -30,7 +30,12 @@
 
     private void Cancel() => MudDialog.Cancel();
 
-    private void Confirm() => MudDialog.Close(DialogResult.Ok(Name));
+    private void Confirm()
+    {
+        if (string.IsNullOrWhiteSpace(Name))
+            return;
+        MudDialog.Close(DialogResult.Ok(Name));
+    }
 
     private void OnNameChanged(string value)
     {

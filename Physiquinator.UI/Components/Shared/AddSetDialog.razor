@@ -11,13 +11,12 @@
         </div>
     </TitleContent>
     <DialogContent>
-        <form id="add-set-form" @onsubmit="Confirm" @onsubmit:preventDefault>
+        <form id="add-set-form" @onsubmit="ConfirmIfValid" @onsubmit:preventDefault>
             <MudStack Spacing="3" Class="py-2">
                 <MudSelect T="string"
                            Label="@("Exercise")"
                            Variant="Variant.Outlined"
-                           Value="_exerciseName"
-                           ValueChanged="OnExerciseChanged">
+                           @bind-Value="_exerciseName">
                     @foreach (var name in ExerciseNames)
                     {
                         <MudSelectItem Value="@name">@name</MudSelectItem>
@@ -102,17 +101,13 @@
     private bool CannotAdd =>
         string.IsNullOrWhiteSpace(_exerciseName)
         || WeightInvalid
-        || (GetLogType(_exerciseName) == ExerciseLogType.Duration
-            ? !int.TryParse(_repsText, out var d) || d <= 0
-            : !int.TryParse(_repsText, out var r) || r <= 0);
+        || !int.TryParse(_repsText, out var reps) || reps <= 0;
 
     protected override void OnInitialized()
     {
         if (ExerciseNames.Count > 0)
             _exerciseName = ExerciseNames[0];
     }
-
-    private void OnExerciseChanged(string name) => _exerciseName = name;
 
     private void Cancel() => MudDialog.Cancel();
 
@@ -128,23 +123,16 @@
         int? reps = null;
         double? weightKg = null;
 
-        if (logType == ExerciseLogType.Duration)
+        if (int.TryParse(_repsText, out var parsedReps) && parsedReps > 0)
+            reps = parsedReps;
+        if (logType != ExerciseLogType.Duration
+            && double.TryParse(_weightText, System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.CurrentCulture, out var weight))
         {
-            if (int.TryParse(_repsText, out var seconds) && seconds > 0)
-                reps = seconds;
-        }
-        else
-        {
-            if (int.TryParse(_repsText, out var parsedReps) && parsedReps > 0)
-                reps = parsedReps;
-            if (double.TryParse(_weightText, System.Globalization.NumberStyles.Any,
-                    System.Globalization.CultureInfo.CurrentCulture, out var weight))
-            {
-                if (logType == ExerciseLogType.BodyweightReps)
-                    weightKg = weight;
-                else if (weight > 0)
-                    weightKg = weight;
-            }
+            if (logType == ExerciseLogType.BodyweightReps)
+                weightKg = weight;
+            else if (weight > 0)
+                weightKg = weight;
         }
 
         MudDialog.Close(DialogResult.Ok(new AddSetResult(_exerciseName, reps, weightKg)));

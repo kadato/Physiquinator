@@ -10,7 +10,6 @@ internal readonly record struct DemoSessionSpec(
     int StartHourUtc,
     int StartMinuteUtc,
     Guid PlanId,
-    bool Ended,
     int DurationMinutes,
     int PlanTypeOrdinal,
     bool IsDeload);
@@ -106,7 +105,6 @@ internal static class DemoScheduleGenerator
             StartHourUtc: 10,
             StartMinuteUtc: 0,
             PlanId: DemoDataIds.PushPlan,
-            Ended: true,
             DurationMinutes: 45,
             PlanTypeOrdinal: pushOrd,
             IsDeload: false));
@@ -145,7 +143,6 @@ internal static class DemoScheduleGenerator
             startHour,
             startMinute,
             planId,
-            Ended: true,
             duration,
             planOrdinal,
             isDeload));

@@ -44,20 +44,17 @@ internal static class DemoSetBuilders
         }
     }
 
-    internal static double BenchWeightKg(int ordinal, bool deload) =>
-        ApplyDeload(60.0 + (Math.Min(ordinal, 60) * 0.75), deload);
-
-    internal static double SquatWeightKg(int ordinal, bool deload, double baseKg = 100.0) =>
-        ApplyDeload(baseKg + (Math.Min(ordinal, 60) * 0.5), deload);
-
-    internal static void ClampLastSetTime(List<WorkoutSetLogEntity> sets, DateTime ended)
+    internal static void ClampSetTimes(List<WorkoutSetLogEntity> sets, DateTime ended)
     {
         if (sets.Count == 0)
             return;
 
-        DateTime t = ended.AddMinutes(-1);
-        if (sets[^1].CompletedAtUtc > t)
-            sets[^1].CompletedAtUtc = t;
+        DateTime latest = ended.AddMinutes(-1);
+        foreach (WorkoutSetLogEntity set in sets)
+        {
+            if (set.CompletedAtUtc > latest)
+                set.CompletedAtUtc = latest;
+        }
     }
 
     private static double ApplyDeload(double kg, bool isDeload) =>
@@ -100,7 +97,7 @@ internal static class DemoSetBuilders
     {
         var sets = new List<WorkoutSetLogEntity>();
         var sb = new SetBuilder(sets, started.AddMinutes(3), sessionIndex);
-        var benchKg = BenchWeightKg(pushOrdinal, isDeload);
+        var benchKg = ProgressionWeight(pushOrdinal, isDeload, 60.0, 0.75);
         var benchReps = new[] { 10, 9, 9, 8 };
 
         sb.AddWarmups(DemoPlans.BenchPressName, 0, 2, benchKg, 8, 3);
@@ -145,7 +142,7 @@ internal static class DemoSetBuilders
 
         sb.AddCompleted(DemoPlans.PushUpsName, 6, 3, 15, null, 1);
 
-        ClampLastSetTime(sets, ended);
+        ClampSetTimes(sets, ended);
         return sets;
     }
 
@@ -195,7 +192,7 @@ internal static class DemoSetBuilders
         sb.AddCompleted(DemoPlans.BicepCurlsName, 4, 3, 12, ProgressionWeight(pullOrdinal, isDeload, 14.0, 0.3), 2);
         sb.AddCompleted(DemoPlans.HammerCurlsName, 5, 3, 12, ProgressionWeight(pullOrdinal, isDeload, 14.0, 0.3), 2);
 
-        ClampLastSetTime(sets, ended);
+        ClampSetTimes(sets, ended);
         return sets;
     }
 
@@ -208,17 +205,9 @@ internal static class DemoSetBuilders
     {
         var sets = new List<WorkoutSetLogEntity>();
         var sb = new SetBuilder(sets, started.AddMinutes(4), sessionIndex);
-        var squatKg = SquatWeightKg(legOrdinal, isDeload);
-        var squatReps = new[] { 5, 5, 5, 5 };
-
+        var squatKg = ProgressionWeight(legOrdinal, isDeload, 100.0, 0.5);
         sb.AddWarmups(DemoPlans.SquatsName, 0, 2, squatKg, 5, 4);
-        for (var s = 0; s < 4; s++)
-        {
-            var e = CreateSet(DemoPlans.SquatsName, 0, 2 + s, squatReps[s], squatKg, sb.Time);
-            AssignIds(e, sessionIndex, 0, 2 + s);
-            sets.Add(e);
-            sb.Time = sb.Time.AddMinutes(4);
-        }
+        sb.AddCompleted(DemoPlans.SquatsName, 0, 4, 5, squatKg, 4, setIndexOffset: 2);
 
         var rdlKg = ProgressionWeight(legOrdinal, isDeload, 80.0, 0.5);
         sb.AddWarmups(DemoPlans.RomanianDeadliftName, 1, 1, rdlKg, 8, 3);
@@ -228,7 +217,7 @@ internal static class DemoSetBuilders
         sb.AddCompleted(DemoPlans.CalfRaisesName, 4, 4, 15, ProgressionWeight(legOrdinal, isDeload, 50.0, 0.5), 2);
         sb.AddCompleted(DemoPlans.LegExtensionsName, 5, 3, 12, ProgressionWeight(legOrdinal, isDeload, 40.0, 0.25), 2);
 
-        ClampLastSetTime(sets, ended);
+        ClampSetTimes(sets, ended);
         return sets;
     }
 
@@ -275,20 +264,7 @@ internal static class DemoSetBuilders
         var plankSeconds = 45 + Math.Min(fbOrdinal, 60);
         sb.AddCompleted(DemoPlans.PlankName, 5, 3, plankSeconds, null, 2);
 
-        ClampLastSetTime(sets, ended);
+        ClampSetTimes(sets, ended);
         return sets;
-    }
-
-    internal static List<WorkoutSetLogEntity> BuildInProgressPushSets(
-        int sessionIndex,
-        DateTime started,
-        double benchKg)
-    {
-        DateTime t = started.AddMinutes(2);
-        var e0 = CreateSet(DemoPlans.BenchPressName, 0, 0, 8, benchKg, t);
-        AssignIds(e0, sessionIndex, 0, 0);
-        var e1 = CreateSet(DemoPlans.BenchPressName, 0, 1, 8, benchKg, t.AddMinutes(3));
-        AssignIds(e1, sessionIndex, 0, 1);
-        return [e0, e1];
     }
 }

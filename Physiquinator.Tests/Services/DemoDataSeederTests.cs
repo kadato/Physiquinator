@@ -1,4 +1,5 @@
 using Physiquinator.Core.Data;
+using Physiquinator.Core.Formatting;
 using Physiquinator.Core.Models;
 using Physiquinator.Core.Services;
 using Physiquinator.Tests.TestDoubles;
@@ -96,16 +97,16 @@ public class DemoDataSeederTests : IAsyncLifetime
         Assert.True(fbBench.Count >= 8);
 
         var endLocal = DateOnly.FromDateTime(DateTime.Today);
-        (DateTime utcStart, DateTime utcEndExclusive) = GetHeatmapQueryUtcBounds(endLocal, 53);
+        (DateTime utcStart, DateTime utcEndExclusive) = HeatmapGrid.GetHeatmapQueryUtcBounds(endLocal, 53);
         IReadOnlyDictionary<DateOnly, int> activity = await _historyRepo.GetSessionCountsByLocalDayAsync(utcStart, utcEndExclusive);
         var weeksWithActivity = activity.Keys
-            .Select(GetMondayOfWeek)
+            .Select(HeatmapGrid.GetMondayOfWeek)
             .Distinct()
             .Count();
         Assert.True(weeksWithActivity >= 20);
 
-        DateOnly gridStart = GetMondayOfWeek(endLocal).AddDays(-7 * 52);
-        WorkoutDaySummary summary = WorkoutDayStats.Compute(activity, endLocal, gridStart);
+        DateOnly gridStart = HeatmapGrid.GetMondayOfWeek(endLocal).AddDays(-7 * 52);
+        WorkoutDaySummary summary = WorkoutDayStats.Compute(activity, endLocal, gridStart, _ => new HashSet<DayOfWeek>());
         Assert.True(summary.CurrentStreakWorkoutDays >= 1);
         Assert.True(summary.LongestStreakWorkoutDays >= 1);
     }
@@ -322,30 +323,5 @@ public class DemoDataSeederTests : IAsyncLifetime
         // Squat and bench warm-ups are present on the Full Body plan.
         Assert.Contains(sets, s => s.IsWarmup && s.ExerciseName == "Squats");
         Assert.Contains(sets, s => s.IsWarmup && s.ExerciseName == "Bench Press");
-    }
-
-    private static DateOnly GetMondayOfWeek(DateOnly date)
-    {
-        var diff = ((int)date.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
-        return date.AddDays(-diff);
-    }
-
-    private static (DateTime UtcStart, DateTime UtcEndExclusive) GetHeatmapQueryUtcBounds(DateOnly endLocal, int weeks)
-    {
-        weeks = Math.Clamp(weeks, 1, 104);
-        TimeZoneInfo tz = TimeZoneInfo.Local;
-        DateOnly mondayOfEndWeek = GetMondayOfWeek(endLocal);
-        DateOnly gridStartMonday = mondayOfEndWeek.AddDays(-7 * (weeks - 1));
-
-        var startLocalUnspecified = DateTime.SpecifyKind(
-            gridStartMonday.ToDateTime(TimeOnly.MinValue),
-            DateTimeKind.Unspecified);
-        var endExclusiveUnspecified = DateTime.SpecifyKind(
-            endLocal.AddDays(1).ToDateTime(TimeOnly.MinValue),
-            DateTimeKind.Unspecified);
-
-        DateTime utcStart = TimeZoneInfo.ConvertTimeToUtc(startLocalUnspecified, tz);
-        DateTime utcEndExclusive = TimeZoneInfo.ConvertTimeToUtc(endExclusiveUnspecified, tz);
-        return (utcStart, utcEndExclusive);
     }
 }

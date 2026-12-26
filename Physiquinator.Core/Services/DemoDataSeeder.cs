@@ -16,10 +16,6 @@ public sealed class DemoDataSeeder(
     IDemoSeedPreferences preferences,
     TimeProvider time)
 {
-    public const string InitialDemoSeedCompletedKey = PreferenceKeys.DemoDataInitialSeedCompleted;
-    public const string DemoHistorySeedCompletedKey = PreferenceKeys.DemoHistorySeedCompleted;
-    public const string DemoExtrasSeedCompletedKey = PreferenceKeys.DemoExtrasSeedCompleted;
-
     private static readonly IReadOnlyList<DayOfWeek> s_demoScheduleDays =
         [DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday, DayOfWeek.Sunday];
 
@@ -38,13 +34,13 @@ public sealed class DemoDataSeeder(
 
     public async Task<bool> SeedDemoDataIfNeededAsync()
     {
-        if (_preferences.Get(InitialDemoSeedCompletedKey, false))
+        if (_preferences.Get(PreferenceKeys.DemoDataInitialSeedCompleted, false))
             return false;
 
         List<WorkoutPlan> existingPlans = await _planService.GetAllPlansAsync();
         if (existingPlans.Count > 0)
         {
-            _preferences.Set(InitialDemoSeedCompletedKey, true);
+            _preferences.Set(PreferenceKeys.DemoDataInitialSeedCompleted, true);
             return false;
         }
 
@@ -53,7 +49,7 @@ public sealed class DemoDataSeeder(
 
         await SetDemoScheduleIfUnsetAsync();
 
-        _preferences.Set(InitialDemoSeedCompletedKey, true);
+        _preferences.Set(PreferenceKeys.DemoDataInitialSeedCompleted, true);
         return true;
     }
 
@@ -62,46 +58,37 @@ public sealed class DemoDataSeeder(
     /// </summary>
     public async Task<bool> SeedDemoHistoryIfNeededAsync()
     {
-        if (_preferences.Get(DemoHistorySeedCompletedKey, false))
+        if (_preferences.Get(PreferenceKeys.DemoHistorySeedCompleted, false))
             return false;
 
         await _database.EnsureInitializedAsync();
 
         if (await _historyRepository.GetSessionCountAsync() > 0)
         {
-            _preferences.Set(DemoHistorySeedCompletedKey, true);
+            _preferences.Set(PreferenceKeys.DemoHistorySeedCompleted, true);
             return false;
         }
 
         if (!await HasAllDemoPlansAsync())
         {
-            _preferences.Set(DemoHistorySeedCompletedKey, true);
+            _preferences.Set(PreferenceKeys.DemoHistorySeedCompleted, true);
             return false;
         }
 
         DateTime todayUtc = _time.GetUtcNow().UtcDateTime.Date;
-        List<DemoSessionSpec> specs = DemoScheduleGenerator.GenerateDemoSchedule(todayUtc);
+        var (sessions, sets) = BuildDemoHistory(todayUtc);
 
         // The session-count gate above means the tables hold no demo rows, and
         // the whole insert runs in one transaction, so plain bulk inserts are
         // atomic here: a crash rolls everything back and the next launch
         // retries from an empty table. Collect first, write once.
-        var sessions = new List<WorkoutSessionLogEntity>(specs.Count);
-        var sets = new List<WorkoutSetLogEntity>(specs.Count * 24);
-        FrozenDictionary<Guid, string> snapshots = s_planSnapshots.Value;
-        for (var i = 0; i < specs.Count; i++)
-        {
-            DemoSessionSpec spec = specs[i];
-            BuildSession(sessions, sets, i, spec, todayUtc, snapshots[spec.PlanId]);
-        }
-
         await _database.Database.RunInTransactionAsync(conn =>
         {
             conn.InsertAll(sessions, false);
             conn.InsertAll(sets, false);
         }).ConfigureAwait(false);
 
-        _preferences.Set(DemoHistorySeedCompletedKey, true);
+        _preferences.Set(PreferenceKeys.DemoHistorySeedCompleted, true);
         return true;
     }
 
@@ -111,8 +98,8 @@ public sealed class DemoDataSeeder(
     /// </summary>
     public async Task<(bool SeededHistory, bool SeededExtras)> SeedDemoHistoryAndExtrasIfNeededAsync()
     {
-        var needsHistory = !_preferences.Get(DemoHistorySeedCompletedKey, false);
-        var needsExtras = !_preferences.Get(DemoExtrasSeedCompletedKey, false);
+        var needsHistory = !_preferences.Get(PreferenceKeys.DemoHistorySeedCompleted, false);
+        var needsExtras = !_preferences.Get(PreferenceKeys.DemoExtrasSeedCompleted, false);
 
         if (!needsHistory && !needsExtras)
             return (false, false);
@@ -127,21 +114,13 @@ public sealed class DemoDataSeeder(
 
         if (await _historyRepository.GetSessionCountAsync() > 0 || !await HasAllDemoPlansAsync())
         {
-            _preferences.Set(DemoHistorySeedCompletedKey, true);
+            _preferences.Set(PreferenceKeys.DemoHistorySeedCompleted, true);
             var didExtras = await SeedDemoExtrasIfNeededAsync().ConfigureAwait(false);
             return (false, didExtras);
         }
 
         DateTime todayUtc = _time.GetUtcNow().UtcDateTime.Date;
-        List<DemoSessionSpec> specs = DemoScheduleGenerator.GenerateDemoSchedule(todayUtc);
-        var sessions = new List<WorkoutSessionLogEntity>(specs.Count);
-        var sets = new List<WorkoutSetLogEntity>(specs.Count * 24);
-        FrozenDictionary<Guid, string> snapshots = s_planSnapshots.Value;
-        for (var i = 0; i < specs.Count; i++)
-        {
-            DemoSessionSpec spec = specs[i];
-            BuildSession(sessions, sets, i, spec, todayUtc, snapshots[spec.PlanId]);
-        }
+        var (sessions, sets) = BuildDemoHistory(todayUtc);
 
         List<BodyweightLogEntity> entries = DemoScheduleGenerator.GenerateDemoBodyweights(todayUtc);
 
@@ -160,8 +139,8 @@ public sealed class DemoDataSeeder(
             SetProfileBodyweight(entries[^1].BodyweightKg);
         }
 
-        _preferences.Set(DemoHistorySeedCompletedKey, true);
-        _preferences.Set(DemoExtrasSeedCompletedKey, true);
+        _preferences.Set(PreferenceKeys.DemoHistorySeedCompleted, true);
+        _preferences.Set(PreferenceKeys.DemoExtrasSeedCompleted, true);
         return (true, true);
     }
 
@@ -172,14 +151,14 @@ public sealed class DemoDataSeeder(
     /// </summary>
     public async Task<bool> SeedDemoExtrasIfNeededAsync()
     {
-        if (_preferences.Get(DemoExtrasSeedCompletedKey, false))
+        if (_preferences.Get(PreferenceKeys.DemoExtrasSeedCompleted, false))
             return false;
 
         await _database.EnsureInitializedAsync();
 
         if (await _historyRepository.GetBodyweightLogsAsync(1) is { Count: > 0 })
         {
-            _preferences.Set(DemoExtrasSeedCompletedKey, true);
+            _preferences.Set(PreferenceKeys.DemoExtrasSeedCompleted, true);
             return false;
         }
 
@@ -188,7 +167,7 @@ public sealed class DemoDataSeeder(
 
         if (entries.Count == 0)
         {
-            _preferences.Set(DemoExtrasSeedCompletedKey, true);
+            _preferences.Set(PreferenceKeys.DemoExtrasSeedCompleted, true);
             return true;
         }
 
@@ -197,7 +176,7 @@ public sealed class DemoDataSeeder(
 
         SetProfileBodyweight(entries[^1].BodyweightKg);
 
-        _preferences.Set(DemoExtrasSeedCompletedKey, true);
+        _preferences.Set(PreferenceKeys.DemoExtrasSeedCompleted, true);
         return true;
     }
 
@@ -227,6 +206,20 @@ public sealed class DemoDataSeeder(
         }.ToFrozenDictionary();
     }
 
+    private static (List<WorkoutSessionLogEntity> Sessions, List<WorkoutSetLogEntity> Sets) BuildDemoHistory(DateTime todayUtc)
+    {
+        List<DemoSessionSpec> specs = DemoScheduleGenerator.GenerateDemoSchedule(todayUtc);
+        var sessions = new List<WorkoutSessionLogEntity>(specs.Count);
+        var sets = new List<WorkoutSetLogEntity>(specs.Count * 24);
+        FrozenDictionary<Guid, string> snapshots = s_planSnapshots.Value;
+        for (var i = 0; i < specs.Count; i++)
+        {
+            DemoSessionSpec spec = specs[i];
+            BuildSession(sessions, sets, i, spec, todayUtc, snapshots[spec.PlanId]);
+        }
+        return (sessions, sets);
+    }
+
     private static void BuildSession(
         List<WorkoutSessionLogEntity> sessions,
         List<WorkoutSetLogEntity> sets,
@@ -239,9 +232,7 @@ public sealed class DemoDataSeeder(
             .AddDays(-spec.DaysAgo)
             .AddHours(spec.StartHourUtc)
             .AddMinutes(spec.StartMinuteUtc);
-        DateTime? ended = spec.Ended
-            ? started.AddMinutes(spec.DurationMinutes)
-            : (DateTime?)null;
+        DateTime ended = started.AddMinutes(spec.DurationMinutes);
 
         sessions.Add(new WorkoutSessionLogEntity
         {
@@ -254,19 +245,14 @@ public sealed class DemoDataSeeder(
         });
 
         List<WorkoutSetLogEntity> sessionSets;
-        if (!spec.Ended)
-        {
-            var benchKg = DemoSetBuilders.BenchWeightKg(spec.PlanTypeOrdinal, deload: false);
-            sessionSets = DemoSetBuilders.BuildInProgressPushSets(i, started, benchKg);
-        }
-        else if (spec.PlanId == DemoDataIds.PushPlan)
-            sessionSets = DemoSetBuilders.BuildCompletedPushSets(i, started, ended!.Value, spec.PlanTypeOrdinal, spec.IsDeload);
+        if (spec.PlanId == DemoDataIds.PushPlan)
+            sessionSets = DemoSetBuilders.BuildCompletedPushSets(i, started, ended, spec.PlanTypeOrdinal, spec.IsDeload);
         else if (spec.PlanId == DemoDataIds.PullPlan)
-            sessionSets = DemoSetBuilders.BuildCompletedPullSets(i, started, ended!.Value, spec.PlanTypeOrdinal, spec.IsDeload);
+            sessionSets = DemoSetBuilders.BuildCompletedPullSets(i, started, ended, spec.PlanTypeOrdinal, spec.IsDeload);
         else if (spec.PlanId == DemoDataIds.LegPlan)
-            sessionSets = DemoSetBuilders.BuildCompletedLegSets(i, started, ended!.Value, spec.PlanTypeOrdinal, spec.IsDeload);
+            sessionSets = DemoSetBuilders.BuildCompletedLegSets(i, started, ended, spec.PlanTypeOrdinal, spec.IsDeload);
         else
-            sessionSets = DemoSetBuilders.BuildCompletedFullBodySets(i, started, ended!.Value, spec.PlanTypeOrdinal, spec.IsDeload);
+            sessionSets = DemoSetBuilders.BuildCompletedFullBodySets(i, started, ended, spec.PlanTypeOrdinal, spec.IsDeload);
 
         sets.AddRange(sessionSets);
     }

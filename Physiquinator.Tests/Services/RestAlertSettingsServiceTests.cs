@@ -12,12 +12,11 @@ public class RestAlertSettingsServiceTests
     private static (RestAlertSettingsService Settings, InMemoryPreferences Preferences) CreateSettings()
     {
         var preferences = new InMemoryPreferences();
-        var dbPath = Path.Combine(Path.GetTempPath(), $"physiq-settings-test-{Guid.NewGuid():N}.db3");
         var userProfileService = new UserProfileService(
-            new AppDatabase(dbPath),
+            new AppDatabase(":memory:"),
             new WorkoutSessionService(TimeProvider.System),
             preferences,
-            new TempDbPathProvider(dbPath),
+            new TempDbPathProvider(":memory:"),
             TimeProvider.System);
 
         var services = new ServiceCollection();
@@ -26,21 +25,6 @@ public class RestAlertSettingsServiceTests
 
         var settings = new RestAlertSettingsService(preferences, userProfileService, provider);
         return (settings, preferences);
-    }
-
-    private sealed class NoopNotificationService : INotificationService
-    {
-        public bool SupportsNotifications => false;
-        public bool SupportsOverlay => false;
-        public bool HasOverlayPermission() => false;
-        public Task EnsurePermissionAsync() => Task.CompletedTask;
-        public Task RequestOverlayPermissionAsync() => Task.CompletedTask;
-        public void CancelAllRestNotifications() { }
-        public Task ShowWorkoutTimerUiAsync(WorkoutTimerState state) => Task.CompletedTask;
-        public Task HideWorkoutTimerUiAsync() => Task.CompletedTask;
-        public Task ScheduleRestEndAlarmAsync(DateTime restEndsAtUtc, string title, string description) => Task.CompletedTask;
-        public Task CancelRestEndAlarmAsync() => Task.CompletedTask;
-        public Task ShowRestCompleteNowAsync(string description) => Task.CompletedTask;
     }
 
     [Fact]

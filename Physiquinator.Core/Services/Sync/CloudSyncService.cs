@@ -49,7 +49,6 @@ public sealed class CloudSyncService : IDisposable
     private readonly ISyncConnectivityMonitor? _connectivityMonitor;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
     private readonly Lock _debounceLock = new();
-    private readonly Dictionary<Guid, string> _cachedFileIds = [];
 
     private CancellationTokenSource? _debounceCts;
     private bool _wasWorkoutActive;
@@ -105,8 +104,6 @@ public sealed class CloudSyncService : IDisposable
     public bool AutoSyncEnabled => _preferences.Get(PreferenceKeys.CloudSyncAutoEnabled, true);
 
     public bool HasPendingSync => _hasPendingSync;
-
-    public bool IsOnline => _connectivityMonitor?.IsOnline ?? true;
 
     public string ActiveProfileName => _userProfileService?.GetActiveProfile().Name ?? string.Empty;
 
@@ -201,7 +198,6 @@ public sealed class CloudSyncService : IDisposable
 
             _preferences.Set(PreferenceKeys.CloudSyncEnabled, true);
             _preferences.Set(PreferenceKeys.CloudSyncAccountEmail, email);
-            _cachedFileIds.Clear();
 
             return await SyncNowAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -240,7 +236,6 @@ public sealed class CloudSyncService : IDisposable
             _preferences.Set(PreferenceKeys.CloudSyncLastHash, string.Empty);
             _preferences.Set(ProfileKey(PreferenceKeys.CloudSyncLastHash, profileId), string.Empty);
             _preferences.Set(ProfileKey(PreferenceKeys.CloudSyncLastRemoteMd5, profileId), string.Empty);
-            _cachedFileIds.Clear();
             _hasPendingSync = false;
             LastError = null;
             LastSyncSummary = null;
@@ -384,7 +379,6 @@ public sealed class CloudSyncService : IDisposable
         {
             var primary = files[0];
             canonicalFileId = primary.FileId;
-            _cachedFileIds[profileId] = canonicalFileId;
 
             if (files.Count > 1)
             {
@@ -459,6 +453,36 @@ public sealed class CloudSyncService : IDisposable
                 ? !string.Equals(localHash, lastHash, StringComparison.Ordinal)
                 : !string.Equals(localHash, remoteHash, StringComparison.Ordinal));
 
+        if (needsUpload && skippedDownloadByMd5 && canonicalFileId is not null)
+        {
+            // The md5 fast path skipped the download, so no ETag was captured.
+            // Fetch the current file before pushing so a concurrent remote edit
+            // surfaces as a conflict instead of being silently overwritten.
+            var current = await _driveClient.DownloadFileByIdAsync(
+                accessToken, canonicalFileId, cancellationToken).ConfigureAwait(false);
+            if (current is null)
+            {
+                canonicalFileId = null;
+            }
+            else
+            {
+                remoteETag = current.ETag;
+                if (!string.IsNullOrWhiteSpace(current.Content))
+                {
+                    var currentHash = ComputeHash(current.Content);
+                    if (!string.Equals(currentHash, lastHash, StringComparison.Ordinal))
+                    {
+                        await _backupRestore.MergeAllDataAsync(current.Content).ConfigureAwait(false);
+                        pulledChanges = true;
+                        localJson = await _backupRestore.ExportSyncSnapshotAsync().ConfigureAwait(false);
+                        localHash = ComputeHash(localJson);
+                    }
+                    remoteHash = currentHash;
+                    needsUpload = !string.Equals(localHash, remoteHash, StringComparison.Ordinal);
+                }
+            }
+        }
+
         if (needsUpload)
         {
             var uploaded = await _driveClient.UploadFileAsync(
@@ -469,10 +493,6 @@ public sealed class CloudSyncService : IDisposable
                 compress: true,
                 expectedETag: remoteETag,
                 cancellationToken).ConfigureAwait(false);
-
-            canonicalFileId = uploaded.FileId;
-            if (!string.IsNullOrWhiteSpace(canonicalFileId))
-                _cachedFileIds[profileId] = canonicalFileId;
 
             if (!string.IsNullOrWhiteSpace(uploaded.Md5Checksum))
                 _preferences.Set(md5Key, uploaded.Md5Checksum);

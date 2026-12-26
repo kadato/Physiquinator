@@ -18,8 +18,6 @@ public sealed class AppInitializationService(
 
     public bool IsReady { get; private set; }
 
-    public bool ShowSetupOverlay { get; private set; }
-
     /// <summary>Status line shown on the splash screen while seeding runs. Null otherwise.</summary>
     public string? StatusMessage { get; private set; }
 
@@ -57,7 +55,6 @@ public sealed class AppInitializationService(
 
                 if (didSeedPlans)
                 {
-                    ShowSetupOverlay = true;
                     StatusMessage = "Preparing demo data...";
                     NotifyProgress();
                 }
@@ -69,7 +66,6 @@ public sealed class AppInitializationService(
                     // Set flag to show onboarding modal explaining that demo data was seeded
                     preferences.Set(PreferenceKeys.ShowFirstTimeSeedModal, true);
 
-                    ShowSetupOverlay = false;
                     StatusMessage = null;
                     NotifyProgress();
                 }

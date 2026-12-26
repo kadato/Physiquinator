@@ -116,7 +116,7 @@ public sealed class WorkoutScheduleService(
     }
 
     /// <summary>Scheduled training days for Today. Empty when no schedule is configured.</summary>
-    public IReadOnlySet<DayOfWeek> Days => GetScheduleForDate(DateOnly.FromDateTime(DateTime.Today));
+    public IReadOnlySet<DayOfWeek> Days => GetScheduleForDate(DateOnly.FromDateTime(_time.GetLocalNow().LocalDateTime));
 
     public bool IsSet => Days.Count > 0;
 
@@ -128,6 +128,7 @@ public sealed class WorkoutScheduleService(
         foreach (DayOfWeek day in days)
             mask |= 1 << (int)day;
 
+        var insertedInitial = false;
         await _lock.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -136,16 +137,13 @@ public sealed class WorkoutScheduleService(
                 var entity = new WorkoutScheduleHistoryEntity
                 {
                     DaysBitmask = mask,
-                    EffectiveFrom = "0001-01-01"
+                    EffectiveFrom = "0001-01-01",
+                    UpdatedAtUtc = _time.GetUtcNow().UtcDateTime
                 };
                 await database.Database.InsertAsync(entity).ConfigureAwait(false);
                 _cache = [.. _cache, entity];
                 RebuildEntries();
-
-                // Sync with preferences for legacy fallback compatibility
-                preferences.Set(PreferenceKey, mask.ToString(CultureInfo.InvariantCulture));
-                Changed?.Invoke();
-                return;
+                insertedInitial = true;
             }
         }
         finally
@@ -153,9 +151,15 @@ public sealed class WorkoutScheduleService(
             _lock.Release();
         }
 
+        if (insertedInitial)
+        {
+            NotifyScheduleChanged();
+            return;
+        }
+
         // A schedule already exists, so record the change from today and leave
         // earlier dates on the old schedule.
-        await SetDaysAsync(days, DateOnly.FromDateTime(DateTime.Today)).ConfigureAwait(false);
+        await SetDaysAsync(days, DateOnly.FromDateTime(_time.GetLocalNow().LocalDateTime)).ConfigureAwait(false);
     }
 
     public async Task SetDaysAsync(IEnumerable<DayOfWeek> days, DateOnly effectiveFrom)
@@ -193,15 +197,17 @@ public sealed class WorkoutScheduleService(
                 _cache = [.. _cache.OrderBy(x => x.EffectiveFrom)];
                 RebuildEntries();
             }
-
-            // Sync with preferences for legacy fallback compatibility
-            preferences.Set(PreferenceKey, mask.ToString(CultureInfo.InvariantCulture));
         }
         finally
         {
             _lock.Release();
         }
 
+        NotifyScheduleChanged();
+    }
+
+    private void NotifyScheduleChanged()
+    {
         Changed?.Invoke();
         _changeNotifier?.NotifyDataChanged();
     }

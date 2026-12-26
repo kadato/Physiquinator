@@ -9,7 +9,6 @@ public static class AppRoutes
     public const string PlanEditor = "/plan";
     public const string Bodyweight = "/history/bodyweight";
     public const string Ai = "/ai";
-    public const string Privacy = "/privacy";
 
     /// <summary>Base-relative route prefix for the active workout page (no leading slash).</summary>
     public const string WorkoutRoutePrefix = "workout/";
@@ -31,10 +30,10 @@ public static class AppRoutes
     public static string HistorySession(string sessionId) =>
         $"/history/{Uri.EscapeDataString(sessionId)}";
 
-    public static string HistorySession(string sessionId, string? historyQuery, string? fromHistoryQuery = null)
+    public static string HistorySession(string sessionId, string? historyQuery)
     {
         var baseUrl = HistorySession(sessionId);
-        var normalized = NormalizeHistoryQuery(historyQuery ?? fromHistoryQuery);
+        var normalized = NormalizeHistoryQuery(historyQuery);
         return string.IsNullOrWhiteSpace(normalized) ? baseUrl : $"{baseUrl}?hq={Uri.EscapeDataString(normalized)}";
     }
 

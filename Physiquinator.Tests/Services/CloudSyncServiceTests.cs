@@ -485,7 +485,7 @@ public sealed class CloudSyncServiceTests : IAsyncLifetime
             var historyService = new WorkoutHistoryService(historyRepo);
 
             var sessionService = new WorkoutSessionService(clock);
-            var dbPathProvider = new LambdaDbPathProvider(_ => dbPath);
+            var dbPathProvider = new TempDbPathProvider(dbPath);
             var profileService = new UserProfileService(db, sessionService, prefs, dbPathProvider, clock);
             var scheduleService = new WorkoutScheduleService(prefs, profileService, db, clock, notifier);
 
@@ -706,10 +706,5 @@ public sealed class CloudSyncServiceTests : IAsyncLifetime
 
         private static string ComputeMd5(byte[] bytes) =>
             Convert.ToHexString(MD5.HashData(bytes)).ToLowerInvariant();
-    }
-
-    private sealed class LambdaDbPathProvider(Func<Guid, string> getPath) : IDatabasePathProvider
-    {
-        public string GetDatabasePath(Guid profileId) => getPath(profileId);
     }
 }

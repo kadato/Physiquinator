@@ -18,23 +18,12 @@ public sealed class RestAlertSettingsService(
 
     private INotificationService Notifications => _notifications ??= serviceProvider.GetRequiredService<INotificationService>();
 
-    private string PreferenceKey
-    {
-        get
-        {
-            UserProfile activeProfile = userProfileService.GetActiveProfile();
-            return ProfilePreferenceKeys.For(PreferenceKeys.RestAlertsEnabled, activeProfile);
-        }
-    }
+    private string ProfileKey(string baseKey) =>
+        ProfilePreferenceKeys.For(baseKey, userProfileService.GetActiveProfile());
 
-    private string SoundVibrationPreferenceKey
-    {
-        get
-        {
-            UserProfile activeProfile = userProfileService.GetActiveProfile();
-            return ProfilePreferenceKeys.For(PreferenceKeys.RestNotifSoundVibration, activeProfile);
-        }
-    }
+    private string PreferenceKey => ProfileKey(PreferenceKeys.RestAlertsEnabled);
+
+    private string SoundVibrationPreferenceKey => ProfileKey(PreferenceKeys.RestNotifSoundVibration);
 
     /// <summary>When false, no rest-end notification or alarm is posted.</summary>
     public bool Enabled => preferences.Get(PreferenceKey, true);
@@ -60,19 +49,12 @@ public sealed class RestAlertSettingsService(
         Changed?.Invoke();
     }
 
-    /// <summary>Seconds added by the + button on the rest timer (clamped to 5-300).</summary>
+    /// <summary>Default seconds added by the + button on the rest timer.</summary>
     public const int DefaultAddTimeSeconds = 30;
     private const int MinAddTimeSeconds = 5;
     private const int MaxAddTimeSeconds = 300;
 
-    private string AddTimePreferenceKey
-    {
-        get
-        {
-            UserProfile activeProfile = userProfileService.GetActiveProfile();
-            return ProfilePreferenceKeys.For(PreferenceKeys.RestAddTimeSeconds, activeProfile);
-        }
-    }
+    private string AddTimePreferenceKey => ProfileKey(PreferenceKeys.RestAddTimeSeconds);
 
     /// <summary>Seconds added by the + button on the rest timer (clamped to 5-300).</summary>
     public int AddTimeSeconds
@@ -94,14 +76,7 @@ public sealed class RestAlertSettingsService(
         Changed?.Invoke();
     }
 
-    private string WakeLockModePreferenceKey
-    {
-        get
-        {
-            UserProfile activeProfile = userProfileService.GetActiveProfile();
-            return ProfilePreferenceKeys.For(PreferenceKeys.WorkoutWakeLockMode, activeProfile);
-        }
-    }
+    private string WakeLockModePreferenceKey => ProfileKey(PreferenceKeys.WorkoutWakeLockMode);
 
     /// <summary>Screen wake lock mode during workouts. Defaults to RestOnly, which stays active only during the rest countdown.</summary>
     public WorkoutWakeLockMode WakeLockMode

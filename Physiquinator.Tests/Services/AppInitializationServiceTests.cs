@@ -61,7 +61,6 @@ public class AppInitializationServiceTests : IAsyncLifetime
         await sut.EnsureInitializedAsync();
 
         Assert.True(sut.IsReady);
-        Assert.False(sut.ShowSetupOverlay);
         Assert.Equal(planCountBefore, (await _planService.GetAllPlansAsync()).Count);
         Assert.Equal(sessionCountBefore, await _historyRepo.GetSessionCountAsync());
         Assert.Equal(1, _theme.InitializeCallCount);
@@ -74,7 +73,6 @@ public class AppInitializationServiceTests : IAsyncLifetime
         await sut.EnsureInitializedAsync();
 
         Assert.True(sut.IsReady);
-        Assert.False(sut.ShowSetupOverlay);
         Assert.Equal(1, _theme.InitializeCallCount);
         Assert.Equal(4, (await _planService.GetAllPlansAsync()).Count);
         Assert.InRange(await _historyRepo.GetSessionCountAsync(), 100, 120);
@@ -89,7 +87,6 @@ public class AppInitializationServiceTests : IAsyncLifetime
         await sut.EnsureInitializedAsync();
 
         Assert.True(sut.IsReady);
-        Assert.False(sut.ShowSetupOverlay);
         Assert.Equal(1, _theme.InitializeCallCount);
         Assert.Empty(await _planService.GetAllPlansAsync());
         Assert.Equal(0, await _historyRepo.GetSessionCountAsync());

@@ -67,7 +67,7 @@ public sealed class LocalAutoBackupService(
 
     /// <summary>
     /// Reads the destination snapshot if present and, when its hash differs from the last
-    /// known local snapshot, merges it into the active profile via <see cref="BackupRestoreService.ImportAllDataAsync"/>.
+    /// known local snapshot, merges it into the active profile via <see cref="BackupRestoreService.MergeAllDataAsync"/>.
     /// </summary>
     public async Task<AllDataImportResult?> SyncFromDestinationIfNewerAsync(CancellationToken cancellationToken = default)
     {

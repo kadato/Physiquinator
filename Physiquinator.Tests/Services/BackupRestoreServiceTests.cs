@@ -33,7 +33,7 @@ public sealed class BackupRestoreServiceTests : IAsyncLifetime
         _historyService = new WorkoutHistoryService(_historyRepo);
 
         // Minimal UserProfileService stub: DemoProfileId, no actual DB path needed for tests.
-        var dbPathProvider = new LambdaDatabasePathProvider(_ => ":memory:");
+        var dbPathProvider = new TempDbPathProvider(":memory:");
         _profileService = new UserProfileService(_db, new WorkoutSessionService(TimeProvider.System), _prefs, dbPathProvider, TimeProvider.System);
 
         _scheduleService = new WorkoutScheduleService(_prefs, _profileService, _db);
@@ -314,7 +314,7 @@ public sealed class BackupRestoreServiceTests : IAsyncLifetime
     public async Task ExportAllData_ThenImportAllData_TypeStrictPreferences_DoesNotThrowCastException()
     {
         var strictPrefs = new TypeStrictPreferences();
-        var dbPathProvider = new LambdaDatabasePathProvider(_ => ":memory:");
+        var dbPathProvider = new TempDbPathProvider(":memory:");
         var profileService = new UserProfileService(_db, new WorkoutSessionService(TimeProvider.System), strictPrefs, dbPathProvider, TimeProvider.System);
         var scheduleService = new WorkoutScheduleService(strictPrefs, profileService, _db);
         var sut = new BackupRestoreService(
@@ -355,11 +355,6 @@ public sealed class BackupRestoreServiceTests : IAsyncLifetime
 // ---------------------------------------------------------------------------
 //  Minimal stub needed by UserProfileService constructor in tests
 // ---------------------------------------------------------------------------
-
-file sealed class LambdaDatabasePathProvider(Func<Guid, string> getPath) : IDatabasePathProvider
-{
-    public string GetDatabasePath(Guid profileId) => getPath(profileId);
-}
 
 /// <summary>
 /// Simulates Android SharedPreferences type strictness: reading a key with the

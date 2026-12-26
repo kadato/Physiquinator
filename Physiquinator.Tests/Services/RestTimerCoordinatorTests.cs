@@ -21,8 +21,6 @@ public class RestTimerCoordinatorTests
 
         public List<string> ScheduledAlarmDescriptions { get; } = [];
 
-        public List<string> CompleteDescriptions { get; } = [];
-
         public int HideUiCalls { get; private set; }
 
         public int CancelAlarmCalls { get; private set; }
@@ -46,7 +44,6 @@ public class RestTimerCoordinatorTests
         public Task ShowRestCompleteNowAsync(string description)
         {
             ShowCompleteCalls++;
-            CompleteDescriptions.Add(description);
             return Task.CompletedTask;
         }
 
@@ -108,16 +105,13 @@ public class RestTimerCoordinatorTests
         return new RestAlertSettingsService(preferences, CreateUserProfileService(preferences), provider);
     }
 
-    private static UserProfileService CreateUserProfileService(InMemoryPreferences preferences)
-    {
-        var dbPath = Path.Combine(Path.GetTempPath(), $"physiq-coord-test-{Guid.NewGuid():N}.db3");
-        return new UserProfileService(
-            new AppDatabase(dbPath),
+    private static UserProfileService CreateUserProfileService(InMemoryPreferences preferences) =>
+        new(
+            new AppDatabase(":memory:"),
             new WorkoutSessionService(TimeProvider.System),
             preferences,
-            new TempDbPathProvider(dbPath),
+            new TempDbPathProvider(":memory:"),
             TimeProvider.System);
-    }
 
     private static WorkoutPlan SamplePlan() => new()
     {

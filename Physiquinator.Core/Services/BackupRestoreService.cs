@@ -166,7 +166,7 @@ public sealed class BackupRestoreService(
         {
             ProfileId = activeId,
             Plans = await planService.GetAllPlansAsync(),
-            History = await BuildHistoryBackupAsync(),
+            History = await historyService.CreateSnapshotAsync(),
             Schedules = await GetScheduleHistoryAsync(),
             Tombstones = await GetTombstonesAsync(),
             Preferences = prefs,
@@ -197,15 +197,6 @@ public sealed class BackupRestoreService(
             .ToListAsync();
     }
 
-    private async Task<WorkoutHistoryBackup> BuildHistoryBackupAsync()
-    {
-        // Reuse the existing repository-level snapshot which includes sessions,
-        // set logs, and all bodyweight entries. It is returned as an object, so a
-        // large history does not pass through JSON and hold a second full copy
-        // in memory.
-        return await historyService.CreateSnapshotAsync();
-    }
-
     private async Task<List<WorkoutScheduleHistoryEntity>> GetScheduleHistoryAsync()
     {
         await database.EnsureInitializedAsync();
@@ -223,7 +214,7 @@ public sealed class BackupRestoreService(
         Guid activeId,
         bool excludeSyncLocal)
     {
-        var allCurrent = ReadAllPreferencesForProfile(activeId, excludeSyncLocal: false);
+        var allCurrent = ReadAllPreferencesForProfile(activeId);
         var (_, allTimestamps) = ReconcileLocalPreferenceTimestamps(activeId, allCurrent);
 
         if (!excludeSyncLocal)
@@ -304,15 +295,12 @@ public sealed class BackupRestoreService(
         }
     }
 
-    private Dictionary<string, string> ReadAllPreferencesForProfile(Guid activeId, bool excludeSyncLocal = false)
+    private Dictionary<string, string> ReadAllPreferencesForProfile(Guid activeId)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
 
         foreach (var baseKey in KnownPreferenceBaseKeys)
         {
-            if (excludeSyncLocal && s_syncExcludedKeys.Contains(baseKey))
-                continue;
-
             var key = KeyFor(baseKey, activeId);
             var isBoolean = s_booleanKeys.Contains(baseKey);
             var value = TryReadPreference(key, isBoolean);
@@ -360,7 +348,7 @@ public sealed class BackupRestoreService(
         var plansImported = await ImportPlansAsync(backup);
         var (sessions, sets) = await ImportHistoryAsync(backup);
         var schedulesImported = await ImportSchedulesAsync(backup);
-        var prefsImported = ImportPreferences(backup, excludeSyncLocal: false);
+        var prefsImported = ImportPreferences(backup);
         statsService?.InvalidateCache();
 
         return new AllDataImportResult(plansImported, sessions, sets, schedulesImported, prefsImported);
@@ -850,14 +838,14 @@ public sealed class BackupRestoreService(
 
                 if (existing is not null)
                 {
-                    if (existing.UpdatedAtUtc != default && entry.UpdatedAtUtc != default && existing.UpdatedAtUtc >= entry.UpdatedAtUtc)
+                    if (existing.UpdatedAtUtc != default && (entry.UpdatedAtUtc == default || existing.UpdatedAtUtc >= entry.UpdatedAtUtc))
                         continue;
 
                     if (existing.DaysBitmask == entry.DaysBitmask)
                         continue;
 
                     existing.DaysBitmask = entry.DaysBitmask;
-                    existing.UpdatedAtUtc = entry.UpdatedAtUtc == default ? DateTime.UtcNow : entry.UpdatedAtUtc;
+                    existing.UpdatedAtUtc = entry.UpdatedAtUtc == default ? _timeProvider.GetUtcNow().UtcDateTime : entry.UpdatedAtUtc;
                     conn.Update(existing);
                 }
                 else
@@ -897,7 +885,7 @@ public sealed class BackupRestoreService(
             return 0;
 
         Guid activeId = userProfileService.GetActiveProfile().Id;
-        var currentValues = ReadAllPreferencesForProfile(activeId, excludeSyncLocal: false);
+        var currentValues = ReadAllPreferencesForProfile(activeId);
         var (snapshot, localTimestamps) = ReconcileLocalPreferenceTimestamps(activeId, currentValues);
 
         var knownSet = new HashSet<string>(KnownPreferenceBaseKeys, StringComparer.Ordinal);
@@ -1042,7 +1030,7 @@ public sealed class BackupRestoreService(
         {
             foreach (var entry in backup.Schedules)
             {
-                if (string.IsNullOrWhiteSpace(entry.EffectiveFrom)) continue;
+                if (entry is null || string.IsNullOrWhiteSpace(entry.EffectiveFrom)) continue;
 
                 var existing = conn
                     .Table<WorkoutScheduleHistoryEntity>()
@@ -1051,6 +1039,9 @@ public sealed class BackupRestoreService(
                 if (existing is not null)
                 {
                     existing.DaysBitmask = entry.DaysBitmask;
+                    existing.UpdatedAtUtc = entry.UpdatedAtUtc != default
+                        ? entry.UpdatedAtUtc
+                        : _timeProvider.GetUtcNow().UtcDateTime;
                     conn.Update(existing);
                 }
                 else
@@ -1068,7 +1059,7 @@ public sealed class BackupRestoreService(
         return count;
     }
 
-    private int ImportPreferences(AllDataBackup backup, bool excludeSyncLocal = false)
+    private int ImportPreferences(AllDataBackup backup)
     {
         if (backup.Preferences is not { Count: > 0 })
             return 0;
@@ -1080,7 +1071,6 @@ public sealed class BackupRestoreService(
         foreach (var (baseKey, value) in backup.Preferences)
         {
             if (!knownSet.Contains(baseKey)) continue; // forward-compat: ignore unknown keys
-            if (excludeSyncLocal && s_syncExcludedKeys.Contains(baseKey)) continue;
 
             var storageKey = KeyFor(baseKey, activeId);
             if (s_booleanKeys.Contains(baseKey) && bool.TryParse(value, out var boolValue))

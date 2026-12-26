@@ -29,7 +29,7 @@ public sealed class LocalAutoBackupServiceTests : IAsyncLifetime
         _planService = new WorkoutPlanService(_planRepo);
         _historyService = new WorkoutHistoryService(historyRepo);
 
-        var dbPathProvider = new LambdaDatabasePathProvider(_ => ":memory:");
+        var dbPathProvider = new TempDbPathProvider(":memory:");
         var profileService = new UserProfileService(_db, new WorkoutSessionService(TimeProvider.System), _prefs, dbPathProvider, TimeProvider.System);
         var scheduleService = new WorkoutScheduleService(_prefs, profileService, _db);
 
@@ -152,9 +152,4 @@ public sealed class LocalAutoBackupServiceTests : IAsyncLifetime
         public Task<BackupSnapshot?> ReadAsync(string fileName, CancellationToken cancellationToken = default) =>
             Task.FromResult(_files.GetValueOrDefault(fileName));
     }
-}
-
-file sealed class LambdaDatabasePathProvider(Func<Guid, string> getPath) : IDatabasePathProvider
-{
-    public string GetDatabasePath(Guid profileId) => getPath(profileId);
 }

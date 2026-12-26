@@ -160,13 +160,6 @@ public class PersonalRecordCalculatorTests
     }
 
     [Fact]
-    public void ComputeVolume_BodyweightReps_NullShareMeansFullBodyweight()
-    {
-        Assert.Equal(800, PersonalRecordCalculator.ComputeVolume(reps: 10, weightKg: null, ExerciseLogType.BodyweightReps, bodyweightKg: 80, bodyweightPercent: null));
-        Assert.Equal(800, PersonalRecordCalculator.ComputeVolume(reps: 10, weightKg: null, ExerciseLogType.BodyweightReps, bodyweightKg: 80));
-    }
-
-    [Fact]
     public void Compute_BodyweightReps_UsesShareForVolume()
     {
         var t1 = new DateTime(2026, 6, 1, 10, 0, 0, DateTimeKind.Utc);

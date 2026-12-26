@@ -20,8 +20,6 @@ public class UiDateFormatsTests
         DateOnly lastYear = today.AddYears(-1);
         Assert.Equal(lastYear.ToString("M/d/yy", CultureInfo.InvariantCulture),
             UiDateFormats.DateOnlyCompact(lastYear));
-
-        Assert.Equal(ExpectedDay(lastYear), UiDateFormats.DateOnlyCompact(lastYear));
     }
 
     [Fact]

@@ -67,7 +67,7 @@ public class ServiceContainerTests
         // (MauiProgram / Web Program), plus IJSRuntime that the hosts get from
         // the Blazor framework.
         services.AddSingleton<INotificationService, NoopNotificationService>();
-        services.AddSingleton<IVibrationService>(new NoopVibration());
+        services.AddSingleton<IVibrationService>(new NoopVibrationService());
         services.AddSingleton<IFileTransferService>(new NoopFileTransferService());
         services.AddSingleton<IJSRuntime>(new NoopJSRuntime());
         return services.BuildServiceProvider();

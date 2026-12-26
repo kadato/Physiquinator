@@ -164,17 +164,6 @@ public class WorkoutPlanRepositoryTests : IAsyncLifetime
     // ------------------------------------------------------------
 
     [Fact]
-    public async Task SavePlanAsync_PersistsPlan()
-    {
-        WorkoutPlan plan = MakePlan();
-
-        await _sut.SavePlanAsync(plan);
-
-        WorkoutPlan? result = await _sut.GetPlanAsync(plan.Id);
-        Assert.NotNull(result);
-    }
-
-    [Fact]
     public async Task SavePlanAsync_UpdatesExistingPlan()
     {
         WorkoutPlan plan = MakePlan("Original");

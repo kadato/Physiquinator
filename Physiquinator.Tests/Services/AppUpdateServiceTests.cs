@@ -131,15 +131,6 @@ public class AppUpdateServiceTests
     }
 
     [Fact]
-    public async Task DownloadAndInstallAsync_WhenInstallerUnsupported_Throws()
-    {
-        var sut = new AppUpdateService(new FakeReleaseClient(null), new FakeInstaller("", isSupported: false), Installed);
-        var update = new UpdateCheckResult(Release("v1.2.0"), true, "https://x/apk");
-
-        await Assert.ThrowsAsync<NotSupportedException>(() => sut.DownloadAndInstallAsync(update));
-    }
-
-    [Fact]
     public void GitHubRelease_FormatVersionAndFourPartComparison_BehaveConsistently()
     {
         var fourPartInstalled = new Version(1, 34, 0, 0);

@@ -11,7 +11,7 @@ internal static class WebViewLogger
             {
                 androidWebView.SetWebChromeClient(new LoggingWebChromeClient());
             }
-            catch (Exception ex) when (ex is not System.Threading.ThreadAbortException)
+            catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"WebViewLogger: Failed to attach chrome client: {ex}");
             }

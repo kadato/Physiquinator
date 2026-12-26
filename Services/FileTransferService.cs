@@ -5,7 +5,7 @@ namespace Physiquinator.Services;
 /// <summary>JSON file export (share sheet) and import (file picker) helpers for plans and history backups.</summary>
 public sealed class FileTransferService : IFileTransferService
 {
-    private static readonly PlatformFileTypes JsonFileTypes = new()
+    private static readonly Dictionary<DevicePlatform, IEnumerable<string>> JsonFileTypes = new()
     {
         { DevicePlatform.iOS, (string[])["public.json"] },
         { DevicePlatform.Android, (string[])["application/json"] },
@@ -58,6 +58,4 @@ public sealed class FileTransferService : IFileTransferService
         using var reader = new StreamReader(stream);
         return await reader.ReadToEndAsync();
     }
-
-    private sealed class PlatformFileTypes : Dictionary<DevicePlatform, IEnumerable<string>> { }
 }

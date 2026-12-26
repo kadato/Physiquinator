@@ -251,22 +251,27 @@ public sealed class MauiAppUpdateInstaller : IAppUpdateInstaller
         EnsureWritable(exeDir, zipPath);
 
         var updaterPath = Path.Combine(updateRoot, "update.cmd");
-        File.WriteAllText(updaterPath, BuildUpdaterScript(exeDir, appExe), System.Text.Encoding.ASCII);
+        File.WriteAllText(updaterPath, BuildUpdaterScript());
 
-        Process.Start(new ProcessStartInfo
+        var startInfo = new ProcessStartInfo
         {
             FileName = updaterPath,
             WorkingDirectory = updateRoot,
             UseShellExecute = false,
             CreateNoWindow = true
-        });
+        };
+        // Paths travel through the environment so update.cmd stays ASCII-only and
+        // cmd never mis-decodes non-ASCII characters under the active code page.
+        startInfo.Environment["PHYSIQUINATOR_UPDATE_DIR"] = exeDir;
+        startInfo.Environment["PHYSIQUINATOR_APP_EXE"] = appExe;
+        Process.Start(startInfo);
 
         Microsoft.Maui.Controls.Application.Current?.Quit();
     }
 
-    private static string BuildUpdaterScript(string exeDir, string appExe)
+    private static string BuildUpdaterScript()
     {
-        return $"""
+        return """
             @echo off
             setlocal
             cd /d "%~dp0"
@@ -276,11 +281,11 @@ public sealed class MauiAppUpdateInstaller : IAppUpdateInstaller
               timeout /t 1 /nobreak >nul
               goto wait
             )
-            robocopy "%~dp0staging" "{exeDir}" /E /IS /IT /R:2 /W:2 /NFL /NDL /NJH /NJS >nul
+            robocopy "%~dp0staging" "%PHYSIQUINATOR_UPDATE_DIR%" /E /IS /IT /R:2 /W:2 /NFL /NDL /NJH /NJS >nul
             if errorlevel 8 goto done
             rmdir /s /q "%~dp0staging"
             :done
-            start "" "{appExe}"
+            start "" "%PHYSIQUINATOR_APP_EXE%"
             exit /b 0
             """;
     }

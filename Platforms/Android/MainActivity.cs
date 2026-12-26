@@ -49,6 +49,7 @@ public class MainActivity : MauiAppCompatActivity
 
     private bool _backGuardPending;
     private WeakReference<WebView>? _cachedWebView;
+    private ForegroundTracker? _foregroundTracker;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -138,7 +139,18 @@ public class MainActivity : MauiAppCompatActivity
 
         // Tracks foreground state without overriding activity lifecycle
         // methods, which can interfere with MAUI's fragment setup.
-        Application?.RegisterActivityLifecycleCallbacks(new ForegroundTracker());
+        _foregroundTracker = new ForegroundTracker();
+        Application?.RegisterActivityLifecycleCallbacks(_foregroundTracker);
+    }
+
+    protected override void OnDestroy()
+    {
+        if (_foregroundTracker != null)
+        {
+            Application?.UnregisterActivityLifecycleCallbacks(_foregroundTracker);
+            _foregroundTracker = null;
+        }
+        base.OnDestroy();
     }
 
     /// <summary>

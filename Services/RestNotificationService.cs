@@ -21,7 +21,6 @@ public sealed class RestNotificationService(
 
     public const int ScheduledRestNotificationId = 9001;
     public const int ImmediateRestCompleteNotificationId = 9002;
-    public const int OngoingRestNotificationId = 9101;
 
     public const string AndroidChannelId = "physiquinator_rest";
 
@@ -45,23 +44,14 @@ public sealed class RestNotificationService(
     }
 
     // The floating rest-timer bubble is Android-only. Android registers
-    // AndroidRestNotificationService, so this implementation only reports the
-    // overlay as available on platforms that could host one.
+    // AndroidRestNotificationService for it.
     public bool SupportsNotifications => IsSupportedPlatform;
 
     public bool SupportsOverlay => false;
 
-    public bool HasOverlayPermission() => IsSupportedPlatform;
+    public bool HasOverlayPermission() => false;
 
-    public Task RequestOverlayPermissionAsync()
-    {
-        if (!IsSupportedPlatform)
-            return Task.CompletedTask;
-
-        // Nothing to grant here: the Android implementation registers its own
-        // overlay permission flow.
-        return Task.CompletedTask;
-    }
+    public Task RequestOverlayPermissionAsync() => Task.CompletedTask;
 
     public void CancelAllRestNotifications()
     {
@@ -166,32 +156,12 @@ public sealed class RestNotificationService(
 
     public Task ShowWorkoutTimerUiAsync(Physiquinator.Core.Models.WorkoutTimerState state)
     {
-        // The ongoing workout status notification has been removed.
-        // The floating overlay (Android only) is handled by AndroidRestNotificationService.
-        // Cancel any leftover notification from previous installs.
-        try
-        {
-            LocalNotificationCenter.Current.Cancel(OngoingRestNotificationId);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"RestNotificationService show timer UI failed: {ex}");
-        }
-
+        // The ongoing notification and floating overlay are Android-only.
         return Task.CompletedTask;
     }
 
     public Task HideWorkoutTimerUiAsync()
     {
-        try
-        {
-            LocalNotificationCenter.Current.Cancel(OngoingRestNotificationId);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"RestNotificationService hide timer UI failed: {ex}");
-        }
-
         return Task.CompletedTask;
     }
 }

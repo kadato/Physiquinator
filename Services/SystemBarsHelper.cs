@@ -15,9 +15,16 @@ public static class SystemBarsHelper
     public static void Apply(Color pageBackground, bool isDark)
     {
 #if ANDROID
-        ApplyAndroid(pageBackground, isDark);
+        _ = pageBackground;
+        ApplyAndroid(isDark);
 #elif IOS || MACCATALYST
-        ApplyApple(pageBackground, isDark);
+        // iOS status bar is transparent. MainPage.BackgroundColor already fills the safe area.
+        // (PlatformConfiguration status-bar APIs here target NavigationPage luminosity, not arbitrary page fills.)
+        _ = pageBackground;
+        _ = isDark;
+#else
+        _ = pageBackground;
+        _ = isDark;
 #endif
     }
 
@@ -44,12 +51,12 @@ public static class SystemBarsHelper
 #if ANDROID
     private const int MaxDecorViewRetries = 5;
 
-    private static void ApplyAndroid(Color pageBackground, bool isDark)
+    private static void ApplyAndroid(bool isDark)
     {
-        ApplyAndroid(pageBackground, isDark, retriesRemaining: MaxDecorViewRetries);
+        ApplyAndroid(isDark, retriesRemaining: MaxDecorViewRetries);
     }
 
-    private static void ApplyAndroid(Color pageBackground, bool isDark, int retriesRemaining)
+    private static void ApplyAndroid(bool isDark, int retriesRemaining)
     {
         Android.App.Activity? activity = Platform.CurrentActivity;
         Android.Views.Window? window = activity?.Window;
@@ -89,7 +96,7 @@ public static class SystemBarsHelper
                     return;
                 }
 
-                new Handler(Looper.MainLooper!).Post(() => ApplyAndroid(pageBackground, isDark, retriesRemaining - 1));
+                new Handler(Looper.MainLooper!).Post(() => ApplyAndroid(isDark, retriesRemaining - 1));
                 return;
             }
 
@@ -142,14 +149,6 @@ public static class SystemBarsHelper
 
             decorView.SystemUiFlags = flags;
         }
-    }
-#elif IOS || MACCATALYST
-    private static void ApplyApple(Color pageBackground, bool isDark)
-    {
-        // iOS status bar is transparent. MainPage.BackgroundColor already fills the safe area.
-        // (PlatformConfiguration status-bar APIs here target NavigationPage luminosity, not arbitrary page fills.)
-        _ = pageBackground;
-        _ = isDark;
     }
 #endif
 }

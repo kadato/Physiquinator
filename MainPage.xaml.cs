@@ -10,15 +10,7 @@ public partial class MainPage : ContentPage
 {
     public MainPage()
     {
-        try
-        {
-            InitializeComponent();
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"MainPage init error: {ex}");
-            throw;
-        }
+        InitializeComponent();
 
         blazorWebView.BlazorWebViewInitializing += (s, e) =>
             System.Diagnostics.Debug.WriteLine("BlazorWebView Initializing");
@@ -36,16 +28,9 @@ public partial class MainPage : ContentPage
     private void OnBlazorWebViewInitialized(object? sender, BlazorWebViewInitializedEventArgs args)
     {
         System.Diagnostics.Debug.WriteLine("BlazorWebView Initialized");
-        try
-        {
-            ApplyWebViewBackground(args.WebView);
-            HookNativeSplashDismissal(args.WebView);
-            WebViewLogger.AttachConsoleLogging(args.WebView);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"BlazorWebView init error: {ex}");
-        }
+        ApplyWebViewBackground(args.WebView);
+        HookNativeSplashDismissal(args.WebView);
+        WebViewLogger.AttachConsoleLogging(args.WebView);
     }
 
     private static void HookNativeSplashDismissal(object? webView)

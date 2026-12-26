@@ -20,15 +20,17 @@ public sealed class CompletedSetsChangedEventArgs(object? source) : EventArgs
 public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
 {
     private readonly TimeProvider _time = time;
+    private readonly Lock _restLock = new();
     private System.Threading.Timer? _internalTimer;
+    private long _restTimerGeneration;
 
     private DateTime? _restEndsAtUtc;
     private int _baseRestDurationSeconds;
     private int _activeRestDurationSeconds;
     private bool _isResting;
 
-    // Last rest state broadcast through RestStateChanged, so the 500 ms
-    // internal tick stays silent while the countdown just counts down.
+    // Last rest state broadcast through RestStateChanged, so repeated no-op
+    // mutations stay silent while the countdown and state stay unchanged.
     private DateTime? _lastEmittedRestEndsAtUtc;
     private bool _lastEmittedIsResting;
 
@@ -81,23 +83,47 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     public IReadOnlyList<SetCompletion> CompletedSets => _completedSets;
 
     /// <summary>UTC instant when the current rest period ends, if running on wall clock.</summary>
-    public DateTime? RestEndsAtUtc => _isResting ? _restEndsAtUtc : null;
+    public DateTime? RestEndsAtUtc
+    {
+        get
+        {
+            lock (_restLock)
+                return _isResting ? _restEndsAtUtc : null;
+        }
+    }
 
     public int RestSecondsRemaining
     {
         get
         {
-            if (!_isResting) return 0;
-            if (_restEndsAtUtc.HasValue)
-                return Math.Max(0, (int)Math.Ceiling((_restEndsAtUtc.Value - UtcNow).TotalSeconds));
-            return 0;
+            lock (_restLock)
+            {
+                if (!_isResting) return 0;
+                if (_restEndsAtUtc.HasValue)
+                    return Math.Max(0, (int)Math.Ceiling((_restEndsAtUtc.Value - UtcNow).TotalSeconds));
+                return 0;
+            }
         }
     }
 
-    public bool IsResting => _isResting;
+    public bool IsResting
+    {
+        get
+        {
+            lock (_restLock)
+                return _isResting;
+        }
+    }
 
     /// <summary>Duration in seconds of the active rest period (0 when not resting).</summary>
-    public int ActiveRestDurationSeconds => _isResting ? _activeRestDurationSeconds : 0;
+    public int ActiveRestDurationSeconds
+    {
+        get
+        {
+            lock (_restLock)
+                return _isResting ? _activeRestDurationSeconds : 0;
+        }
+    }
 
     /// <summary>Fired when rest expires while the app was not driving JS ticks, for example after resume from background.</summary>
     public event EventHandler? RestCompletedWhileBackground;
@@ -106,8 +132,8 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     /// Fired on material rest state changes (start, reset, add, skip, cancel,
     /// restore, expiry) so platform surfaces such as the ongoing
     /// notification, floating overlay and exact alarm can stay in sync.
-    /// Not fired by the 500 ms internal tick or no-op mutations. The UI
-    /// countdown is driven by the JS bridge instead.
+    /// Not fired by no-op mutations. The UI countdown is driven by the JS
+    /// bridge instead.
     /// </summary>
     public event EventHandler? RestStateChanged;
 
@@ -130,20 +156,20 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     /// <summary>
     /// Raises <see cref="RestStateChanged"/> only when the rest state actually
     /// changed since the last emission (rest started, stopped, reset, extended, or
-    /// restored). The 500 ms internal tick and no-op mutations stay silent, so
-    /// subscribers such as <see cref="RestTimerCoordinator"/> do not re-run
-    /// platform work (snapshot persist, exact-alarm re-arm, overlay restart)
-    /// on every tick. The UI countdown is driven by the JS bridge instead.
+    /// restored). No-op mutations stay silent, so subscribers such as
+    /// <see cref="RestTimerCoordinator"/> do not re-run platform work (snapshot
+    /// persist, exact-alarm re-arm, overlay restart) when nothing changed. The UI
+    /// countdown is driven by the JS bridge instead.
     /// </summary>
-    private void RaiseRestStateChangedIfChanged()
+    private bool RaiseRestStateChangedIfChangedLocked()
     {
         DateTime? end = _isResting ? _restEndsAtUtc : null;
         if (_lastEmittedIsResting == _isResting && _lastEmittedRestEndsAtUtc == end)
-            return;
+            return false;
 
         _lastEmittedIsResting = _isResting;
         _lastEmittedRestEndsAtUtc = end;
-        RestStateChanged?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
     public void StartWorkout(WorkoutPlan plan)
@@ -151,7 +177,8 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         CurrentPlan = plan;
         ClearCompletedSets();
         _nextExerciseOverride = null;
-        ResetRestSilently();
+        lock (_restLock)
+            ResetRestSilentlyLocked();
         WorkoutStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -162,7 +189,8 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         ClearCompletedSets();
         _nextExerciseOverride = null;
         _completedSets.AddRange(completedSets.Where(_completedSetLookup.Add));
-        ResetRestSilently();
+        lock (_restLock)
+            ResetRestSilentlyLocked();
         WorkoutStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -263,12 +291,13 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         for (var i = 0; i < _completedSets.Count; i++)
         {
             var completion = _completedSets[i];
-            if (!mapping.TryGetValue(completion.ExerciseIndex, out var newIndex))
-                continue;
-
-            var remapped = new SetCompletion(newIndex, completion.SetIndex);
-            _completedSets[i] = remapped;
-            _completedSetLookup.Add(remapped);
+            if (mapping.TryGetValue(completion.ExerciseIndex, out var newIndex)
+                && newIndex != completion.ExerciseIndex)
+            {
+                completion = new SetCompletion(newIndex, completion.SetIndex);
+                _completedSets[i] = completion;
+            }
+            _completedSetLookup.Add(completion);
         }
 
         if (_nextExerciseOverride.HasValue && mapping.TryGetValue(_nextExerciseOverride.Value, out var remappedOverride))
@@ -294,19 +323,31 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     {
         if (CurrentPlan == null) return;
 
-        _baseRestDurationSeconds = Math.Max(0, restIntervalSeconds);
-        _activeRestDurationSeconds = _baseRestDurationSeconds;
-
-        if (_activeRestDurationSeconds == 0)
+        var restStateChanged = false;
+        var restCompleted = false;
+        lock (_restLock)
         {
-            StopRest();
-            return;
+            _baseRestDurationSeconds = Math.Max(0, restIntervalSeconds);
+            _activeRestDurationSeconds = _baseRestDurationSeconds;
+
+            if (_activeRestDurationSeconds == 0)
+            {
+                ResetRestSilentlyLocked();
+                restStateChanged = RaiseRestStateChangedIfChangedLocked();
+            }
+            else
+            {
+                _restEndsAtUtc = UtcNow.AddSeconds(_activeRestDurationSeconds);
+                _isResting = true;
+                restCompleted = ArmInternalTimerLocked();
+                restStateChanged = RaiseRestStateChangedIfChangedLocked();
+            }
         }
 
-        _restEndsAtUtc = UtcNow.AddSeconds(_activeRestDurationSeconds);
-        _isResting = true;
-        ArmInternalTimer();
-        RaiseRestStateChangedIfChanged();
+        if (restStateChanged)
+            RestStateChanged?.Invoke(this, EventArgs.Empty);
+        if (restCompleted)
+            RestCompletedWhileBackground?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -315,15 +356,23 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     /// </summary>
     public bool TickRest()
     {
-        if (!_isResting || !_restEndsAtUtc.HasValue) return false;
-
-        if (UtcNow >= _restEndsAtUtc.Value)
+        var expired = false;
+        var restStateChanged = false;
+        lock (_restLock)
         {
-            StopRest();
-            return true;
+            if (!_isResting || !_restEndsAtUtc.HasValue) return false;
+
+            if (UtcNow >= _restEndsAtUtc.Value)
+            {
+                ResetRestSilentlyLocked();
+                restStateChanged = RaiseRestStateChangedIfChangedLocked();
+                expired = true;
+            }
         }
 
-        return false;
+        if (restStateChanged)
+            RestStateChanged?.Invoke(this, EventArgs.Empty);
+        return expired;
     }
 
     /// <summary>Raised when the app window becomes active again.</summary>
@@ -339,10 +388,18 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     /// <summary>Used by tests and <see cref="NotifyAppActivated"/>.</summary>
     public bool TryCompleteRestIfExpired()
     {
-        if (!_isResting || !_restEndsAtUtc.HasValue) return false;
-        if (UtcNow < _restEndsAtUtc.Value) return false;
+        var restStateChanged = false;
+        lock (_restLock)
+        {
+            if (!_isResting || !_restEndsAtUtc.HasValue) return false;
+            if (UtcNow < _restEndsAtUtc.Value) return false;
 
-        StopRest();
+            ResetRestSilentlyLocked();
+            restStateChanged = RaiseRestStateChangedIfChangedLocked();
+        }
+
+        if (restStateChanged)
+            RestStateChanged?.Invoke(this, EventArgs.Empty);
         // Same completion signal the internal timer and JS tick paths raise, so
         // the workout page latches the checkmark instead of unmounting the
         // panel when the exact-alarm path finishes the rest.
@@ -352,14 +409,24 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
 
     public void ResetRest()
     {
-        var duration = _baseRestDurationSeconds > 0 ? _baseRestDurationSeconds : _activeRestDurationSeconds;
-        if (duration <= 0) return;
+        var restStateChanged = false;
+        var restCompleted = false;
+        lock (_restLock)
+        {
+            var duration = _baseRestDurationSeconds > 0 ? _baseRestDurationSeconds : _activeRestDurationSeconds;
+            if (duration <= 0) return;
 
-        _activeRestDurationSeconds = duration;
-        _restEndsAtUtc = UtcNow.AddSeconds(_activeRestDurationSeconds);
-        _isResting = true;
-        ArmInternalTimer();
-        RaiseRestStateChangedIfChanged();
+            _activeRestDurationSeconds = duration;
+            _restEndsAtUtc = UtcNow.AddSeconds(_activeRestDurationSeconds);
+            _isResting = true;
+            restCompleted = ArmInternalTimerLocked();
+            restStateChanged = RaiseRestStateChangedIfChangedLocked();
+        }
+
+        if (restStateChanged)
+            RestStateChanged?.Invoke(this, EventArgs.Empty);
+        if (restCompleted)
+            RestCompletedWhileBackground?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -368,21 +435,28 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     /// </summary>
     public void AddRestSeconds(int seconds)
     {
-        if (!_isResting || seconds <= 0) return;
-
-        if (_restEndsAtUtc.HasValue)
+        var restStateChanged = false;
+        var restCompleted = false;
+        lock (_restLock)
         {
-            _activeRestDurationSeconds += seconds;
-            _restEndsAtUtc = _restEndsAtUtc.Value.AddSeconds(seconds);
-            ArmInternalTimer();
-            RaiseRestStateChangedIfChanged();
+            if (!_isResting || seconds <= 0) return;
+
+            if (_restEndsAtUtc.HasValue)
+            {
+                _activeRestDurationSeconds += seconds;
+                _restEndsAtUtc = _restEndsAtUtc.Value.AddSeconds(seconds);
+                restCompleted = ArmInternalTimerLocked();
+                restStateChanged = RaiseRestStateChangedIfChangedLocked();
+            }
         }
+
+        if (restStateChanged)
+            RestStateChanged?.Invoke(this, EventArgs.Empty);
+        if (restCompleted)
+            RestCompletedWhileBackground?.Invoke(this, EventArgs.Empty);
     }
 
     public void SkipRest() => StopRest();
-
-    /// <summary>Stop the rest timer without firing any completion callback.</summary>
-    public void CancelRest() => StopRest();
 
     /// <summary>
     /// Restores a running rest countdown from a persisted snapshot (process
@@ -390,15 +464,25 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     /// </summary>
     public bool RestoreRestState(DateTime restEndsAtUtc, int activeRestDurationSeconds)
     {
-        if (restEndsAtUtc <= UtcNow || activeRestDurationSeconds <= 0)
-            return false;
+        var restStateChanged = false;
+        var restCompleted = false;
+        lock (_restLock)
+        {
+            if (restEndsAtUtc <= UtcNow || activeRestDurationSeconds <= 0)
+                return false;
 
-        _baseRestDurationSeconds = activeRestDurationSeconds;
-        _activeRestDurationSeconds = activeRestDurationSeconds;
-        _restEndsAtUtc = restEndsAtUtc;
-        _isResting = true;
-        ArmInternalTimer();
-        RaiseRestStateChangedIfChanged();
+            _baseRestDurationSeconds = activeRestDurationSeconds;
+            _activeRestDurationSeconds = activeRestDurationSeconds;
+            _restEndsAtUtc = restEndsAtUtc;
+            _isResting = true;
+            restCompleted = ArmInternalTimerLocked();
+            restStateChanged = RaiseRestStateChangedIfChangedLocked();
+        }
+
+        if (restStateChanged)
+            RestStateChanged?.Invoke(this, EventArgs.Empty);
+        if (restCompleted)
+            RestCompletedWhileBackground?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
@@ -413,85 +497,96 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     /// workout load (StartWorkout and ResumeWorkout) so a rest countdown that
     /// survived process death is not torn down before the page restores it.
     /// </summary>
-    private void ResetRestSilently()
+    private void ResetRestSilentlyLocked()
     {
         _isResting = false;
         _restEndsAtUtc = null;
         _baseRestDurationSeconds = 0;
         _activeRestDurationSeconds = 0;
-        StopInternalTimer();
+        StopInternalTimerLocked();
     }
 
     private void StopRest()
     {
-        ResetRestSilently();
-        RaiseRestStateChangedIfChanged();
+        var restStateChanged = false;
+        lock (_restLock)
+        {
+            ResetRestSilentlyLocked();
+            restStateChanged = RaiseRestStateChangedIfChangedLocked();
+        }
+
+        if (restStateChanged)
+            RestStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void ArmInternalTimer()
+    private bool ArmInternalTimerLocked()
     {
         if (!_isResting || !_restEndsAtUtc.HasValue)
         {
-            StopInternalTimer();
-            return;
+            StopInternalTimerLocked();
+            return false;
         }
 
         var delay = _restEndsAtUtc.Value - UtcNow;
         if (delay <= TimeSpan.Zero)
         {
-            StopRest();
-            RestCompletedWhileBackground?.Invoke(this, EventArgs.Empty);
-            return;
+            ResetRestSilentlyLocked();
+            return true;
         }
 
         // Schedule directly for the remaining duration instead of polling every second.
         // This avoids repeated thread-pool wakeups while resting in the background.
-        try
-        {
-            if (_internalTimer == null)
-                _internalTimer = new System.Threading.Timer(OnInternalTimerTick, null, delay, Timeout.InfiniteTimeSpan);
-            else
-                _internalTimer.Change(delay, Timeout.InfiniteTimeSpan);
-        }
-        catch (ObjectDisposedException)
-        {
-            // The timer callback stopped it between our check and the change.
-            _internalTimer = new System.Threading.Timer(OnInternalTimerTick, null, delay, Timeout.InfiniteTimeSpan);
-        }
+        var previous = _internalTimer;
+        var generation = ++_restTimerGeneration;
+        _internalTimer = new System.Threading.Timer(OnInternalTimerTick, generation, delay, Timeout.InfiniteTimeSpan);
+        previous?.Dispose();
+        return false;
     }
 
-    private void StopInternalTimer()
+    private void StopInternalTimerLocked()
     {
-        _internalTimer?.Dispose();
+        _restTimerGeneration++;
+        var timer = _internalTimer;
         _internalTimer = null;
+        timer?.Dispose();
     }
 
     private void OnInternalTimerTick(object? state)
     {
-        if (!_isResting || !_restEndsAtUtc.HasValue)
+        var restStateChanged = false;
+        var restCompleted = false;
+        lock (_restLock)
         {
-            StopInternalTimer();
-            return;
+            if (state is not long generation || generation != _restTimerGeneration)
+                return;
+
+            if (!_isResting || !_restEndsAtUtc.HasValue)
+            {
+                StopInternalTimerLocked();
+                return;
+            }
+
+            var remaining = _restEndsAtUtc.Value - UtcNow;
+            if (remaining <= TimeSpan.Zero)
+            {
+                ResetRestSilentlyLocked();
+                restStateChanged = RaiseRestStateChangedIfChangedLocked();
+                restCompleted = true;
+            }
+            else
+            {
+                // If the timer fires early because of operating system clock granularity, rearm for the remaining time.
+                var previous = _internalTimer;
+                var nextGeneration = ++_restTimerGeneration;
+                _internalTimer = new System.Threading.Timer(OnInternalTimerTick, nextGeneration, remaining, Timeout.InfiniteTimeSpan);
+                previous?.Dispose();
+            }
         }
 
-        var remaining = _restEndsAtUtc.Value - UtcNow;
-        if (remaining <= TimeSpan.Zero)
-        {
-            StopRest();
+        if (restStateChanged)
+            RestStateChanged?.Invoke(this, EventArgs.Empty);
+        if (restCompleted)
             RestCompletedWhileBackground?.Invoke(this, EventArgs.Empty);
-        }
-        else
-        {
-            // If the timer fires early because of operating system clock granularity, rearm for the remaining time.
-            try
-            {
-                _internalTimer?.Change(remaining, Timeout.InfiniteTimeSpan);
-            }
-            catch (ObjectDisposedException)
-            {
-                // The UI thread stopped the timer between the null check and Change.
-            }
-        }
     }
 
     /// <summary>
@@ -534,13 +629,21 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         if (completedSetsCount == totalSets)
             return 100;
 
+        bool resting;
+        int activeRestDuration;
+        lock (_restLock)
+        {
+            resting = _isResting;
+            activeRestDuration = _activeRestDurationSeconds;
+        }
+
         // If currently resting, credit the elapsed portion of the active rest interval
-        if (_isResting && _activeRestDurationSeconds > 0)
+        if (resting && activeRestDuration > 0)
         {
             var remainingRest = RestSecondsRemaining;
             if (remainingRest > 0)
             {
-                var unelapsed = Math.Min(remainingRest, _activeRestDurationSeconds);
+                var unelapsed = Math.Min(remainingRest, activeRestDuration);
                 completedDurationSeconds = Math.Max(0, completedDurationSeconds - unelapsed);
             }
         }
@@ -560,5 +663,9 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         return 40;
     }
 
-    public void Dispose() => StopInternalTimer();
+    public void Dispose()
+    {
+        lock (_restLock)
+            StopInternalTimerLocked();
+    }
 }

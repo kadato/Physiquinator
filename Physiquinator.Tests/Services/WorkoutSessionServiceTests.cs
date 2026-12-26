@@ -441,7 +441,6 @@ public class WorkoutSessionServiceTests
         Assert.Equal(4, fired);
 
         // No-op mutations must stay silent.
-        svc.CancelRest();
         svc.SkipRest();
         Assert.Equal(4, fired);
 

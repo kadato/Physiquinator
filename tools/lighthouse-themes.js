@@ -110,16 +110,32 @@ function checkAccessibilityDifferences(results) {
   const byPage = groupResultsByPage(results);
 
   let allSame = true;
+  let allPerfect = true;
+  let compared = 0;
   for (const [name, themes] of byPage) {
     const d = themes.dark;
     const l = themes.light;
-    if (d && l && d.scores.accessibility !== l.scores.accessibility) {
+    if (!d || !l) {
+      console.log(`${name}: missing ${!d ? 'dark' : 'light'} result`);
+      allSame = false;
+      allPerfect = false;
+      continue;
+    }
+    compared++;
+    if (d.scores.accessibility !== l.scores.accessibility) {
       console.log(`${name}: dark=${d.scores.accessibility} light=${l.scores.accessibility} - THEME-SPECIFIC A11Y ISSUE!`);
       allSame = false;
     }
+    if (d.scores.accessibility !== 100 || l.scores.accessibility !== 100) {
+      allPerfect = false;
+    }
   }
-  if (allSame) {
+  if (compared === 0) {
+    console.log('No accessibility results to compare.');
+  } else if (allSame && allPerfect) {
     console.log('No accessibility differences between dark and light modes. Both score 100.');
+  } else if (allSame) {
+    console.log('No accessibility differences between dark and light modes, but some pages score below 100.');
   }
 }
 

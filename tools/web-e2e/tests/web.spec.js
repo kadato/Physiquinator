@@ -1,5 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { dismissOnboarding } = require('./helpers');
 
 const password = 'e2e-pass-123';
 
@@ -60,13 +61,7 @@ test('one-click demo login opens the app', async ({ page }) => {
 
 test('sign out returns to the login screen', async ({ page }) => {
     await registerAndExpectHome(page);
-
-    // Dismiss the seeded-data onboarding dialog if it appears.
-    try {
-        await page.getByRole('button', { name: 'Get started' }).click({ timeout: 5000 });
-    } catch {
-        // No dialog. Nothing to dismiss.
-    }
+    await dismissOnboarding(page);
 
     // The Account panel lives on the Settings page: expand it, then sign out.
     await page.goto('/settings');
@@ -75,15 +70,6 @@ test('sign out returns to the login screen', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByLabel('Username')).toBeVisible({ timeout: 30_000 });
 });
-
-// Dismisses the seeded-data onboarding dialog when it is up. No-op otherwise.
-async function dismissOnboarding(page) {
-    try {
-        await page.getByRole('button', { name: 'Get started' }).click({ timeout: 3000 });
-    } catch {
-        // No dialog. Nothing to dismiss.
-    }
-}
 
 test('the rest timer resumes after leaving and returning to a workout', async ({ page }) => {
     // Regression: navigating away from the active workout and back used to

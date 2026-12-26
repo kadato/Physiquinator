@@ -65,23 +65,9 @@ static void WriteSection(string title, List<string> items)
     Console.WriteLine();
 }
 
-static string ResolveGit()
-{
-    string executable = OperatingSystem.IsWindows() ? "git.exe" : "git";
-    foreach (string dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
-    {
-        string candidate = Path.Combine(dir.Trim(), executable);
-        if (File.Exists(candidate))
-        {
-            return candidate;
-        }
-    }
-    return executable;
-}
-
 static async Task<string> Git(string arguments)
 {
-    var start = new ProcessStartInfo(ResolveGit(), arguments)
+    var start = new ProcessStartInfo(OperatingSystem.IsWindows() ? "git.exe" : "git", arguments)
     {
         RedirectStandardOutput = true,
         RedirectStandardError = true,

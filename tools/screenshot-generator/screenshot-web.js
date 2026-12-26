@@ -1,23 +1,36 @@
 // Screenshot generator for the Physiquinator web host (Linux/macOS/Windows).
-// Mirrors screenshot.js: same routes, viewport, and themes, but drives
-// Physiquinator.Web over plain HTTP instead of the MAUI exe over WebView2 CDP.
+// Drives Physiquinator.Web over plain HTTP instead of the MAUI exe over WebView2 CDP.
 //
 // Usage:
 //   node screenshot-web.js                 # writes to ../../docs
 //   SHOTS_DIR=/tmp/shots node screenshot-web.js
+//   SHOTS_THEMES=dark SHOTS_SCREENS=home,settings node screenshot-web.js
+//   SHOTS_BASE_URL=http://localhost:5000 SHOTS_THEMES=dark SHOTS_SCREENS=home node screenshot-web.js
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
 
+const EXTERNAL_BASE_URL = process.env.SHOTS_BASE_URL || '';
 const PORT = Number(process.env.SHOT_WEB_PORT || 9255);
-const BASE_URL = `http://localhost:${PORT}`;
+const BASE_URL = EXTERNAL_BASE_URL || `http://localhost:${PORT}`;
 // Overridable because 9099 can be taken outside WSL by an earlier Windows run.
 const AI_PORT = Number(process.env.MOCK_AI_PORT || 9099);
 const CSPROJ_PATH = path.resolve(__dirname, '../../Physiquinator.Web/Physiquinator.Web.csproj');
 const DOCS_DIR = process.env.SHOTS_DIR ? path.resolve(process.env.SHOTS_DIR) : path.resolve(__dirname, '../../docs');
 const TEMP_DATA_DIR = path.resolve(__dirname, './temp-web-data');
+const ALLOWED_THEMES = ['dark', 'light'];
+const REQUESTED_THEMES = (process.env.SHOTS_THEMES || '')
+    .split(',')
+    .map(s => s.trim().toLowerCase())
+    .filter(s => ALLOWED_THEMES.includes(s));
+const THEMES = REQUESTED_THEMES.length > 0 ? REQUESTED_THEMES : ALLOWED_THEMES;
+const REQUESTED_SCREENS = (process.env.SHOTS_SCREENS || '')
+    .split(',')
+    .map(s => s.trim().toLowerCase())
+    .filter(Boolean);
+const wantScreen = (name) => REQUESTED_SCREENS.length === 0 || REQUESTED_SCREENS.includes(name);
 
 let webProcess;
 let mockAiServer;
@@ -78,7 +91,7 @@ function startMockAiServer(port) {
                         const data = { choices: [{ delta: { content: chunkText } }] };
                         res.write(`data: ${JSON.stringify(data)}\n\n`);
                         index++;
-                        setTimeout(sendChunk, 30);
+                        setTimeout(sendChunk, 5);
                     } else {
                         res.write('data: [DONE]\n\n');
                         res.end();
@@ -109,15 +122,20 @@ function waitForHealth(url, timeoutMs) {
         };
         const retry = () => {
             if (Date.now() - started > timeoutMs) return reject(new Error('Web host did not become healthy in time.'));
-            setTimeout(attempt, 500);
+            setTimeout(attempt, 150);
         };
         attempt();
     });
 }
 
 async function startWebHost() {
+    if (EXTERNAL_BASE_URL) {
+        console.log(`Reusing external web host at ${BASE_URL}...`);
+        await waitForHealth(`${BASE_URL}/healthz`, 15000);
+        return;
+    }
     console.log('Starting Physiquinator.Web...');
-    webProcess = spawn('dotnet', ['run', '--project', CSPROJ_PATH, '--no-build', `--urls=http://localhost:${PORT}`], {
+    webProcess = spawn('dotnet', ['run', '--project', CSPROJ_PATH, '--no-build', '--no-restore', `--urls=http://localhost:${PORT}`], {
         env: {
             ...process.env,
             ASPNETCORE_ENVIRONMENT: 'Development',
@@ -147,7 +165,7 @@ async function stopWebHost() {
     } catch {}
     webProcess = null;
     // Give the port a moment to free up.
-    await delay(1500);
+    await delay(500);
 }
 
 // Dismisses the seeded-data onboarding dialog when it is up.
@@ -193,20 +211,26 @@ async function loginWithDemo(page) {
 // Clicks away any visible MudBlazor snackbars via their close buttons, then
 // waits until none remain. The provider element itself stays in the DOM, so
 // waiting for `.mud-snackbar` detached never resolves; close them instead.
-async function dismissSnackbars(page) {
-    // Give a freshly triggered snackbar a beat to render before dismissing.
-    await page.waitForSelector('.mud-snackbar-content, .mud-alert', { state: 'visible', timeout: 1500 }).catch(() => {});
+async function dismissSnackbars(page, waitForAppearMs = 0) {
+    if (waitForAppearMs > 0) {
+        await page.waitForSelector('.mud-snackbar-content, .mud-alert', { state: 'visible', timeout: waitForAppearMs }).catch(() => {});
+    }
     for (let i = 0; i < 5; i++) {
         const closeBtn = page.locator('.mud-snackbar button').first();
         const visible = await closeBtn.isVisible().catch(() => false);
         if (!visible) break;
         await closeBtn.click().catch(() => {});
-        await delay(300);
+        await delay(100);
     }
-    await page.waitForFunction(
-        () => !document.querySelector('.mud-snackbar .mud-snackbar-content, .mud-snackbar .mud-alert'),
-        { timeout: 5000 }
-    ).catch(() => {});
+    const stillVisible = await page.evaluate(
+        () => Boolean(document.querySelector('.mud-snackbar .mud-snackbar-content, .mud-snackbar .mud-alert'))
+    ).catch(() => false);
+    if (stillVisible) {
+        await page.waitForFunction(
+            () => !document.querySelector('.mud-snackbar .mud-snackbar-content, .mud-snackbar .mud-alert'),
+            { timeout: 3000 }
+        ).catch(() => {});
+    }
 }
 
 // Configures the AI provider once so quick actions work against the mock server.
@@ -257,8 +281,8 @@ async function configureAiSettings(page) {
         }
     }
     await page.getByRole('button', { name: 'Save settings' }).click();
-    await dismissSnackbars(page);
-    await delay(300);
+    await dismissSnackbars(page, 1500);
+    await delay(150);
     console.log('AI settings saved.');
 }
 
@@ -280,8 +304,8 @@ async function selectTheme(page, themeName) {
     // of buttons. Click the grid button directly: it is stable and avoids
     // dropdown text that changes with theme renames.
     await page.locator(`button.theme-option[aria-label="${targetLabel}"]`).click();
-    await dismissSnackbars(page);
-    await delay(500);
+    await dismissSnackbars(page, 1500);
+    await delay(200);
 }
 
 async function capture(page, name) {
@@ -293,16 +317,16 @@ async function capture(page, name) {
     // pointer off any hoverable card so hover states don't leak into shots.
     // Scroll twice: late-rendering lists can shift content under us, and
     // Blazor's scroll restoration can re-apply an offset after navigation.
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
         await page.evaluate(() => {
             const scroller = document.querySelector('.app-main-scroll');
             if (scroller) scroller.scrollTo(0, 0);
             window.scrollTo(0, 0);
         });
-        await delay(300);
+        await delay(100);
     }
     await page.mouse.move(0, 0);
-    await delay(400);
+    await delay(100);
     // Hide scrollbar briefly for a cleaner screenshot
     await page.evaluate(() => {
         document.documentElement.style.overflow = 'hidden';
@@ -403,123 +427,146 @@ async function run() {
         page.on('pageerror', err => console.error('[PAGE EXCEPTION]', err.stack || err.message));
 
         await loginWithDemo(page);
-        await configureAiSettings(page);
+        if (wantScreen('ai-chat')) {
+            await configureAiSettings(page);
+        }
 
-        const themes = ['dark', 'light'];
-
-        for (const [index, theme] of themes.entries()) {
-            if (index > 0) {
+        const needsCleanHostReset = !EXTERNAL_BASE_URL && (wantScreen('rest-timer') || wantScreen('ai-chat'));
+        for (const [index, theme] of THEMES.entries()) {
+            if (index > 0 && needsCleanHostReset) {
                 // Fresh in-memory state per pass: chat history, AI settings,
                 // and theme preference all reset with the host.
                 console.log('--- RESTARTING WEB HOST FOR A CLEAN PASS ---');
                 await beginPass(page);
-                await configureAiSettings(page);
+                if (wantScreen('ai-chat')) {
+                    await configureAiSettings(page);
+                }
             }
             console.log(`--- CAPTURING ${theme.toUpperCase()} THEME SCREENSHOTS ---`);
 
             await selectTheme(page, theme);
 
             // Settings screen
-            await capture(page, `settings-${theme}.png`);
+            if (wantScreen('settings')) {
+                await capture(page, `settings-${theme}.png`);
+            }
 
             // Home screen
-            await blazorNavigate(page, '/');
-            await page.waitForSelector('.home-page', { timeout: 10000 });
-            await delay(500);
-            await capture(page, `home-${theme}.png`);
+            if (wantScreen('home')) {
+                await blazorNavigate(page, '/');
+                await page.waitForSelector('.home-page', { timeout: 10000 });
+                await delay(500);
+                await capture(page, `home-${theme}.png`);
+            }
 
             // Create Plan screen
-            await blazorNavigate(page, '/plan');
-            await page.waitForSelector('.plan-page', { timeout: 10000 });
-            await page.fill('.plan-details-card input[type="text"]', 'My Custom Workout');
-            await page.fill('input[placeholder="Add exercise…"]', 'Squats');
-            await page.click('.plan-add-exercise__btn');
-            await page.waitForSelector('.plan-exercise-sheet', { timeout: 10000 });
-            await delay(500);
-            await page.click('.plan-exercise-sheet .dialog-confirm-btn');
-            await page.waitForSelector('.plan-exercise-row', { timeout: 10000 });
-            await delay(500);
-            await page.mouse.move(0, 0);
-            await delay(200);
-            await capture(page, `create-plan-${theme}.png`);
+            if (wantScreen('create-plan')) {
+                await blazorNavigate(page, '/plan');
+                await page.waitForSelector('.plan-page', { timeout: 10000 });
+                await page.fill('.plan-details-card input[type="text"]', 'My Custom Workout');
+                await page.fill('input[placeholder="Add exercise…"]', 'Squats');
+                await page.click('.plan-add-exercise__btn');
+                await page.waitForSelector('.plan-exercise-sheet', { timeout: 10000 });
+                await delay(500);
+                await page.click('.plan-exercise-sheet .dialog-confirm-btn');
+                await page.waitForSelector('.plan-exercise-row', { timeout: 10000 });
+                await delay(500);
+                await page.mouse.move(0, 0);
+                await delay(200);
+                await capture(page, `create-plan-${theme}.png`);
+            }
 
             // Edit Plan screen (navigate home first so the editor re-initializes)
-            await blazorNavigate(page, '/');
-            await delay(300);
-            await blazorNavigate(page, `/plan/${PUSH_PLAN_ID}`);
-            await page.waitForSelector('.plan-page', { timeout: 10000 });
-            await delay(500);
-            await page.mouse.move(0, 0);
-            await delay(200);
-            await capture(page, `edit-plan-${theme}.png`);
+            if (wantScreen('edit-plan')) {
+                await blazorNavigate(page, '/');
+                await delay(300);
+                await blazorNavigate(page, `/plan/${PUSH_PLAN_ID}`);
+                await page.waitForSelector('.plan-page', { timeout: 10000 });
+                await delay(500);
+                await page.mouse.move(0, 0);
+                await delay(200);
+                await capture(page, `edit-plan-${theme}.png`);
+            }
 
-            // History screen
-            await blazorNavigate(page, '/history');
-            await page.waitForSelector('.history-heatmap-panel', { timeout: 10000 });
-            await page.evaluate(() => {
-                const el = document.querySelector('.history-heatmap-panel div');
-                if (el) el.scrollLeft = el.scrollWidth;
-            });
-            await delay(500);
-            await capture(page, `history-${theme}.png`);
+            // History screen and Session Details
+            if (wantScreen('history') || wantScreen('session-details')) {
+                await blazorNavigate(page, '/history');
+                await page.waitForSelector('.history-heatmap-panel', { timeout: 10000 });
+                await page.evaluate(() => {
+                    const el = document.querySelector('.history-heatmap-panel div');
+                    if (el) el.scrollLeft = el.scrollWidth;
+                });
+                await delay(500);
+                if (wantScreen('history')) {
+                    await capture(page, `history-${theme}.png`);
+                }
 
-            // Session Details (second history card is a completed session)
-            const cards = page.locator('.history-session-card');
-            await cards.nth(1).click();
-            await page.waitForSelector('.session-details-page, .mud-paper', { timeout: 10000 });
-            await delay(500);
-            await capture(page, `session-details-${theme}.png`);
+                if (wantScreen('session-details')) {
+                    // Session Details (second history card is a completed session)
+                    const cards = page.locator('.history-session-card');
+                    await cards.nth(1).click();
+                    await page.waitForSelector('.session-details-page, .mud-paper', { timeout: 10000 });
+                    await delay(500);
+                    await capture(page, `session-details-${theme}.png`);
+                }
+            }
 
             // Exercise Progression screen
-            await blazorNavigate(page, `/history/exercise-progress/${PUSH_PLAN_ID}/Bench Press`);
-            await page.waitForSelector('.exercise-progress-chart, .premium-table', { timeout: 15000 });
-            await delay(1000);
-            await capture(page, `exercise-progression-${theme}.png`);
+            if (wantScreen('exercise-progression')) {
+                await blazorNavigate(page, `/history/exercise-progress/${PUSH_PLAN_ID}/Bench Press`);
+                await page.waitForSelector('.exercise-progress-chart, .premium-table', { timeout: 15000 });
+                await delay(1000);
+                await capture(page, `exercise-progression-${theme}.png`);
+            }
 
             // Active Workout rest timer - brutal deck layout
-            await blazorNavigate(page, `/workout/${PUSH_PLAN_ID}`);
-            await page.waitForSelector('.workout-brutal', { timeout: 15000 });
-            await page.waitForSelector('.workout-focus__log', { timeout: 10000 });
-            await delay(500);
-
-            // Log a set to start the rest timer
-            await page.click('.workout-focus__log');
-            await page.waitForSelector('.rest-timer-panel', { timeout: 10000 });
-            await delay(500);
-            await capture(page, `rest-timer-${theme}.png`);
-
-            // Skip the rest timer before moving on
-            try {
-                await page.click('button[aria-label="Skip rest"]');
+            if (wantScreen('rest-timer')) {
+                await blazorNavigate(page, `/workout/${PUSH_PLAN_ID}`);
+                await page.waitForSelector('.workout-brutal', { timeout: 15000 });
+                await page.waitForSelector('.workout-focus__log', { timeout: 10000 });
                 await delay(500);
-            } catch {
-                console.log('Rest timer already gone.');
+
+                // Log a set to start the rest timer
+                await page.click('.workout-focus__log');
+                await page.waitForSelector('.rest-timer-panel', { timeout: 10000 });
+                await delay(500);
+                await capture(page, `rest-timer-${theme}.png`);
+
+                // Skip the rest timer before moving on
+                try {
+                    await page.click('button[aria-label="Skip rest"]');
+                    await delay(500);
+                } catch {
+                    console.log('Rest timer already gone.');
+                }
             }
 
             // AI assistant chat while in use
-            await blazorNavigate(page, '/ai');
-            await page.waitForSelector('.ai-chat-messages', { timeout: 10000 });
-            await delay(500);
-            // Clear leftover conversation so the quick-action chips render again
-            await clearAiHistory(page);
-            await page.click('.ai-quick-btn:has-text("Progressive Overload")');
-            try {
-                // Wait for the streamed response to finish, not just start.
-                await page.waitForSelector('.ai-msg__content:has-text("each set")', { timeout: 20000 });
-            } catch {
-                await page.waitForSelector('.ai-msg__content', { timeout: 10000 });
+            if (wantScreen('ai-chat')) {
+                await blazorNavigate(page, '/ai');
+                await page.waitForSelector('.ai-chat-messages', { timeout: 10000 });
+                await delay(500);
+                // Clear leftover conversation so the quick-action chips render again
+                await clearAiHistory(page);
+                await page.click('.ai-quick-btn:has-text("Progressive Overload")');
+                try {
+                    // Wait for the streamed response to finish, not just start.
+                    await page.waitForSelector('.ai-msg__content:has-text("each set")', { timeout: 20000 });
+                } catch {
+                    await page.waitForSelector('.ai-msg__content', { timeout: 10000 });
+                }
+                await delay(1000);
+                // Park the message list at the latest response so the capture
+                // shows the answer and the composer, not stale top-of-chat.
+                await page.evaluate(() => {
+                    const list = document.querySelector('.ai-chat-messages');
+                    if (list) list.scrollTo(0, list.scrollHeight);
+                    const scroller = document.querySelector('.app-main-scroll');
+                    if (scroller) scroller.scrollTo(0, scroller.scrollHeight);
+                });
+                await delay(400);
+                await capture(page, `ai-chat-${theme}.png`);
             }
-            await delay(1000);
-            // Park the message list at the latest response so the capture
-            // shows the answer and the composer, not stale top-of-chat.
-            await page.evaluate(() => {
-                const list = document.querySelector('.ai-chat-messages');
-                if (list) list.scrollTo(0, list.scrollHeight);
-                const scroller = document.querySelector('.app-main-scroll');
-                if (scroller) scroller.scrollTo(0, scroller.scrollHeight);
-            });
-            await delay(400);
-            await capture(page, `ai-chat-${theme}.png`);
         }
 
         await browser.close();

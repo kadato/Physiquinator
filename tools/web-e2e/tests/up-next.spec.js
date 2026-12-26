@@ -1,16 +1,8 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { dismissOnboarding } = require('./helpers');
 
 const password = 'e2e-pass-123';
-
-// Dismisses the seeded-data onboarding dialog when it is up. No-op otherwise.
-async function dismissOnboarding(page) {
-    try {
-        await page.getByRole('button', { name: 'Get started' }).click({ timeout: 3000 });
-    } catch {
-        // No dialog. Nothing to dismiss.
-    }
-}
 
 // Lands on Home. Registers a fresh account when the host shows a login screen;
 // otherwise (demo-first host) proceeds straight to the seeded profile.

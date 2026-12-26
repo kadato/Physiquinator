@@ -2,11 +2,12 @@
 // Usage: node static-server.mjs <rootDir> <port>
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 
 const root = process.argv[2] ?? '.';
 const port = Number(process.argv[3] ?? 8080);
 const absoluteRoot = resolve(root);
+const rootPrefix = absoluteRoot.endsWith(sep) ? absoluteRoot : absoluteRoot + sep;
 
 const mime = {
     '.html': 'text/html; charset=utf-8',
@@ -35,7 +36,7 @@ const server = createServer(async (req, res) => {
         // SPA fallback for client-side routes
         const candidates = [normalize(join(absoluteRoot, rel)), normalize(join(absoluteRoot, 'index.html'))];
         for (const candidate of candidates) {
-            if (!candidate.startsWith(absoluteRoot)) {
+            if (candidate !== absoluteRoot && !candidate.startsWith(rootPrefix)) {
                 continue;
             }
             try {

@@ -94,15 +94,17 @@ console.log(postReloadText.slice(0, 700));
 const survived = await page.getByText(PLAN_NAME, { exact: false }).first().isVisible().catch(() => false);
 console.log(`plan visible after reload: ${survived}`);
 
-// Byte-level probe: does the cached database actually contain the plan name?
-const probe = await page.evaluate(async ([planName]) => {
+// Byte-level probe: does any cached database contain the plan name?
+const probes = await page.evaluate(async ([planName]) => {
     const cache = await caches.open('physiquinator-db');
     const keys = await cache.keys();
+    const results = [];
+    const needle = Array.from(planName).map((c) => c.charCodeAt(0));
     for (const request of keys) {
         const resp = await cache.match(request);
+        if (!resp) continue;
         const buf = new Uint8Array(await resp.arrayBuffer());
         // UTF-8/ASCII scan for the plan name inside the sqlite file
-        const needle = Array.from(planName).map((c) => c.charCodeAt(0));
         let found = false;
         outer: for (let i = 0; i <= buf.length - needle.length; i++) {
             for (let j = 0; j < needle.length; j++) {
@@ -114,11 +116,11 @@ const probe = await page.evaluate(async ([planName]) => {
             break;
         }
         const url = String(request.url ?? request);
-        return { file: url.slice(url.lastIndexOf('/') + 1), size: buf.length, containsPlan: found };
+        results.push({ file: url.slice(url.lastIndexOf('/') + 1), size: buf.length, containsPlan: found });
     }
-    return null;
+    return results;
 }, [PLAN_NAME]);
-console.log(`cache blob probe: ${JSON.stringify(probe)}`);
+console.log(`cache blob probe: ${JSON.stringify(probes)}`);
 
 for (const e of errors.slice(0, 5)) {
     console.log(e);

@@ -34,7 +34,7 @@ Console.WriteLine("Building Windows application...");
 Console.WriteLine("Includes: WindowsAppSDK runtime bundled");
 Console.WriteLine("Requires on the user's machine: .NET 11 Desktop Runtime (x64)");
 
-var start = new ProcessStartInfo(ResolveDotNet())
+var start = new ProcessStartInfo(OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet")
 {
     ArgumentList =
     {
@@ -47,6 +47,8 @@ var start = new ProcessStartInfo(ResolveDotNet())
         "-p:PublishTrimmed=false",
         "-o", output,
     },
+    RedirectStandardOutput = true,
+    RedirectStandardError = true,
     UseShellExecute = false,
 };
 
@@ -95,17 +97,3 @@ if (zip is not null)
 
 Console.WriteLine("Run the application from the output folder. Download the .NET 11 Desktop Runtime at https://dotnet.microsoft.com/download/dotnet/11.0");
 return 0;
-
-static string ResolveDotNet()
-{
-    string executable = OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet";
-    foreach (string dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
-    {
-        string candidate = Path.Combine(dir.Trim(), executable);
-        if (File.Exists(candidate))
-        {
-            return candidate;
-        }
-    }
-    return executable;
-}

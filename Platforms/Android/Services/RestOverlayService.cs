@@ -68,6 +68,7 @@ public sealed class RestOverlayService : Service
     private bool _dismissed;
     private bool _wasForeground = true;
     private bool _stopping;
+    private bool _logSetPending;
     private ScreenStateReceiver? _screenReceiver;
     private bool _isScreenInteractive = true;
 
@@ -100,10 +101,6 @@ public sealed class RestOverlayService : Service
     private AndroidTextView? _weightValue;
     private AndroidTextView? _repsValue;
     private AndroidView? _completeSection;
-    private AndroidView? _restingActionsRow;
-    private AndroidView? _readyActionsRow;
-    private AndroidTextButton? _restAddTimeButton;
-    private AndroidTextButton? _readyAddTimeButton;
 
     // Compact UI references
     private AndroidTextView? _compactPrimaryText;
@@ -126,12 +123,10 @@ public sealed class RestOverlayService : Service
     private sealed record OverlayTheme(
         string ThemeId,
         bool IsDark,
-        AndroidColor Paper,
         AndroidColor Chip,
         AndroidColor ChipWell,
         AndroidColor Ink,
         AndroidColor Stone,
-        AndroidColor Hairline,
         AndroidColor HairlineStrong,
         AndroidColor Border,
         AndroidColor Shadow,
@@ -205,15 +200,17 @@ public sealed class RestOverlayService : Service
             {
                 if (session?.CurrentPlan == null)
                 {
+                    IsOverlayHidden = false;
+                    EnsureForegroundStarted(ReadSessionState());
                     StopForegroundAndSelf();
                     return StartCommandResult.NotSticky;
                 }
 
-                EnsureForegroundStarted(ReadSessionState());
                 IsRunning = true;
                 _dismissed = false;
                 IsOverlayHidden = false;
                 _wasForeground = MainActivity.IsInForeground;
+                EnsureForegroundStarted(ReadSessionState());
                 RefreshOngoingNotification();
                 UpdateOverlayVisibility();
                 return StartCommandResult.NotSticky;
@@ -318,7 +315,8 @@ public sealed class RestOverlayService : Service
         _isScreenInteractive = true;
         if (_overlayView != null && !_dismissed && !MainActivity.IsInForeground)
         {
-            try { UpdateTicker(); } catch { }
+            try { UpdateTicker(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService screen-on tick failed: {ex}"); }
             StartTicker();
         }
     }
@@ -431,10 +429,6 @@ public sealed class RestOverlayService : Service
         _weightValue = null;
         _repsValue = null;
         _completeSection = null;
-        _restingActionsRow = null;
-        _readyActionsRow = null;
-        _restAddTimeButton = null;
-        _readyAddTimeButton = null;
 
         _compactPrimaryText = null;
         _compactSubText = null;
@@ -526,7 +520,8 @@ public sealed class RestOverlayService : Service
             _windowManager?.AddView(rootContainer, _layoutParams);
             _overlayView = rootContainer;
 
-            try { UpdateTicker(); } catch { }
+            try { UpdateTicker(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService overlay tick failed: {ex}"); }
 
             StartTicker();
         }
@@ -560,7 +555,7 @@ public sealed class RestOverlayService : Service
 
         _statusDot = new AndroidView(this)
         {
-            Background = CreateSquareDotBackground(theme.VoltFill, theme.Border)
+            Background = CreateFlatBoxBackground(theme.VoltFill, theme.Border, strokeDp: 1)
         };
         headerBar.AddView(_statusDot, new LinearLayout.LayoutParams(Dp(10), Dp(10))
         {
@@ -687,10 +682,9 @@ public sealed class RestOverlayService : Service
 
         // 3-column rest action bar with +Ns, Reset, and Skip buttons.
         var restActions = new AndroidLinearLayout(this) { Orientation = Orientation.Horizontal };
-        _restingActionsRow = restActions;
 
-        _restAddTimeButton = CreateTintedTextAction(
-            FormatAddLabel(addSeconds),
+        AndroidTextButton restAddTimeBtn = CreateTintedTextAction(
+            $"+{AndroidRestNotificationService.FormatAddLabel(addSeconds, uppercaseSeconds: true)}",
             $"Add {addSeconds} seconds to rest",
             Blend(theme.Cyan, theme.ChipWell, theme.IsDark ? 0.16f : 0.14f),
             Blend(theme.Cyan, theme.Border, 0.65f),
@@ -716,7 +710,7 @@ public sealed class RestOverlayService : Service
             theme.Shadow,
             OnSkipClicked);
 
-        restActions.AddView(_restAddTimeButton, new LinearLayout.LayoutParams(0, Dp(44), 1f) { RightMargin = Dp(8) });
+        restActions.AddView(restAddTimeBtn, new LinearLayout.LayoutParams(0, Dp(44), 1f) { RightMargin = Dp(8) });
         restActions.AddView(restResetBtn, new LinearLayout.LayoutParams(0, Dp(44), 1f) { RightMargin = Dp(8) });
         restActions.AddView(restSkipBtn, new LinearLayout.LayoutParams(0, Dp(44), 1f));
         resting.AddView(restActions, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
@@ -775,10 +769,9 @@ public sealed class RestOverlayService : Service
         });
 
         var readyActions = new AndroidLinearLayout(this) { Orientation = Orientation.Horizontal };
-        _readyActionsRow = readyActions;
 
-        _readyAddTimeButton = CreateTintedTextAction(
-            FormatAddLabel(addSeconds),
+        AndroidTextButton readyAddTimeBtn = CreateTintedTextAction(
+            $"+{AndroidRestNotificationService.FormatAddLabel(addSeconds, uppercaseSeconds: true)}",
             $"Start {addSeconds}s rest",
             Blend(theme.Cyan, theme.ChipWell, theme.IsDark ? 0.16f : 0.14f),
             Blend(theme.Cyan, theme.Border, 0.65f),
@@ -797,7 +790,7 @@ public sealed class RestOverlayService : Service
 
         AndroidLinearLayout logSetBtn = CreatePrimaryLogSetButton(theme);
 
-        readyActions.AddView(_readyAddTimeButton, new LinearLayout.LayoutParams(Dp(68), Dp(44)) { RightMargin = Dp(8) });
+        readyActions.AddView(readyAddTimeBtn, new LinearLayout.LayoutParams(Dp(68), Dp(44)) { RightMargin = Dp(8) });
         readyActions.AddView(readyResetBtn, new LinearLayout.LayoutParams(Dp(46), Dp(44)) { RightMargin = Dp(8) });
         readyActions.AddView(logSetBtn, new LinearLayout.LayoutParams(0, Dp(44), 1f));
         ready.AddView(readyActions, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MatchParent, LinearLayout.LayoutParams.WrapContent));
@@ -857,7 +850,7 @@ public sealed class RestOverlayService : Service
 
         _statusDot = new AndroidView(this)
         {
-            Background = CreateSquareDotBackground(theme.VoltFill, theme.Ink)
+            Background = CreateFlatBoxBackground(theme.VoltFill, theme.Ink, strokeDp: 1)
         };
         row.AddView(_statusDot, new LinearLayout.LayoutParams(Dp(9), Dp(9))
         {
@@ -1036,26 +1029,17 @@ public sealed class RestOverlayService : Service
         return btn;
     }
 
-    private AndroidButton CreateHeaderIconButton(int iconRes, string description, OverlayTheme theme, Action<object?, EventArgs> click)
-    {
-        var button = new AndroidButton(this)
-        {
-            ContentDescription = description
-        };
-        button.SetImageResource(iconRes);
-        button.SetScaleType(ImageView.ScaleType.FitCenter);
-        button.SetAdjustViewBounds(true);
-        button.SetPadding(Dp(7), Dp(7), Dp(7) + Dp(2), Dp(7) + Dp(2));
-        button.SetColorFilter(theme.Ink);
-        button.Background = CreatePlateBackground(theme.Chip, theme.Border, theme.Shadow, borderDp: 1, shadowDp: 2);
-
-        button.Click += (s, e) =>
-        {
-            try { click(s, e); }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService header button failed: {ex}"); }
-        };
-        return button;
-    }
+    private AndroidButton CreateHeaderIconButton(int iconRes, string description, OverlayTheme theme, Action<object?, EventArgs> click) =>
+        CreateIconButton(
+            iconRes,
+            description,
+            theme.Chip,
+            theme.Border,
+            theme.Ink,
+            theme.Shadow,
+            paddingDp: 7,
+            borderDp: 1,
+            click);
 
     private AndroidButton CreateTintedIconAction(
         int iconRes,
@@ -1064,6 +1048,27 @@ public sealed class RestOverlayService : Service
         AndroidColor borderColor,
         AndroidColor iconColor,
         AndroidColor shadowColor,
+        Action<object?, EventArgs> click) =>
+        CreateIconButton(
+            iconRes,
+            description,
+            bgColor,
+            borderColor,
+            iconColor,
+            shadowColor,
+            paddingDp: 10,
+            borderDp: 2,
+            click);
+
+    private AndroidButton CreateIconButton(
+        int iconRes,
+        string description,
+        AndroidColor bgColor,
+        AndroidColor borderColor,
+        AndroidColor iconColor,
+        AndroidColor shadowColor,
+        int paddingDp,
+        int borderDp,
         Action<object?, EventArgs> click)
     {
         var button = new AndroidButton(this)
@@ -1073,14 +1078,14 @@ public sealed class RestOverlayService : Service
         button.SetImageResource(iconRes);
         button.SetScaleType(ImageView.ScaleType.FitCenter);
         button.SetAdjustViewBounds(true);
-        button.SetPadding(Dp(10), Dp(10), Dp(10) + Dp(2), Dp(10) + Dp(2));
+        button.SetPadding(Dp(paddingDp), Dp(paddingDp), Dp(paddingDp) + Dp(2), Dp(paddingDp) + Dp(2));
         button.SetColorFilter(iconColor);
-        button.Background = CreatePlateBackground(bgColor, borderColor, shadowColor, borderDp: 2, shadowDp: 2);
+        button.Background = CreatePlateBackground(bgColor, borderColor, shadowColor, borderDp: borderDp, shadowDp: 2);
 
         button.Click += (s, e) =>
         {
             try { click(s, e); }
-            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService action failed: {ex}"); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService icon button failed: {ex}"); }
         };
         return button;
     }
@@ -1224,13 +1229,13 @@ public sealed class RestOverlayService : Service
     {
         WeightUnit unit = GetWeightUnit();
         var unitSuffix = GetUnitSuffix(unit);
-        _weightHeaderLabel?.Text = _currentLogType == ExerciseLogType.BodyweightReps && IsBodyweightOnly(_currentWeightKg)
+        _weightHeaderLabel?.Text = _currentLogType == ExerciseLogType.BodyweightReps && ExerciseWeightFormatter.IsBodyweightOnly(_currentWeightKg)
             ? "BW"
             : unitSuffix;
 
         if (_currentLogType == ExerciseLogType.BodyweightReps)
         {
-            if (IsBodyweightOnly(_currentWeightKg))
+            if (ExerciseWeightFormatter.IsBodyweightOnly(_currentWeightKg))
             {
                 _weightValue?.Text = "BW";
             }
@@ -1248,9 +1253,6 @@ public sealed class RestOverlayService : Service
 
         _repsValue?.Text = $"{_currentReps}";
     }
-
-    private static bool IsBodyweightOnly(double weightKg) =>
-        ExerciseWeightFormatter.IsBodyweightOnly(weightKg);
 
     private void OnToggleExpandClicked(object? sender, EventArgs e)
     {
@@ -1289,16 +1291,20 @@ public sealed class RestOverlayService : Service
 
     private void OnLogSetClicked(object? sender, EventArgs e)
     {
+        if (_logSetPending)
+            return;
+
         WorkoutQuickActionService? quickAction = ResolveQuickAction();
         if (quickAction == null)
             return;
 
+        _logSetPending = true;
         double? weight = _currentWeightKg;
         int? reps = _currentLogType != ExerciseLogType.Duration ? _currentReps : null;
         _ = LogSetAsync(quickAction, weight, reps);
     }
 
-    private static async Task LogSetAsync(WorkoutQuickActionService quickAction, double? weightKg, int? reps)
+    private async Task LogSetAsync(WorkoutQuickActionService quickAction, double? weightKg, int? reps)
     {
         try
         {
@@ -1318,6 +1324,10 @@ public sealed class RestOverlayService : Service
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"RestOverlayService log set failed: {ex}");
+        }
+        finally
+        {
+            _logSetPending = false;
         }
     }
 
@@ -1411,24 +1421,22 @@ public sealed class RestOverlayService : Service
         WorkoutPlan plan = session.CurrentPlan;
         var exerciseIndex = session.GetUpNextExerciseIndex();
         string? nextExerciseName = null;
-        int? nextSetIndex = null;
-        int? nextSetTotal = null;
-        int warmupCount = 0;
         int restIntervalSeconds = 0;
         ExerciseLogType logType = ExerciseLogType.WeightAndReps;
+        ExercisePlan? nextExercise = null;
+        int? nextSetIndex = null;
 
         if (exerciseIndex >= 0 && exerciseIndex < plan.Exercises.Count)
         {
             ExercisePlan exercise = plan.Exercises[exerciseIndex];
+            nextExercise = exercise;
             nextExerciseName = exercise.Name;
-            nextSetTotal = exercise.TotalSetCount;
-            warmupCount = exercise.WarmupSetCount;
             restIntervalSeconds = exercise.RestIntervalSeconds;
             logType = exercise.LogType;
             var defaultWeight = exercise.DefaultWeightKg ?? 0;
             var defaultReps = exercise.DefaultReps ?? 10;
             var setIndex = session.GetFirstUncompletedSetIndex(exerciseIndex);
-            nextSetIndex = setIndex >= 0 ? setIndex + 1 : null;
+            nextSetIndex = setIndex >= 0 ? setIndex : null;
 
             if (exerciseIndex != _trackedExerciseIndex || setIndex != _trackedSetIndex)
             {
@@ -1451,9 +1459,9 @@ public sealed class RestOverlayService : Service
 
         OverlayTheme theme = ResolveTheme(this);
         if (_isExpanded)
-            UpdateExpandedUi(session, theme, nextExerciseName, nextSetIndex, nextSetTotal, warmupCount, restIntervalSeconds, logType);
+            UpdateExpandedUi(session, theme, nextExerciseName, nextExercise, nextSetIndex, restIntervalSeconds, logType);
         else
-            UpdateCompactUi(session, theme, nextExerciseName, nextSetIndex, nextSetTotal, warmupCount);
+            UpdateCompactUi(session, theme, nextExerciseName, nextExercise, nextSetIndex);
     }
 
     private async Task SeedFromHistoryAsync(WorkoutPlan plan, ExercisePlan exercise, int exerciseIndex, int setIndex)
@@ -1467,27 +1475,10 @@ public sealed class RestOverlayService : Service
                 return;
 
             WorkoutSessionLogEntity? open = await history.GetInProgressSessionForPlanAsync(plan.Id);
-            double? seededWeight = null;
-            int? seededReps = null;
-
-            IReadOnlyDictionary<string, IReadOnlyDictionary<int, LastSetMetrics>> lastCompleted =
-                await history.GetLastCompletedSessionSetMetricsByExerciseAsync(plan, open?.Id);
-            if (lastCompleted.TryGetValue(exercise.Name, out IReadOnlyDictionary<int, LastSetMetrics>? bySet)
-                && bySet.TryGetValue(setIndex, out LastSetMetrics? historyMetrics))
-            {
-                seededWeight = historyMetrics.WeightKg;
-                seededReps = historyMetrics.Reps;
-            }
-            else if (open != null)
-            {
-                IReadOnlyList<WorkoutSetLogEntity> openSets = await history.GetSetsForSessionAsync(open.Id);
-                WorkoutSetLogEntity? lastSameExercise = openSets.LastOrDefault(s => s.ExerciseIndex == exerciseIndex);
-                if (lastSameExercise != null)
-                {
-                    seededWeight = lastSameExercise.WeightKg;
-                    seededReps = lastSameExercise.Reps;
-                }
-            }
+            LastSetMetrics? previous = await history.GetPreviousSetMetricsAsync(
+                plan, exercise.Name, exerciseIndex, setIndex, open?.Id);
+            double? seededWeight = previous?.WeightKg;
+            int? seededReps = previous?.Reps;
 
             if (seededWeight == null && seededReps == null)
                 return;
@@ -1503,7 +1494,8 @@ public sealed class RestOverlayService : Service
                     _currentReps = Math.Max(1, seededReps.Value);
 
                 UpdateStepperDisplay();
-                try { UpdateTicker(); } catch { }
+                try { UpdateTicker(); }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"RestOverlayService history seed tick failed: {ex}"); }
             });
         }
         catch (Exception ex)
@@ -1512,20 +1504,28 @@ public sealed class RestOverlayService : Service
         }
     }
 
+    private static (bool IsWarmup, int SetNumber, int SetKindTotal, bool HasSet) GetNextSetInfo(
+        ExercisePlan? exercise,
+        int? setIndex)
+    {
+        if (exercise is null || setIndex is null)
+            return (false, 0, 0, false);
+
+        var index = setIndex.Value;
+        return (exercise.IsWarmupSet(index), exercise.GetSetNumber(index), exercise.GetSetKindTotal(index), true);
+    }
+
     private void UpdateExpandedUi(
         WorkoutSessionService session,
         OverlayTheme theme,
         string? nextExerciseName,
+        ExercisePlan? nextExercise,
         int? nextSetIndex,
-        int? nextSetTotal,
-        int warmupCount,
         int restIntervalSeconds,
         ExerciseLogType logType)
     {
-        var isWarmup = nextSetIndex.HasValue && nextSetIndex.Value <= warmupCount;
-        var setNumber = nextSetIndex.HasValue ? (isWarmup ? nextSetIndex.Value : nextSetIndex.Value - warmupCount) : 0;
-        var setKindTotal = nextSetTotal.HasValue ? (isWarmup ? warmupCount : nextSetTotal.Value - warmupCount) : 0;
-        var setLabel = nextSetIndex.HasValue && nextSetTotal.HasValue
+        var (isWarmup, setNumber, setKindTotal, hasSet) = GetNextSetInfo(nextExercise, nextSetIndex);
+        var setLabel = hasSet
             ? (isWarmup ? $"WARM-UP {setNumber}/{setKindTotal}" : $"SET {setNumber}/{setKindTotal}")
             : string.Empty;
 
@@ -1534,7 +1534,7 @@ public sealed class RestOverlayService : Service
             var remaining = session.RestSecondsRemaining;
             AndroidColor timerColor = GetTimerColor(theme, remaining);
 
-            _statusDot?.Background = CreateSquareDotBackground(remaining <= 10 ? timerColor : theme.VoltFill, theme.Border);
+            _statusDot?.Background = CreateFlatBoxBackground(remaining <= 10 ? timerColor : theme.VoltFill, theme.Border, strokeDp: 1);
             _kickerText?.Text = "REST";
 
             SetVisible(_restingSection, true);
@@ -1586,7 +1586,7 @@ public sealed class RestOverlayService : Service
         }
         else if (nextExerciseName != null)
         {
-            _statusDot?.Background = CreateSquareDotBackground(isWarmup ? theme.FillAmber : theme.VoltFill, theme.Border);
+            _statusDot?.Background = CreateFlatBoxBackground(isWarmup ? theme.FillAmber : theme.VoltFill, theme.Border, strokeDp: 1);
             _kickerText?.Text = isWarmup ? "WARM-UP" : "NEXT SET";
 
             SetVisible(_restingSection, false);
@@ -1628,7 +1628,7 @@ public sealed class RestOverlayService : Service
         }
         else
         {
-            _statusDot?.Background = CreateSquareDotBackground(theme.FillGreen, theme.Border);
+            _statusDot?.Background = CreateFlatBoxBackground(theme.FillGreen, theme.Border, strokeDp: 1);
             _kickerText?.Text = "DONE";
             SetVisible(_restingSection, false);
             SetVisible(_betweenSetsSection, false);
@@ -1640,20 +1640,17 @@ public sealed class RestOverlayService : Service
         WorkoutSessionService session,
         OverlayTheme theme,
         string? nextExerciseName,
-        int? nextSetIndex,
-        int? nextSetTotal,
-        int warmupCount)
+        ExercisePlan? nextExercise,
+        int? nextSetIndex)
     {
-        var isWarmup = nextSetIndex.HasValue && nextSetIndex.Value <= warmupCount;
-        var setNumber = nextSetIndex.HasValue ? (isWarmup ? nextSetIndex.Value : nextSetIndex.Value - warmupCount) : 0;
-        var setKindTotal = nextSetTotal.HasValue ? (isWarmup ? warmupCount : nextSetTotal.Value - warmupCount) : 0;
+        var (isWarmup, setNumber, setKindTotal, hasSet) = GetNextSetInfo(nextExercise, nextSetIndex);
 
         if (session.IsResting)
         {
             var remaining = session.RestSecondsRemaining;
             AndroidColor timerColor = GetTimerColor(theme, remaining);
 
-            _statusDot?.Background = CreateSquareDotBackground(remaining <= 10 ? timerColor : theme.VoltFill, theme.Ink);
+            _statusDot?.Background = CreateFlatBoxBackground(remaining <= 10 ? timerColor : theme.VoltFill, theme.Ink, strokeDp: 1);
 
             if (_compactPrimaryText != null)
             {
@@ -1664,7 +1661,7 @@ public sealed class RestOverlayService : Service
 
             if (_compactSubText != null)
             {
-                var setPart = nextSetIndex.HasValue && nextSetTotal.HasValue
+                var setPart = hasSet
                     ? (isWarmup ? $"W{setNumber}/{setKindTotal}" : $"{setNumber}/{setKindTotal}")
                     : string.Empty;
                 var namePart = (nextExerciseName ?? string.Empty).ToUpperInvariant();
@@ -1683,11 +1680,11 @@ public sealed class RestOverlayService : Service
         }
         else if (nextExerciseName != null)
         {
-            _statusDot?.Background = CreateSquareDotBackground(isWarmup ? theme.Yellow : theme.VoltFill, theme.Ink);
+            _statusDot?.Background = CreateFlatBoxBackground(isWarmup ? theme.Yellow : theme.VoltFill, theme.Ink, strokeDp: 1);
 
             if (_compactPrimaryText != null)
             {
-                _compactPrimaryText.Text = nextSetIndex.HasValue && nextSetTotal.HasValue
+                _compactPrimaryText.Text = hasSet
                     ? (isWarmup ? $"W{setNumber}/{setKindTotal}" : $"SET {setNumber}/{setKindTotal}")
                     : "READY";
                 _compactPrimaryText.SetTextSize(ComplexUnitType.Sp, 14);
@@ -1708,7 +1705,7 @@ public sealed class RestOverlayService : Service
         }
         else
         {
-            _statusDot?.Background = CreateSquareDotBackground(theme.Success, theme.Ink);
+            _statusDot?.Background = CreateFlatBoxBackground(theme.Success, theme.Ink, strokeDp: 1);
 
             if (_compactPrimaryText != null)
             {
@@ -1736,7 +1733,7 @@ public sealed class RestOverlayService : Service
         if (logType == ExerciseLogType.Duration)
         {
             var timePart = $"{_currentReps}S";
-            if (IsBodyweightOnly(_currentWeightKg))
+            if (ExerciseWeightFormatter.IsBodyweightOnly(_currentWeightKg))
                 return timePart;
 
             var formatted = ExerciseWeightFormatter.FormatWeight(Math.Abs(_currentWeightKg), unit);
@@ -1745,7 +1742,7 @@ public sealed class RestOverlayService : Service
 
         if (logType == ExerciseLogType.BodyweightReps)
         {
-            if (IsBodyweightOnly(_currentWeightKg))
+            if (ExerciseWeightFormatter.IsBodyweightOnly(_currentWeightKg))
                 return $"BW × {_currentReps}";
 
             var formatted = ExerciseWeightFormatter.FormatWeight(Math.Abs(_currentWeightKg), unit);
@@ -1810,24 +1807,10 @@ public sealed class RestOverlayService : Service
         return $"{totalSeconds}";
     }
 
-    private static string FormatAddLabel(int addSeconds)
-    {
-        if (addSeconds < 60)
-            return $"+{addSeconds}S";
-
-        var m = addSeconds / 60;
-        var s = addSeconds % 60;
-        return $"+{m}:{s:D2}";
-    }
-
     private static WeightUnit GetWeightUnit()
     {
-        try
-        {
-            if (IPlatformApplication.Current?.Services.GetService(typeof(WeightUnitService)) is WeightUnitService unitService)
-                return unitService.Current;
-        }
-        catch { }
+        if (IPlatformApplication.Current?.Services.GetService(typeof(WeightUnitService)) is WeightUnitService unitService)
+            return unitService.Current;
         return WeightUnit.Kilograms;
     }
 
@@ -1888,38 +1871,10 @@ public sealed class RestOverlayService : Service
 
     private static WorkoutTimerState ReadSessionState()
     {
-        WorkoutSessionService? session = ResolveSession();
-        if (session == null || session.CurrentPlan == null)
-            return new WorkoutTimerState(null, null, 0, null, null, null, null);
+        if (IPlatformApplication.Current?.Services.GetService(typeof(RestTimerCoordinator)) is RestTimerCoordinator coordinator)
+            return coordinator.CurrentState;
 
-        WorkoutPlan plan = session.CurrentPlan;
-        var exerciseIndex = session.GetUpNextExerciseIndex();
-        string? nextExercise = null;
-        int? nextSetNumber = null;
-        int? nextSetKindTotal = null;
-        bool nextSetIsWarmup = false;
-        if (exerciseIndex >= 0 && exerciseIndex < plan.Exercises.Count)
-        {
-            ExercisePlan exercise = plan.Exercises[exerciseIndex];
-            nextExercise = exercise.Name;
-            var setIndex = session.GetFirstUncompletedSetIndex(exerciseIndex);
-            if (setIndex >= 0)
-            {
-                nextSetNumber = exercise.GetSetNumber(setIndex);
-                nextSetKindTotal = exercise.GetSetKindTotal(setIndex);
-                nextSetIsWarmup = exercise.IsWarmupSet(setIndex);
-            }
-        }
-
-        return new WorkoutTimerState(
-            plan.Name,
-            session.RestEndsAtUtc,
-            session.RestSecondsRemaining,
-            nextExercise,
-            exerciseIndex >= 0 ? exerciseIndex : null,
-            nextSetNumber,
-            nextSetKindTotal,
-            nextSetIsWarmup);
+        return new WorkoutTimerState(null, null, 0, null, null, null, null);
     }
 
     internal int Dp(int value) => (int)(value * Resources!.DisplayMetrics!.Density);
@@ -2078,12 +2033,10 @@ public sealed class RestOverlayService : Service
         return new OverlayTheme(
             ThemeId: themeId,
             IsDark: isDark,
-            Paper: paper,
             Chip: chip,
             ChipWell: AndroidColor.ParseColor(p.Chip2),
             Ink: ink,
             Stone: AndroidColor.ParseColor(p.Stone),
-            Hairline: AndroidColor.ParseColor(p.Hairline),
             HairlineStrong: hairlineStrong,
             Border: edge,
             Shadow: shadow,
@@ -2159,15 +2112,6 @@ public sealed class RestOverlayService : Service
         var ld = new LayerDrawable([borderStrip, fill]);
         ld.SetLayerInset(1, 0, 0, 0, Dp(2));
         return ld;
-    }
-
-    private Drawable CreateSquareDotBackground(AndroidColor fill, AndroidColor border)
-    {
-        var dot = new GradientDrawable();
-        dot.SetColor(fill);
-        dot.SetStroke(Dp(1), border);
-        dot.SetCornerRadius(0);
-        return dot;
     }
 
     private sealed class OverlayDragListener(RestOverlayService service) : Java.Lang.Object, AndroidView.IOnTouchListener

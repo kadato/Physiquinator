@@ -54,6 +54,9 @@ public sealed class RestTimerCoordinator : IDisposable
         _settings.Changed += OnSettingsChanged;
     }
 
+    /// <summary>Snapshot of the workout timer surfaces for the active session.</summary>
+    public WorkoutTimerState CurrentState => BuildState();
+
     public void Dispose()
     {
         _session.RestStateChanged -= OnRestStateChanged;

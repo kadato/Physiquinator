@@ -8,7 +8,7 @@ namespace Physiquinator.Tests.Services;
 /// <summary>
 /// Guards background set logging from the notification quick actions and the
 /// floating overlay: defaults, explicit metrics, duration exercises, the
-/// last-set completion and undo.
+/// last-set completion.
 /// </summary>
 public class WorkoutQuickActionServiceTests : IAsyncLifetime
 {
@@ -242,30 +242,6 @@ public class WorkoutQuickActionServiceTests : IAsyncLifetime
         Assert.Equal("Bench Press", set.ExerciseName);
         Assert.Equal(60, set.WeightKg);
         Assert.Equal(8, set.Reps);
-    }
-
-    [Fact]
-    public async Task UndoLastSetAsync_removes_set_and_history_row_and_stops_rest()
-    {
-        (WorkoutSessionService? session, WorkoutQuickActionService? actions, var sessionId) = await BuildAsync(SamplePlan());
-        await actions.LogNextSetAsync();
-        Assert.True(session.IsResting);
-
-        await actions.UndoLastSetAsync();
-
-        Assert.False(session.IsSetCompleted(0, 0));
-        Assert.False(session.IsResting);
-        Assert.Empty(await _history.GetSetsForSessionAsync(sessionId));
-    }
-
-    [Fact]
-    public async Task UndoLastSetAsync_is_noop_without_sets()
-    {
-        (WorkoutSessionService? session, WorkoutQuickActionService? actions, var _) = await BuildAsync(SamplePlan());
-
-        await actions.UndoLastSetAsync();
-
-        Assert.Empty(session.CompletedSets);
     }
 
     [Fact]

@@ -32,12 +32,6 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
 {
 #pragma warning disable S1144 // Unused private types or members should be removed
 #pragma warning disable S3459 // Unassigned members should be removed
-    private sealed class LastSetMetricsRow
-    {
-        public int? Reps { get; set; }
-        public double? WeightKg { get; set; }
-    }
-
     private sealed class SessionStartUtcRow
     {
         public DateTime StartedAtUtc { get; set; }
@@ -60,13 +54,6 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
     private sealed class ExerciseProgressByNameRow : ExerciseProgressRowBase
     {
         public string ExerciseName { get; set; } = "";
-    }
-
-    private sealed class LatestMetricsByExerciseRow
-    {
-        public string ExerciseName { get; set; } = "";
-        public int? Reps { get; set; }
-        public double? WeightKg { get; set; }
     }
 
     private sealed class LastSessionSetMetricsRow
@@ -125,6 +112,7 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
         public int? SetReps { get; set; }
         public double? SetWeightKg { get; set; }
         public bool SetIsWarmup { get; set; }
+        public DateTime SetUpdatedAtUtc { get; set; }
     }
 #pragma warning restore S1144
 #pragma warning restore S3459
@@ -516,13 +504,10 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
         return (query, args.ToArray());
     }
 
-    private static IReadOnlyList<ExerciseSessionProgressEntry> ToProgressEntries(IEnumerable<ExerciseProgressRowBase> rows) =>
-        [.. rows.Select(r => new ExerciseSessionProgressEntry(r.SessionId, r.StartedAtUtc, r.BestWeightKg, r.TotalReps, r.SetCount, r.TotalVolumeKg))];
-
     private async Task<IReadOnlyList<ExerciseSessionProgressEntry>> QueryProgressEntriesAsync((string Query, object[] Args) built)
     {
         List<ExerciseProgressAggRow> rows = await _db.Database.QueryAsync<ExerciseProgressAggRow>(built.Query, built.Args);
-        return ToProgressEntries(rows);
+        return [.. rows.Select(r => new ExerciseSessionProgressEntry(r.SessionId, r.StartedAtUtc, r.BestWeightKg, r.TotalReps, r.SetCount, r.TotalVolumeKg))];
     }
 
     public async Task<int> GetSessionCountAsync()
@@ -760,7 +745,8 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
                      s.CompletedAtUtc AS SetCompletedAtUtc,
                      s.Reps AS SetReps,
                      s.WeightKg AS SetWeightKg,
-                     s.IsWarmup AS SetIsWarmup
+                     s.IsWarmup AS SetIsWarmup,
+                     s.UpdatedAtUtc AS SetUpdatedAtUtc
               FROM WorkoutSessionLogs sess
               LEFT JOIN WorkoutSetLogs s ON s.SessionId = sess.Id
               ORDER BY sess.StartedAtUtc DESC, s.CompletedAtUtc, s.ExerciseIndex, s.SetIndex");
@@ -801,7 +787,8 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
                     CompletedAtUtc = row.SetCompletedAtUtc,
                     Reps = row.SetReps,
                     WeightKg = row.SetWeightKg,
-                    IsWarmup = row.SetIsWarmup
+                    IsWarmup = row.SetIsWarmup,
+                    UpdatedAtUtc = row.SetUpdatedAtUtc
                 });
             }
         }
@@ -937,59 +924,6 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
         ];
     }
 
-    public async Task<IReadOnlyDictionary<string, LastSetMetrics>> GetLatestSetMetricsByExerciseAsync(Guid workoutPlanId)
-    {
-        await _db.EnsureInitializedAsync();
-
-        var planIdStr = workoutPlanId.ToString();
-        List<LatestMetricsByExerciseRow> rows = await _db.Database.QueryAsync<LatestMetricsByExerciseRow>(
-            @"SELECT ExerciseName, Reps, WeightKg
-              FROM (
-                  SELECT s.ExerciseName AS ExerciseName,
-                         s.Reps AS Reps,
-                         s.WeightKg AS WeightKg,
-                          ROW_NUMBER() OVER (PARTITION BY s.ExerciseName
-                                            ORDER BY s.CompletedAtUtc DESC, s.ExerciseIndex DESC, s.SetIndex DESC) AS rn
-                  FROM WorkoutSetLogs s
-                  INNER JOIN WorkoutSessionLogs sess ON sess.Id = s.SessionId
-                  WHERE sess.WorkoutPlanId = ? AND s.IsWarmup = 0
-              ) ranked
-              WHERE rn = 1",
-            planIdStr);
-
-        var map = new Dictionary<string, LastSetMetrics>(rows.Count);
-        foreach (LatestMetricsByExerciseRow row in rows)
-            map[row.ExerciseName] = new LastSetMetrics(row.Reps, row.WeightKg);
-        return map;
-    }
-
-    /// <summary>
-    /// Reps and weight per set index for each exercise as logged in the most
-    /// recent earlier session of the plan (newest session with set logs other
-    /// than <paramref name="excludeSessionId"/>), so the next workout can
-    /// pre-fill each set with the values of the same set number.
-    /// </summary>
-    public async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<int, LastSetMetrics>>> GetLastSessionSetMetricsByExerciseAsync(
-        Guid workoutPlanId,
-        string? excludeSessionId = null)
-    {
-        await _db.EnsureInitializedAsync();
-
-        var planIdStr = workoutPlanId.ToString();
-        List<LastSessionSetMetricsRow> rows = await _db.Database.QueryAsync<LastSessionSetMetricsRow>(
-            @"SELECT s.ExerciseName, s.SetIndex, s.Reps, s.WeightKg
-              FROM WorkoutSetLogs s
-              WHERE s.SessionId = (
-                  SELECT Id FROM WorkoutSessionLogs
-                  WHERE WorkoutPlanId = ? AND (? IS NULL OR Id != ?)
-                  ORDER BY StartedAtUtc DESC, Id DESC
-                  LIMIT 1
-              )",
-            planIdStr, excludeSessionId, excludeSessionId);
-
-        return BuildSetMetricsByExercise(rows);
-    }
-
     /// <summary>
     /// Returns reps and weight by set index for each exercise in the most
     /// recent fully completed earlier session of <paramref name="plan"/>.
@@ -1029,6 +963,36 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
         return new Dictionary<string, IReadOnlyDictionary<int, LastSetMetrics>>(StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// Returns the reps and weight to seed a set from: the matching set in the
+    /// last completed session, or the last logged set of the exercise in the
+    /// open session when no completed session has one.
+    /// </summary>
+    public async Task<LastSetMetrics?> GetPreviousSetMetricsAsync(
+        WorkoutPlan plan,
+        string exerciseName,
+        int exerciseIndex,
+        int setIndex,
+        string? openSessionId)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+
+        IReadOnlyDictionary<string, IReadOnlyDictionary<int, LastSetMetrics>> lastCompleted =
+            await GetLastCompletedSessionSetMetricsByExerciseAsync(plan, openSessionId);
+        if (lastCompleted.TryGetValue(exerciseName, out IReadOnlyDictionary<int, LastSetMetrics>? bySet)
+            && bySet.TryGetValue(setIndex, out LastSetMetrics? historyMetrics))
+        {
+            return historyMetrics;
+        }
+
+        if (openSessionId is null)
+            return null;
+
+        IReadOnlyList<WorkoutSetLogEntity> openSets = await GetSetsForSessionAsync(openSessionId);
+        WorkoutSetLogEntity? lastSameExercise = openSets.LastOrDefault(s => s.ExerciseIndex == exerciseIndex);
+        return lastSameExercise is null ? null : new LastSetMetrics(lastSameExercise.Reps, lastSameExercise.WeightKg);
+    }
+
     private static bool IsSessionFullyCompleted(WorkoutPlan expectedPlan, IReadOnlyList<LastSessionSetMetricsRow> rows)
     {
         if (expectedPlan.Exercises.Count == 0 || rows.Count == 0)
@@ -1065,29 +1029,6 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
             ((Dictionary<int, LastSetMetrics>)setDict)[row.SetIndex] = new LastSetMetrics(row.Reps, row.WeightKg);
         }
         return result;
-    }
-
-    /// <summary>
-    /// Latest logged reps and weight for this exercise name under the same workout plan (any session, including the current one).
-    /// </summary>
-    public async Task<LastSetMetrics?> GetLatestSetMetricsForExerciseAsync(Guid workoutPlanId, string exerciseName)
-    {
-        if (string.IsNullOrWhiteSpace(exerciseName)) return null;
-        await _db.EnsureInitializedAsync();
-
-        var planIdStr = workoutPlanId.ToString();
-        List<LastSetMetricsRow> rows = await _db.Database.QueryAsync<LastSetMetricsRow>(
-            @"SELECT s.Reps AS Reps, s.WeightKg AS WeightKg
-              FROM WorkoutSetLogs s
-              INNER JOIN WorkoutSessionLogs sess ON sess.Id = s.SessionId
-              WHERE sess.WorkoutPlanId = ? AND s.ExerciseName = ? AND s.IsWarmup = 0
-              ORDER BY s.CompletedAtUtc DESC, s.ExerciseIndex DESC, s.SetIndex DESC
-              LIMIT 1",
-            planIdStr, exerciseName);
-
-        LastSetMetricsRow? row = rows.FirstOrDefault();
-        if (row == null) return null;
-        return new LastSetMetrics(row.Reps, row.WeightKg);
     }
 
     /// <summary>
@@ -1251,20 +1192,7 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
         return true;
     }
 
-    public async Task DeleteSessionAsync(string sessionId)
-    {
-        if (string.IsNullOrWhiteSpace(sessionId)) return;
-        await _db.EnsureInitializedAsync();
-        var nowUtc = _time.GetUtcNow().UtcDateTime;
-
-        await _db.Database.RunInTransactionAsync(conn =>
-        {
-            conn.Table<WorkoutSetLogEntity>().Where(s => s.SessionId == sessionId).Delete();
-            conn.Table<WorkoutSessionLogEntity>().Where(s => s.Id == sessionId).Delete();
-            conn.InsertOrReplace(SyncTombstoneEntity.Create(SyncTombstoneEntity.TypeSession, sessionId, nowUtc));
-        }).ConfigureAwait(false);
-        _changeNotifier?.NotifyDataChanged();
-    }
+    public Task DeleteSessionAsync(string sessionId) => DeleteSessionsAsync([sessionId]);
 
     public async Task DeleteSessionsAsync(IEnumerable<string> sessionIds)
     {
@@ -1303,27 +1231,6 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
         _changeNotifier?.NotifyDataChanged();
     }
 
-    /// <summary>Re-inserts deleted set logs of a session (undo support).</summary>
-    public async Task RestoreSetLogsAsync(string sessionId, IReadOnlyList<WorkoutSetLogEntity> sets)
-    {
-        if (string.IsNullOrWhiteSpace(sessionId) || sets is null || sets.Count == 0) return;
-        await _db.EnsureInitializedAsync();
-
-        var nowUtc = _time.GetUtcNow().UtcDateTime;
-        await _db.Database.RunInTransactionAsync(conn =>
-        {
-            InsertNormalizedSets(conn, sessionId, sets);
-            foreach (var set in sets.Where(s => !string.IsNullOrWhiteSpace(s.Id)))
-            {
-                conn.Execute(
-                    "DELETE FROM SyncTombstones WHERE Key = ?",
-                    SyncTombstoneEntity.MakeKey(SyncTombstoneEntity.TypeSet, set.Id));
-            }
-            conn.Execute("UPDATE WorkoutSessionLogs SET UpdatedAtUtc = ? WHERE Id = ?", nowUtc, sessionId);
-        });
-        _changeNotifier?.NotifyDataChanged();
-    }
-
     /// <summary>
     /// Rewrites the exercise index of every set log of a session after the
     /// exercise order changed mid-workout (old exercise index to new index).
@@ -1338,6 +1245,8 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
             .ToListAsync();
         if (rows.Count == 0) return;
 
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
+        var changed = false;
         await _db.Database.RunInTransactionAsync(conn =>
         {
             foreach (WorkoutSetLogEntity row in rows)
@@ -1345,10 +1254,17 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
                 if (mapping.TryGetValue(row.ExerciseIndex, out var newIndex))
                 {
                     row.ExerciseIndex = newIndex;
+                    row.UpdatedAtUtc = nowUtc;
                     conn.Update(row);
+                    changed = true;
                 }
             }
+
+            if (changed)
+                conn.Execute("UPDATE WorkoutSessionLogs SET UpdatedAtUtc = ? WHERE Id = ?", nowUtc, sessionId);
         });
+        if (changed)
+            _changeNotifier?.NotifyDataChanged();
     }
 
     public static WorkoutPlan? TryParsePlanSnapshot(string? json)
@@ -1371,7 +1287,9 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
         if (row != null)
         {
             row.PlanSnapshotJson = planSnapshotJson;
+            row.UpdatedAtUtc = _time.GetUtcNow().UtcDateTime;
             await _db.Database.UpdateAsync(row);
+            _changeNotifier?.NotifyDataChanged();
         }
     }
 }

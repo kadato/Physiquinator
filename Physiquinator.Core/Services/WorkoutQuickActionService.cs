@@ -65,24 +65,10 @@ public sealed class WorkoutQuickActionService(
         int? fallbackReps = null;
         if (weightKg == null || reps == null)
         {
-            IReadOnlyDictionary<string, IReadOnlyDictionary<int, LastSetMetrics>> lastCompleted =
-                await history.GetLastCompletedSessionSetMetricsByExerciseAsync(plan, open?.Id);
-            if (lastCompleted.TryGetValue(exercise.Name, out IReadOnlyDictionary<int, LastSetMetrics>? bySet)
-                && bySet.TryGetValue(setIndex, out LastSetMetrics? historyMetrics))
-            {
-                fallbackWeight = historyMetrics.WeightKg;
-                fallbackReps = historyMetrics.Reps;
-            }
-            else if (open != null)
-            {
-                IReadOnlyList<WorkoutSetLogEntity> openSets = await history.GetSetsForSessionAsync(open.Id);
-                WorkoutSetLogEntity? lastSameExercise = openSets.LastOrDefault(s => s.ExerciseIndex == exerciseIndex);
-                if (lastSameExercise != null)
-                {
-                    fallbackWeight = lastSameExercise.WeightKg;
-                    fallbackReps = lastSameExercise.Reps;
-                }
-            }
+            LastSetMetrics? previous = await history.GetPreviousSetMetricsAsync(
+                plan, exercise.Name, exerciseIndex, setIndex, open?.Id);
+            fallbackWeight = previous?.WeightKg;
+            fallbackReps = previous?.Reps;
         }
 
         double? loggedWeight = weightKg ?? fallbackWeight ?? exercise.DefaultWeightKg ?? 0.0;
@@ -105,29 +91,5 @@ public sealed class WorkoutQuickActionService(
             session.StartRest(exercise.RestIntervalSeconds);
 
         return new QuickActionResult(status, exercise.Name, setIndex + 1, exercise.TotalSetCount);
-    }
-
-    /// <summary>
-    /// Removes the most recently logged set (session state and history row)
-    /// and stops any running rest so the set can be re-logged.
-    /// </summary>
-    public async Task UndoLastSetAsync()
-    {
-        if (session.CompletedSets.Count == 0)
-            return;
-
-        // Delete the persisted row before raising the completion event so an
-        // open workout page that refreshes from history sees the final state.
-        WorkoutPlan? plan = session.CurrentPlan;
-        WorkoutSessionLogEntity? open = plan != null
-            ? await history.GetInProgressSessionForPlanAsync(plan.Id)
-            : await history.GetAnyInProgressSessionAsync();
-        if (open != null)
-            await history.TryDeleteLastSetLogAsync(open.Id);
-
-        if (!session.TryUndoLastSet(out _))
-            return;
-
-        session.SkipRest();
     }
 }

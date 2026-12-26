@@ -23,7 +23,6 @@ public sealed class AndroidRestNotificationService(
 {
     public const int OngoingRestNotificationId = 9100;
     public const int ImmediateRestCompleteNotificationId = 9002;
-    public const string OngoingChannelId = "physiquinator_rest_ongoing";
     /// <summary>Silent low-importance channel for the mandatory FGS notification, invisible to the user.</summary>
     public const string SilentOngoingChannelId = "physiquinator_rest_ongoing_silent";
     public const string RestEndChannelId = "physiquinator_rest";
@@ -313,10 +312,6 @@ public sealed class AndroidRestNotificationService(
         silentOngoing.EnableVibration(false);
         nm.CreateNotificationChannel(silentOngoing);
 
-        // Keep the old ongoing channel for backward-compat in case it was already created.
-        nm.CreateNotificationChannel(new NotificationChannel(OngoingChannelId, "Workout timer status",
-            NotificationImportance.Default));
-
         // Alert channel with sound + vibration.
         var alertChannel = new NotificationChannel(RestEndChannelId, "Rest timer",
             NotificationImportance.High)
@@ -369,17 +364,10 @@ public sealed class AndroidRestNotificationService(
         }
     }
 
-    internal static string FormatRemaining(int totalSeconds)
-    {
-        var m = totalSeconds / 60;
-        var s = totalSeconds % 60;
-        return $"{m}:{s:D2}";
-    }
-
-    private static string FormatAddLabel(int addSeconds)
+    internal static string FormatAddLabel(int addSeconds, bool uppercaseSeconds = false)
     {
         if (addSeconds < 60)
-            return $"{addSeconds}s";
+            return $"{addSeconds}{(uppercaseSeconds ? "S" : "s")}";
 
         var m = addSeconds / 60;
         var s = addSeconds % 60;

@@ -1,6 +1,5 @@
 #pragma warning disable S5034 // ValueTask consumed once via AsTask().WaitAsync, false positive
 using Microsoft.JSInterop;
-using Physiquinator.Core.Data;
 
 namespace Physiquinator.Wasm.Services;
 
@@ -80,8 +79,14 @@ public sealed class WasmDbPersistence(IJSRuntime js, ILogger<WasmDbPersistence> 
                         continue;
 
                     var checkpointConnection = new SQLite.SQLiteAsyncConnection(file);
-                    await checkpointConnection.ExecuteAsync("PRAGMA wal_checkpoint(TRUNCATE);").WaitAsync(TimeSpan.FromSeconds(3), cancellationToken);
-                    await checkpointConnection.CloseAsync();
+                    try
+                    {
+                        await checkpointConnection.ExecuteAsync("PRAGMA wal_checkpoint(TRUNCATE);").WaitAsync(TimeSpan.FromSeconds(3), cancellationToken);
+                    }
+                    finally
+                    {
+                        await checkpointConnection.CloseAsync();
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -180,10 +185,6 @@ public sealed class WasmDbPersistence(IJSRuntime js, ILogger<WasmDbPersistence> 
         catch (JSException ex)
         {
             throw new InvalidOperationException("Failed to import wasm-persist module", ex);
-        }
-        catch (JSDisconnectedException ex)
-        {
-            throw new InvalidOperationException("JS disconnected while importing wasm-persist module", ex);
         }
 
         return _module;

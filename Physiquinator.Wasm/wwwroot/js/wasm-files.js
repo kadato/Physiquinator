@@ -18,22 +18,39 @@ window.physiquinatorWasm = {
         setTimeout(() => URL.revokeObjectURL(url), 5000);
     },
 
-    pickJson(pickerTitle) {
+    pickJson() {
         return new Promise((resolve) => {
             const input = document.createElement('input');
             input.type = 'file';
             input.accept = 'application/json,.json';
-            if (pickerTitle) {
-                input.setAttribute('data-title', pickerTitle);
-            }
-            input.onchange = async () => {
+            input.style.display = 'none';
+            document.body.appendChild(input);
+            let settled = false;
+            const finish = (value) => {
+                if (settled) return;
+                settled = true;
+                input.remove();
+                resolve(value);
+            };
+            input.addEventListener('change', async () => {
                 const file = input.files && input.files[0];
                 if (!file) {
-                    resolve(null);
+                    finish(null);
                     return;
                 }
-                resolve(await file.text());
-            };
+                try {
+                    finish(await file.text());
+                }
+                catch {
+                    finish(null);
+                }
+            });
+            // Regaining window focus with no selection means the picker was cancelled.
+            window.addEventListener('focus', () => {
+                setTimeout(() => {
+                    if (!input.files || !input.files.length) finish(null);
+                }, 300);
+            }, { once: true });
             input.click();
         });
     },

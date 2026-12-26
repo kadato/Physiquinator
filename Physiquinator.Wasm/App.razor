@@ -43,6 +43,10 @@ else
     private bool _initializing;
     private string _status = "Preparing your local database...";
     private string? _error;
+    private readonly SemaphoreSlim _initGate = new(1, 1);
+    private int _initVersion;
+    private CancellationTokenSource? _errorDelayCts;
+    private Task? _autosaveLoop;
 
     [Inject]
     private WasmDbPersistence Persistence { get; set; } = default!;
@@ -68,90 +72,117 @@ else
 
     private async Task InitializeAsync()
     {
-        _error = null;
-        _status = "Preparing your local database...";
-        await InvokeAsync(StateHasChanged);
-
-        bool restoreOk = false;
+        var version = Interlocked.Increment(ref _initVersion);
+        await _initGate.WaitAsync();
         try
         {
-            // Never brick the app: bound the restore to 12s. A hang here was
-            // the hard-refresh forever spinner.
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
-            await Persistence.RestoreAllAsync(cts.Token).WaitAsync(cts.Token);
-            Logger.LogInformation("Database restore completed");
-            restoreOk = true;
-        }
-        catch (OperationCanceledException ex)
-        {
-            Logger.LogWarning(ex, "Database restore timed out after 12s");
-            _error = "Restore timed out. Your browser may have blocked Cache Storage. Try Retry, or clear local data.";
-            _status = "Restore timed out";
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Database restore failed");
-            _error = $"Restore failed: {ex.Message}";
-            _status = "Restore failed";
-        }
+            if (version != Volatile.Read(ref _initVersion))
+                return;
 
-        // PageHide hook is best effort. Never let it block the boot gate.
-        try
-        {
-            using var cts2 = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await Persistence.InstallPageHideSaveHookAsync(cts2.Token).WaitAsync(cts2.Token);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "PageHide hook install failed");
-        }
+            _error = null;
+            _status = "Preparing your local database...";
+            await InvokeAsync(StateHasChanged);
 
-        // Run first-launch initialization behind the splash and write the result
-        // to Cache Storage before the UI opens. That step sets the theme, loads
-        // the schedule, and seeds demo data.
-        //
-        // Without this save, the seed flags land in localStorage immediately
-        // while the database file only changes on the autosave timer. A reload
-        // between the two restores the pre-seed file with the flags already set,
-        // leaving an empty app that never seeds again.
-        //
-        // Resolved through the provider, not injected. Resolving it during
-        // component construction would construct AppDatabase before the restore
-        // above, and SQLite would keep the empty pre-restore file open.
-        try
-        {
-            await Services.GetRequiredService<AppInitializationService>().EnsureInitializedAsync();
-            await Persistence.SaveAllAsync(force: true);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Initial database save failed");
-        }
+            bool restoreOk = false;
+            try
+            {
+                // Never brick the app: bound the restore to 12s. A hang here was
+                // the hard-refresh forever spinner.
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+                await Persistence.RestoreAllAsync(cts.Token).WaitAsync(cts.Token);
+                Logger.LogInformation("Database restore completed");
+                restoreOk = true;
+            }
+            catch (OperationCanceledException ex)
+            {
+                Logger.LogWarning(ex, "Database restore timed out after 12s");
+                _error = "Restore timed out. Your browser may have blocked Cache Storage. Try Retry, or clear local data.";
+                _status = "Restore timed out";
+            }
 
-        _ = StartAutosaveLoopAsync();
+            if (_error != null)
+                await InvokeAsync(StateHasChanged);
 
-        // Always proceed: a fresh empty database is better than an infinite spinner.
-        // If we had an error we still show it briefly, but we unblock the app so
-        // the user can reach Settings and export or reset.
-        if (!restoreOk && _error != null)
-        {
-            // Keep the error visible for 1.5s before unblocking, so the user sees it.
-            await Task.Delay(1500);
+            // PageHide hook is best effort. Never let it block the boot gate.
+            try
+            {
+                using var cts2 = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await Persistence.InstallPageHideSaveHookAsync(cts2.Token).WaitAsync(cts2.Token);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "PageHide hook install failed");
+            }
+
+            // Run first-launch initialization behind the splash and write the result
+            // to Cache Storage before the UI opens. That step sets the theme, loads
+            // the schedule, and seeds demo data.
+            //
+            // Without this save, the seed flags land in localStorage immediately
+            // while the database file only changes on the autosave timer. A reload
+            // between the two restores the pre-seed file with the flags already set,
+            // leaving an empty app that never seeds again.
+            //
+            // Resolved through the provider, not injected. Resolving it during
+            // component construction would construct AppDatabase before the restore
+            // above, and SQLite would keep the empty pre-restore file open.
+            try
+            {
+                await Services.GetRequiredService<AppInitializationService>().EnsureInitializedAsync();
+                await Persistence.SaveAllAsync(force: true);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "Initial database save failed");
+            }
+
+            _autosaveLoop ??= StartAutosaveLoopAsync();
+
+            if (version != Volatile.Read(ref _initVersion))
+                return;
+
+            // Always proceed: a fresh empty database is better than an infinite spinner.
+            // If we had an error we still show it briefly, but we unblock the app so
+            // the user can reach Settings and export or reset.
+            if (!restoreOk && _error != null)
+            {
+                var delayCts = new CancellationTokenSource();
+                _errorDelayCts = delayCts;
+                try
+                {
+                    // Keep the error visible for 1.5s before unblocking, so the user sees it.
+                    await Task.Delay(1500, delayCts.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    // A retry superseded this attempt.
+                }
+                finally
+                {
+                    if (ReferenceEquals(_errorDelayCts, delayCts))
+                        _errorDelayCts = null;
+                    delayCts.Dispose();
+                }
+            }
+
+            if (version != Volatile.Read(ref _initVersion))
+                return;
+
+            _ready = true;
+            await InvokeAsync(StateHasChanged);
         }
-
-        _ready = true;
-        await InvokeAsync(StateHasChanged);
+        finally
+        {
+            _initGate.Release();
+        }
     }
 
     private async Task RetryAsync()
     {
         _ready = false;
-        _initializing = false;
-        _error = null;
-        _status = "Preparing your local database...";
-        await InvokeAsync(StateHasChanged);
+        if (_errorDelayCts is { } delayCts)
+            await delayCts.CancelAsync();
         // OnAfterRender will not re-fire, so trigger directly.
-        _initializing = true;
         await InitializeAsync();
     }
 
@@ -185,28 +216,21 @@ else
 
     private async Task StartAutosaveLoopAsync()
     {
-        try
+        // The save itself is skipped when the database file is unchanged, so a
+        // short interval is cheap. It bounds what a reload or tab close can
+        // lose to about two seconds. The pagehide hook is the fast path, but
+        // its async interop does not always finish while the page tears down.
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        while (await timer.WaitForNextTickAsync())
         {
-            // The save itself is skipped when the database file is unchanged, so a
-            // short interval is cheap. It bounds what a reload or tab close can
-            // lose to about two seconds. The pagehide hook is the fast path, but
-            // its async interop does not always finish while the page tears down.
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
-            while (await timer.WaitForNextTickAsync())
+            try
             {
-                try
-                {
-                    await Persistence.SaveAllAsync();
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogWarning(ex, "Autosave failed");
-                }
+                await Persistence.SaveAllAsync();
             }
-        }
-        catch (OperationCanceledException ex)
-        {
-            Logger.LogDebug(ex, "Autosave loop canceled");
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "Autosave failed");
+            }
         }
     }
 }

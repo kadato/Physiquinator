@@ -1,6 +1,0 @@
-/* Layout shell skeleton. Every chrome, page-container, pill, and FAB style
-   lives in app-overrides.css so all hosts render from one source. This file
-   only carries what is unique to the MainLayout element. */
-.app-shell {
-    max-height: 100%;
-}

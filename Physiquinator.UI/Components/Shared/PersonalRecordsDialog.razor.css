@@ -53,7 +53,6 @@
 
 html[data-theme-mode="light"] .pr-dialog-row__icon {
     background: color-mix(in srgb, var(--pl-purple) 12%, transparent);
-    border: 1.5px solid var(--pl-purple);
     color: var(--pl-purple-text);
 }
 
@@ -114,12 +113,6 @@ html[data-theme-mode="light"] .pr-dialog-row__value {
     justify-content: center !important;
 }
 
-.pr-dialog-row__chevron.mud-icon-root {
-    font-size: 18px !important;
-    width: 18px !important;
-    height: 18px !important;
-}
-
 .pr-dialog-close.mud-button-root {
     min-height: 44px !important;
     padding: 0 16px !important;
@@ -136,19 +129,8 @@ html[data-theme-mode="light"] .pr-dialog-row__value {
     transition: transform 90ms ease, box-shadow 90ms ease, border-color 120ms ease, background 120ms ease !important;
 }
 
-.pr-dialog-close.mud-button-root:hover {
-    border-color: var(--pl-yellow) !important;
-    background: var(--pl-chip) !important;
-}
-
-.pr-dialog-close.mud-button-root:active {
-    transform: translate(2px, 2px) !important;
-    box-shadow: none !important;
-}
-
 html[data-theme-mode="light"] .pr-dialog-close.mud-button-root {
     border: 1.5px solid var(--pl-ink-border) !important;
-    background: var(--pl-chip-2) !important;
 }
 
 html[data-theme-mode="light"] .pr-dialog-row__date,

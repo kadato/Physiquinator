@@ -175,7 +175,7 @@
 }
 
 /* Jump-to-latest pill. JS toggles hidden while the reader is scrolled up. */
-.ai-jump-latest {
+.ai-chat-messages ::deep .ai-jump-latest {
 	position: sticky;
 	bottom: 10px;
 	z-index: 5;
@@ -198,7 +198,7 @@
 	cursor: pointer;
 	box-shadow: none;
 }
-.ai-jump-latest[hidden] {
+.ai-chat-messages ::deep .ai-jump-latest[hidden] {
 	display: none;
 }
 
@@ -248,69 +248,68 @@
 	word-break: break-word;
 	overflow-wrap: anywhere;
 }
-.ai-rendered-markdown .ai-md-h3 {
+.ai-rendered-markdown ::deep .ai-md-h3 {
 	font-size: 1.15rem;
 	font-weight: 700;
 	margin: 0.6rem 0 0.3rem 0;
 }
-.ai-rendered-markdown .ai-md-h4 {
+.ai-rendered-markdown ::deep .ai-md-h4 {
 	font-size: 1rem;
 	font-weight: 600;
 	margin: 0.5rem 0 0.25rem 0;
 }
-.ai-rendered-markdown .ai-md-h5 {
+.ai-rendered-markdown ::deep .ai-md-h5 {
 	font-size: 0.875rem;
 	font-weight: 600;
 	margin: 0.4rem 0 0.2rem 0;
 }
-.ai-rendered-markdown .ai-md-p {
+.ai-rendered-markdown ::deep .ai-md-p {
 	margin-bottom: 0.45rem;
 }
-.ai-rendered-markdown .ai-md-p:last-child {
+.ai-rendered-markdown ::deep .ai-md-p:last-child {
 	margin-bottom: 0;
 }
-.ai-rendered-markdown .ai-md-spacer {
+.ai-rendered-markdown ::deep .ai-md-spacer {
 	height: 0.4rem;
 }
-.ai-rendered-markdown ul,
-.ai-rendered-markdown .ai-md-list {
+.ai-rendered-markdown ::deep ul,
+.ai-rendered-markdown ::deep .ai-md-list {
 	padding-left: 1.5rem !important;
 	margin: 0.4rem 0 0.6rem 0 !important;
 	list-style-position: outside !important;
 }
-.ai-rendered-markdown ul,
-.ai-rendered-markdown .ai-md-list {
+.ai-rendered-markdown ::deep ul {
 	list-style-type: disc !important;
 }
-.ai-rendered-markdown ol {
+.ai-rendered-markdown ::deep ol {
 	padding-left: 1.5rem !important;
 	margin: 0.4rem 0 0.6rem 0 !important;
 	list-style-type: decimal !important;
 	list-style-position: outside !important;
 }
-.ai-rendered-markdown li {
+.ai-rendered-markdown ::deep li {
 	margin-bottom: 0.25rem !important;
 	line-height: 1.5 !important;
 }
-.ai-rendered-markdown .ai-checklist-item {
+.ai-rendered-markdown ::deep .ai-checklist-item {
 	display: flex !important;
 	align-items: flex-start !important;
 	gap: 0.5rem !important;
 	margin: 0.25rem 0 !important;
 	line-height: 1.4 !important;
 }
-.ai-rendered-markdown .ai-md-quote {
+.ai-rendered-markdown ::deep .ai-md-quote {
 	padding: 0.5rem 0.75rem !important;
 	margin: 0.4rem 0 !important;
 	border-radius: var(--radius) !important;
 	font-style: normal !important;
 }
-.ai-rendered-markdown .ai-inline-code {
+.ai-rendered-markdown ::deep .ai-inline-code {
 	padding: 2px 6px !important;
 	border-radius: var(--radius) !important;
 	font-size: 0.85em !important;
 }
-.ai-rendered-markdown .ai-code-block {
+.ai-rendered-markdown ::deep .ai-code-block {
 	border-radius: var(--radius) !important;
 	padding: 0.6rem 0.8rem !important;
 	margin: 0.5rem 0 !important;
@@ -319,17 +318,17 @@
 	line-height: 1.4 !important;
 	max-width: 100%;
 }
-.ai-rendered-markdown .ai-md-link {
+.ai-rendered-markdown ::deep .ai-md-link {
 	text-decoration: underline !important;
 	text-underline-offset: 2px !important;
 	word-break: break-all !important;
 }
-.ai-rendered-markdown .ai-md-hr {
+.ai-rendered-markdown ::deep .ai-md-hr {
 	border: none !important;
 	border-top: var(--hairline) !important;
 	margin: 0.75rem 0 !important;
 }
-.ai-rendered-markdown .ai-md-table-wrap {
+.ai-rendered-markdown ::deep .ai-md-table-wrap {
 	overflow-x: auto !important;
 	margin: 0.5rem 0 !important;
 	border: var(--hairline) !important;
@@ -337,13 +336,13 @@
 	max-width: 100%;
 	-webkit-overflow-scrolling: touch;
 }
-.ai-rendered-markdown .ai-md-table {
+.ai-rendered-markdown ::deep .ai-md-table {
 	width: 100% !important;
 	border-collapse: collapse !important;
 	font-size: 0.875rem !important;
 }
-.ai-rendered-markdown .ai-md-table th,
-.ai-rendered-markdown .ai-md-table td {
+.ai-rendered-markdown ::deep .ai-md-table th,
+.ai-rendered-markdown ::deep .ai-md-table td {
 	padding: 6px 10px !important;
 	border-bottom: var(--hairline) !important;
 	text-align: left !important;
@@ -357,17 +356,12 @@
 	border: none !important;
 	box-shadow: none !important;
 }
-.ai-chat-textfield input,
-.ai-chat-textfield textarea {
+::deep .ai-chat-textfield input,
+::deep .ai-chat-textfield textarea {
 	font-size: 16px !important;
 	line-height: 1.4 !important;
 }
-::deep .ai-chat-textfield.mud-input-control {
-	margin: 0 !important;
-}
-::deep .ai-chat-textfield .mud-input.mud-input-outlined {
-	background: transparent !important;
-}
+/* Higher specificity than the light-theme input border rules in app-overrides.css. */
 ::deep .ai-chat-textfield .mud-input-outlined-border {
 	border: none !important;
 	box-shadow: none !important;
@@ -375,9 +369,6 @@
 ::deep .ai-chat-textfield.mud-input-control.mud-input-focused .mud-input-outlined-border {
 	border: none !important;
 	box-shadow: none !important;
-}
-::deep .ai-chat-textfield .mud-input-label-outlined {
-	display: none !important;
 }
 .ai-chat-messages {
 	overscroll-behavior: contain;

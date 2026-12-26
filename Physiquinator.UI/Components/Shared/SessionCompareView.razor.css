@@ -16,7 +16,6 @@
 .compare-table tr:nth-child(even) td { background: color-mix(in srgb, var(--pl-chip-2) 60%, transparent); }
 .compare-table__exercise { min-width: 120px; }
 .compare-table__exercise-name { font-family: var(--font-display); font-weight: 800; font-size: 0.875rem; display: block; }
-.compare-table__only-badge { display: inline-flex; margin-top: 3px; padding: 1px 6px; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; background: var(--pl-chip-2); border: 1px solid var(--pl-hairline); color: var(--pl-stone); }
 .compare-table__type-hint { display: block; margin-top: 2px; font-size: 0.6875rem; color: var(--pl-stone); }
 .compare-table__subtle { font-weight: 700; color: var(--pl-stone); text-transform: none; letter-spacing: 0; }
 .compare-table__delta-head { text-align: right; }

@@ -74,9 +74,7 @@ public class ThemeService : IAsyncDisposable, IThemeInitialization
 
     public event Action? ThemeChanged;
 
-    public async Task EnsureInitializedAsync() => await EnsureInitializedCoreAsync().ConfigureAwait(true);
-
-    private async Task EnsureInitializedCoreAsync()
+    public async Task EnsureInitializedAsync()
     {
         if (_initialized)
         {
@@ -106,7 +104,7 @@ public class ThemeService : IAsyncDisposable, IThemeInitialization
         if (!ThemePreference.IsValidPreference(preference))
             throw new ArgumentException($"Unknown theme '{preference}'.", nameof(preference));
 
-        await EnsureInitializedCoreAsync().ConfigureAwait(true);
+        await EnsureInitializedAsync().ConfigureAwait(true);
 
         var effective = await _js.InvokeAsync<string>("physiquinatorTheme.setPreference", preference, GetSuffix()).ConfigureAwait(true);
 
@@ -121,7 +119,7 @@ public class ThemeService : IAsyncDisposable, IThemeInitialization
     /// <summary>Clears the stored theme preference so appearance matches the OS again.</summary>
     public async Task ResetStoredPreferenceToSystemAsync()
     {
-        await EnsureInitializedCoreAsync().ConfigureAwait(true);
+        await EnsureInitializedAsync().ConfigureAwait(true);
 
         ThemeInitResult result = await _js.InvokeAsync<ThemeInitResult>("physiquinatorTheme.resetStoredPreferenceToSystem", GetSuffix()).ConfigureAwait(true);
 

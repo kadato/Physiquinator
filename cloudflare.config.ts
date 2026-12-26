@@ -6,8 +6,7 @@ export default defineConfig({
     compatibilityDate: "2026-09-29",
     assets: {
       // Blazor WASM is an SPA: serve index.html for unknown paths so the
-      // client router renders its own NotFound UI. Mirrors the `_redirects`
-      // fallback (`/* /index.html 200`) at the routing layer.
+      // client router renders its own NotFound UI.
       notFoundHandling: "single-page-application"
     }
   }

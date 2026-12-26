@@ -1,19 +1,65 @@
 (() => {
     window.physiquinator = window.physiquinator || {};
-    /** Scroll horizontal heatmap so the most recent week is visible (mobile). */
-    window.physiquinator.scrollHeatmapToEnd = (el) => {
-        if (!el) return;
-        try {
+    const scrollEndObservers = new WeakMap();
+
+    const scrollOverflowingXToEnd = (el) => {
+        if (el && el.scrollWidth > el.clientWidth) {
+            el.scrollLeft = el.scrollWidth - el.clientWidth;
+        }
+    };
+
+    /** Scroll the nearest horizontal scroll container under root to its end. */
+    const scrollVisualizationToEnd = (root) => {
+        if (!root) return;
+        requestAnimationFrame(() => {
             requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    if (el.scrollWidth > el.clientWidth) {
-                        el.scrollLeft = el.scrollWidth - el.clientWidth;
+                try {
+                    let el = root;
+                    while (el && el !== document.body) {
+                        const style = getComputedStyle(el);
+                        const scrollableX = style.overflowX === "auto" || style.overflowX === "scroll";
+                        if (scrollableX && el.scrollWidth > el.clientWidth) {
+                            scrollOverflowingXToEnd(el);
+                            return;
+                        }
+                        el = el.parentElement;
                     }
-                });
+                } catch {
+                    /* ignore */
+                }
             });
+        });
+    };
+
+    /** Scroll horizontal heatmap so the most recent week is visible (mobile). */
+    window.physiquinator.scrollHeatmapToEnd = scrollVisualizationToEnd;
+
+    /**
+     * Keep a heatmap or graph scrolled to its end whenever it becomes visible
+     * again (for example after switching back to a cached tab) or resizes.
+     */
+    window.physiquinator.observeScrollToEnd = (el) => {
+        if (!el || scrollEndObservers.has(el)) return;
+        scrollVisualizationToEnd(el);
+        if (typeof ResizeObserver === "undefined") return;
+        try {
+            const observer = new ResizeObserver(() => {
+                if (el.clientWidth > 0) {
+                    scrollVisualizationToEnd(el);
+                }
+            });
+            observer.observe(el);
+            scrollEndObservers.set(el, observer);
         } catch {
             /* ignore */
         }
+    };
+
+    window.physiquinator.unobserveScrollToEnd = (el) => {
+        const observer = scrollEndObservers.get(el);
+        if (!observer) return;
+        observer.disconnect();
+        scrollEndObservers.delete(el);
     };
 
     /** Move keyboard focus to a heatmap cell by its roving-tabindex index. */
@@ -135,9 +181,7 @@
                 document.head.appendChild(meta);
             }
             meta.setAttribute("content", paper);
-            try {
-                document.documentElement.style.colorScheme = isLightTheme(theme) ? "light" : "dark";
-            } catch { /* ignore */ }
+            document.documentElement.style.colorScheme = isLightTheme(theme) ? "light" : "dark";
         } catch { /* ignore */ }
     };
 
@@ -178,11 +222,7 @@
                     }
                 };
 
-                if (mediaQuery.addEventListener) {
-                    mediaQuery.addEventListener("change", mediaListener);
-                } else {
-                    mediaQuery.addListener(mediaListener);
-                }
+                mediaQuery.addEventListener("change", mediaListener);
             }
 
             return { preference, effective };
@@ -211,11 +251,7 @@
         },
         dispose: () => {
             if (mediaQuery && mediaListener) {
-                if (mediaQuery.removeEventListener) {
-                    mediaQuery.removeEventListener("change", mediaListener);
-                } else {
-                    mediaQuery.removeListener(mediaListener);
-                }
+                mediaQuery.removeEventListener("change", mediaListener);
             }
             mediaQuery = null;
             mediaListener = null;
@@ -238,8 +274,21 @@
         }
     }
 
+    const sortableDefaults = {
+        animation: 0,
+        delay: 140,
+        delayOnTouchOnly: true,
+        touchStartThreshold: 12,
+        forceFallback: true,
+        fallbackTolerance: 12,
+        swapThreshold: 0.65,
+        scroll: true,
+        bubbleScroll: true,
+        scrollSensitivity: 40,
+        scrollSpeed: 12
+    };
+
     window.planReorder = {
-        sortable: null,
         sortables: [],
         _dragState: null,
         init: function (listId, dotNetRef) {
@@ -289,17 +338,7 @@
             const common = {
                 group: "plan-exercises",
                 handle: ".plan-exercise-handle",
-                animation: 0,
-                delay: 140,
-                delayOnTouchOnly: true,
-                touchStartThreshold: 12,
-                forceFallback: true,
-                fallbackTolerance: 12,
-                swapThreshold: 0.65,
-                scroll: true,
-                bubbleScroll: true,
-                scrollSensitivity: 40,
-                scrollSpeed: 12,
+                ...sortableDefaults,
                 fallbackClass: "plan-exercise-row--fallback",
                 ghostClass: "plan-exercise-row--ghost",
                 chosenClass: "plan-exercise-row--chosen",
@@ -311,7 +350,6 @@
             try {
                 const outer = Sortable.create(el, common);
                 this.sortables.push(outer);
-                this.sortable = outer;
             } catch (e) {}
             el.querySelectorAll(".plan-exercise-group").forEach(g => {
                 try {
@@ -325,10 +363,6 @@
             (this.sortables || []).forEach(s => { try { s.destroy(); } catch (e) {} });
             this.sortables = [];
             this._dragState = null;
-            if (this.sortable) {
-                try { this.sortable.destroy(); } catch (e) {}
-                this.sortable = null;
-            }
         }
     };
 
@@ -342,17 +376,7 @@
             this.destroy();
             this.sortable = Sortable.create(el, {
                 handle: ".plan-card-handle",
-                animation: 0,
-                delay: 140,
-                delayOnTouchOnly: true,
-                touchStartThreshold: 12,
-                forceFallback: true,
-                fallbackTolerance: 12,
-                swapThreshold: 0.65,
-                scroll: true,
-                bubbleScroll: true,
-                scrollSensitivity: 40,
-                scrollSpeed: 12,
+                ...sortableDefaults,
                 fallbackClass: "plan-card--fallback",
                 ghostClass: "plan-card--ghost",
                 chosenClass: "plan-card--chosen",

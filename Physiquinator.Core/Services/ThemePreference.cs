@@ -24,17 +24,6 @@ public static class ThemePreference
     public const string GithubLight = "github-light";
     public const string NightOwl = "night-owl";
 
-    /// <summary>All theme ids that can appear as an effective data-theme value (excludes "system").</summary>
-    public static readonly IReadOnlyList<string> EffectiveThemes =
-    [
-        Light, Dark,
-        TokyoNight, TokyoNightStorm, TokyoNightMoon, TokyoNightLight,
-        Dracula, Monokai, OneDarkPro, Nord,
-        SolarizedDark, SolarizedLight,
-        GithubDark, GithubLight,
-        NightOwl
-    ];
-
     /// <summary>All persisted preference values including "system".</summary>
     public static readonly IReadOnlyList<string> AllPreferences =
     [
@@ -68,7 +57,7 @@ public static class ThemePreference
         SolarizedLight => false,
         GithubLight => false,
         // "system" is not an effective theme; caller should resolve it first.
-        _ => theme is not Light and not TokyoNightLight and not SolarizedLight and not GithubLight
+        _ => true
     };
 
     public static string GetDisplayName(string? theme) => theme switch
@@ -90,16 +79,6 @@ public static class ThemePreference
         GithubLight => "GitHub Light",
         NightOwl => "Night Owl",
         _ => theme ?? "Unknown"
-    };
-
-    public static string GetThemeGroup(string? theme) => theme switch
-    {
-        Light or Dark => "Physiquinator",
-        TokyoNight or TokyoNightStorm or TokyoNightMoon or TokyoNightLight => "Tokyo Night",
-        Dracula or Monokai or OneDarkPro or Nord or SolarizedDark or GithubDark or NightOwl => "Dark",
-        SolarizedLight or GithubLight => "Light",
-        System => "System",
-        _ => "Other"
     };
 
     public static IReadOnlyList<ThemeOption> Options { get; } =

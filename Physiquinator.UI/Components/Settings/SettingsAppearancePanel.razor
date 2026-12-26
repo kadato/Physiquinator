@@ -76,8 +76,6 @@
 
     private async Task OnThemePreferenceChanged(string preference)
     {
-        if (preference.StartsWith("__group_", StringComparison.Ordinal))
-            return;
         await ThemeService.SetPreferenceAsync(preference);
         UiFeedback.Success("Theme updated.");
     }

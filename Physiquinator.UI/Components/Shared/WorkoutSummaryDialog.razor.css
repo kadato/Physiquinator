@@ -29,17 +29,6 @@
     min-width: 0;
 }
 
-.wsd__title-heading {
-    font-family: var(--font-display);
-    font-size: 18px;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    line-height: 1.1;
-    color: inherit;
-    margin: 0;
-}
-
 .wsd__title-plan {
     font-family: var(--font-mono);
     font-size: 0.6875rem;
@@ -175,18 +164,7 @@
     color: var(--pl-stone);
 }
 
-.wsd__no-prs {
-    margin: 0;
-    padding: 10px 12px;
-    border: 1.5px dashed var(--pl-hairline-strong);
-    border-radius: var(--radius);
-    font-family: var(--font-mono);
-    font-size: 0.875rem;
-    color: var(--pl-stone);
-}
-
 html[data-theme-mode="light"] .wsd__prs-overline,
-html[data-theme-mode="light"] .wsd__pr-detail,
-html[data-theme-mode="light"] .wsd__no-prs {
+html[data-theme-mode="light"] .wsd__pr-detail {
     color: var(--pl-ink-2);
 }

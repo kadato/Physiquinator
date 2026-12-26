@@ -64,9 +64,6 @@
   Cache-Control: public, max-age=3600, must-revalidate
 /.well-known/api-catalog
   Content-Type: application/json
-/404.html
-  Cache-Control: public, max-age=0, must-revalidate
-
 /*.wasm
   Cache-Control: public, max-age=31536000, immutable
   Content-Type: application/wasm

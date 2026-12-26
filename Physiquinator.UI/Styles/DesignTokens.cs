@@ -309,12 +309,6 @@ public static class DesignTokens
         public const string Error = "#EF5350";
     }
 
-    public static class Shared
-    {
-        public const string Radius = "0px";
-        public const string FontMono = "'Departure Mono', 'JetBrains Mono', ui-monospace, monospace";
-    }
-
     public sealed record ThemePalette(
         string Paper, string Paper2, string Ink, string Stone,
         string Hairline, string HairlineStrong, string Chip, string Chip2,

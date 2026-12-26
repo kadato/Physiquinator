@@ -3,19 +3,6 @@
 /* Undo toast: the whole 48px bar is the touch target. The UNDO span is a
    small volt plate inset inside that bar so it reads as the action. */
 .workout-undo-toast__action {
-    font-size: 11px !important;
-    font-weight: 900 !important;
-    letter-spacing: 0.12em !important;
-    text-transform: uppercase !important;
-    line-height: 1 !important;
-    color: var(--pl-volt-fg) !important;
-    background: var(--pl-volt-fill) !important;
-    border: 1.5px solid var(--pl-volt-edge) !important;
-    border-radius: var(--radius) !important;
-    padding: 7px 12px !important;
     display: inline-flex !important;
     align-items: center !important;
-    margin-left: 6px !important;
-    box-shadow: none !important;
-    white-space: nowrap !important;
 }

@@ -10,49 +10,9 @@ namespace Physiquinator.UI;
 /// </summary>
 public static class PhysiquinatorThemes
 {
-    public static readonly MudTheme Default = new()
-    {
-        PaletteLight = new PaletteLight()
-        {
-            Primary = DesignTokens.TokyoNightLight.VoltFill,
-            PrimaryContrastText = DesignTokens.TokyoNightLight.VoltFg,
-            Secondary = DesignTokens.TokyoNightLight.Purple,
-            Tertiary = DesignTokens.TokyoNightLight.Magenta,
-            Success = DesignTokens.TokyoNightLight.Success,
-            Info = DesignTokens.TokyoNightLight.Cyan,
-            Warning = DesignTokens.TokyoNightLight.Yellow,
-            Error = DesignTokens.TokyoNightLight.Error,
-            Background = DesignTokens.TokyoNightLight.Paper,
-            Surface = DesignTokens.TokyoNightLight.Chip2,
-            AppbarBackground = DesignTokens.TokyoNightLight.Paper,
-            TextPrimary = DesignTokens.TokyoNightLight.Ink,
-            TextSecondary = DesignTokens.TokyoNightLight.Stone,
-            LinesDefault = DesignTokens.TokyoNightLight.HairlineStrong,
-            Divider = DesignTokens.TokyoNightLight.Hairline,
-        },
-        PaletteDark = new PaletteDark()
-        {
-            Primary = DesignTokens.TokyoNight.VoltFill,
-            PrimaryContrastText = DesignTokens.TokyoNight.VoltFg,
-            Secondary = DesignTokens.TokyoNight.Cyan,
-            Tertiary = DesignTokens.TokyoNight.Purple,
-            Success = DesignTokens.TokyoNight.Success,
-            Info = DesignTokens.TokyoNight.Cyan,
-            Warning = DesignTokens.TokyoNight.Yellow,
-            Error = DesignTokens.TokyoNight.Error,
-            Background = DesignTokens.TokyoNight.Paper,
-            Surface = DesignTokens.TokyoNight.Chip2,
-            AppbarBackground = DesignTokens.TokyoNight.Paper,
-            TextPrimary = DesignTokens.TokyoNight.Ink,
-            TextSecondary = DesignTokens.TokyoNight.Stone,
-            LinesDefault = DesignTokens.TokyoNight.HairlineStrong,
-            Divider = DesignTokens.TokyoNight.Hairline,
-        },
-        LayoutProperties = new LayoutProperties()
-        {
-            DefaultBorderRadius = "0px"
-        }
-    };
+    public static readonly MudTheme Default = BuildTheme(
+        DesignTokens.Resolve("tokyo-night-light"),
+        DesignTokens.Resolve("tokyo-night"));
 
     /// <summary>Builds a MudTheme whose palettes follow the resolved CSS tokens for the effective theme.</summary>
     public static MudTheme ForTheme(string? effectiveTheme)
@@ -60,45 +20,47 @@ public static class PhysiquinatorThemes
         var p = DesignTokens.Resolve(effectiveTheme);
 
         // Build fresh theme so CSS variables and Mud palettes stay aligned per theme.
-        return new MudTheme
-        {
-            PaletteLight = new PaletteLight
-            {
-                Primary = p.VoltFill,
-                PrimaryContrastText = p.VoltFg,
-                Secondary = p.Purple,
-                Tertiary = p.Magenta,
-                Success = p.Success,
-                Info = p.Cyan,
-                Warning = p.Yellow,
-                Error = p.Error,
-                Background = p.Paper,
-                Surface = p.Chip2,
-                AppbarBackground = p.Paper,
-                TextPrimary = p.Ink,
-                TextSecondary = p.Stone,
-                LinesDefault = p.HairlineStrong,
-                Divider = p.Hairline,
-            },
-            PaletteDark = new PaletteDark
-            {
-                Primary = p.VoltFill,
-                PrimaryContrastText = p.VoltFg,
-                Secondary = p.Cyan,
-                Tertiary = p.Purple,
-                Success = p.Success,
-                Info = p.Cyan,
-                Warning = p.Yellow,
-                Error = p.Error,
-                Background = p.Paper,
-                Surface = p.Chip2,
-                AppbarBackground = p.Paper,
-                TextPrimary = p.Ink,
-                TextSecondary = p.Stone,
-                LinesDefault = p.HairlineStrong,
-                Divider = p.Hairline,
-            },
-            LayoutProperties = new LayoutProperties { DefaultBorderRadius = "0px" }
-        };
+        return BuildTheme(p, p);
     }
+
+    private static MudTheme BuildTheme(DesignTokens.ThemePalette light, DesignTokens.ThemePalette dark) => new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = light.VoltFill,
+            PrimaryContrastText = light.VoltFg,
+            Secondary = light.Purple,
+            Tertiary = light.Magenta,
+            Success = light.Success,
+            Info = light.Cyan,
+            Warning = light.Yellow,
+            Error = light.Error,
+            Background = light.Paper,
+            Surface = light.Chip2,
+            AppbarBackground = light.Paper,
+            TextPrimary = light.Ink,
+            TextSecondary = light.Stone,
+            LinesDefault = light.HairlineStrong,
+            Divider = light.Hairline,
+        },
+        PaletteDark = new PaletteDark
+        {
+            Primary = dark.VoltFill,
+            PrimaryContrastText = dark.VoltFg,
+            Secondary = dark.Cyan,
+            Tertiary = dark.Purple,
+            Success = dark.Success,
+            Info = dark.Cyan,
+            Warning = dark.Yellow,
+            Error = dark.Error,
+            Background = dark.Paper,
+            Surface = dark.Chip2,
+            AppbarBackground = dark.Paper,
+            TextPrimary = dark.Ink,
+            TextSecondary = dark.Stone,
+            LinesDefault = dark.HairlineStrong,
+            Divider = dark.Hairline,
+        },
+        LayoutProperties = new LayoutProperties { DefaultBorderRadius = "0px" }
+    };
 }

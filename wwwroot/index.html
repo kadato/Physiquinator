@@ -164,11 +164,6 @@
         html[data-theme="github-dark"] .status-bar-safe-area { background: #0D1117; }
         html[data-theme="github-light"] .status-bar-safe-area { background: #FFFFFF; }
         html[data-theme="night-owl"] .status-bar-safe-area { background: #011627; }
-        /* Tall screens (20:9, 21:9) - ensure the app fills the viewport even when the
-           status bar is transparent and the content extends into the cutout. */
-        html, body {
-            height: 100%;
-        }
     </style>
     <link rel="icon" type="image/svg+xml" href="_content/Physiquinator.UI/favicon.svg?v=3" />
     <link rel="icon" type="image/png" sizes="32x32" href="_content/Physiquinator.UI/favicon.png?v=3" />
@@ -184,8 +179,7 @@
     </div>
 
     <script>
-        // Fallback for WebViews without :has() support (Android <105): hide the HTML splash
-        // as soon as Blazor mounts real content into #app.
+        // Hide the HTML splash as soon as Blazor mounts real content into #app.
         (function () {
             var app = document.getElementById('app');
             if (!app) return;
@@ -211,7 +205,7 @@
     </div>
 
     <!-- sortable.min.js and html2canvas.min.js are lazy-loaded on demand -->
-    <script defer src="_content/Physiquinator.UI/js/theme.js?v=107"></script>
+    <script defer src="_content/Physiquinator.UI/js/theme.js?v=108"></script>
     <script defer src="_content/Physiquinator.UI/js/stepperDrag.js"></script>
     <script defer src="_content/Physiquinator.UI/js/appHelpers.js?v=110"></script>
     <script defer src="_content/Physiquinator.UI/js/pwaInstall.js?v=1"></script>

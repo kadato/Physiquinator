@@ -1,6 +1,6 @@
 /* Privacy page: section headings use the brutalist display voice but must fit a
    360px phone. Fluid size with wrapping, so long headings never clip. */
-.privacy-paper .mud-typography-h2 {
+.privacy-paper ::deep .mud-typography-h2 {
     font-size: 22px !important;
     line-height: 1.1 !important;
     overflow-wrap: anywhere !important;

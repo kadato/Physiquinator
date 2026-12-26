@@ -157,12 +157,6 @@
     flex-shrink: 0;
 }
 
-.ai-model-badge--fetched {
-    border-color: var(--pl-hairline-strong);
-    background: var(--pl-chip);
-    color: var(--pl-stone);
-}
-
 .ai-model-list__empty {
     padding: 14px 12px;
     font-size: 0.875rem;

@@ -59,7 +59,7 @@ Preview the new theme by setting `document.documentElement.dataset.theme = "fore
 - Run `dotnet build Physiquinator.UI/Physiquinator.UI.csproj` to ensure `DesignTokens` and `PhysiquinatorThemes` stay in sync.
 - Check the startup splash in `Physiquinator.Web/Components/App.razor`. Its inline `<style>` block carries a per-theme `.app-splash` paper map. It also carries the `theme-color` paper map in the pre-paint boot script for the first paint before CSS loads.
 - Check `wwwroot/index.html`. Its inline `<style>` block carries the same paper maps.
-- Check `Physiquinator.Wasm/wwwroot/index.html` and `Physiquinator.Wasm/wwwroot/404.html`. Their inline `<style>` blocks carry the same paper maps.
+- Check `Physiquinator.Wasm/wwwroot/index.html`. Its inline `<style>` block carries the same paper maps.
 - The Blazor `SplashScreen.razor` stage is styled by `.app-splash` in `app-overrides.css` via `var(--pl-paper)`. It matches exactly.
 - Update all of these files when you change `tokens.css`.
 - The native Android splash in `Platforms/Android/Resources/values/colors.xml` and `values-night/colors.xml` only knows system light and dark. Keep it aligned with the default Tokyo Night papers. Use `#D5D6DB` for light and `#1A1B26` for dark. Per-theme exactness starts at the HTML stage.

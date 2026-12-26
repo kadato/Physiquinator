@@ -1,5 +1,4 @@
 @page "/Error"
-@using Microsoft.AspNetCore.Components.Web
 @inject IHttpContextAccessor HttpContextAccessor
 @{
     var requestId = System.Diagnostics.Activity.Current?.Id ?? HttpContextAccessor.HttpContext?.TraceIdentifier;

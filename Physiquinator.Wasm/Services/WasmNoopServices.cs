@@ -8,21 +8,6 @@ namespace Physiquinator.Wasm.Services;
 /// here. File transfer uses browser downloads and the file picker. Notifications
 /// and vibration use the shared core no-op implementations.
 /// </summary>
-public sealed class WasmNoopUpdateService : IAppUpdateService
-{
-    private static readonly Version Version = new(1, 0, 0);
-
-    public Version CurrentVersion => Version;
-
-    public bool IsSupported => false;
-
-    public Task<UpdateCheckResult> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
-        => Task.FromResult(new UpdateCheckResult(null, false, null));
-
-    public Task DownloadAndInstallAsync(UpdateCheckResult update, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
-        => Task.CompletedTask;
-}
-
 public sealed class WasmFileTransferService(IJSRuntime js) : IFileTransferService
 {
     /// <summary>Triggers a client-side download of the given bytes.</summary>
@@ -39,10 +24,6 @@ public sealed class WasmFileTransferService(IJSRuntime js) : IFileTransferServic
         catch (JSException ex)
         {
             System.Diagnostics.Debug.WriteLine($"Download failed: {ex.Message}");
-        }
-        catch (JSDisconnectedException ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Download disconnected: {ex.Message}");
         }
     }
 

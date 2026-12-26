@@ -67,7 +67,7 @@ builder.Services.AddSingleton<WebDemoRefreshService>();
 builder.Services.AddScoped<WebUserContext>();
 
 builder.Services.AddPhysiquinatorServices(
-    new WebAppPreferences(),
+    new InMemoryAppPreferences(),
     new WebDatabasePathProvider(),
     scopeStatefulServicesPerCircuit: true);
 builder.Services.AddPhysiquinatorUiServices();
@@ -89,7 +89,9 @@ builder.Services.AddSingleton<IVibrationService, NoopVibrationService>();
 // Scoped: the file picker and downloads need the circuit's JS runtime.
 builder.Services.AddScoped<IFileTransferService, WebFileTransferService>();
 
-builder.Services.AddSingleton<IAppUpdateService, NoopAppUpdateService>();
+builder.Services.AddSingleton<IAppUpdateService>(new NoopAppUpdateService(
+    typeof(Program).Assembly.GetName().Version ?? new Version(1, 0, 0),
+    throwOnInstall: true));
 
 builder.Services.AddScoped<WebDbSyncService>();
 

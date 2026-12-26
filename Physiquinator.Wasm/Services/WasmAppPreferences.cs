@@ -28,7 +28,7 @@ public sealed class WasmAppPreferences : InMemoryAppPreferences
         }
         try
         {
-            var json = Js()?.Invoke<string>(
+            var json = _js?.Invoke<string>(
                 "physiquinatorHelpers.readPrefEntries", Prefix);
             if (string.IsNullOrEmpty(json))
             {
@@ -50,15 +50,6 @@ public sealed class WasmAppPreferences : InMemoryAppPreferences
         }
     }
 
-    public override string Get(string key, string defaultValue) =>
-        Values.TryGetValue(key, out var value) ? value : defaultValue;
-
-    public override bool Get(string key, bool defaultValue)
-    {
-        var raw = Get(key, defaultValue ? "true" : "false");
-        return bool.TryParse(raw, out var parsed) ? parsed : defaultValue;
-    }
-
     public override void Set(string key, string value)
     {
         Values[key] = value;
@@ -71,7 +62,7 @@ public sealed class WasmAppPreferences : InMemoryAppPreferences
     {
         try
         {
-            Js()?.Invoke<object?>(
+            _js?.Invoke<object?>(
                 "physiquinatorHelpers.writePrefEntry", Prefix + key, value);
         }
         catch
@@ -79,6 +70,4 @@ public sealed class WasmAppPreferences : InMemoryAppPreferences
             // Ignore write failures. The in-memory copy keeps this session working.
         }
     }
-
-    private IJSInProcessRuntime? Js() => _js;
 }

@@ -1,6 +1,5 @@
 using global::Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.JSInterop;
 using MudBlazor.Services;
 using Physiquinator.Core.Data;
@@ -53,7 +52,7 @@ builder.Services.AddPhysiquinatorUiServices();
 builder.Services.AddSingleton<WasmDbPersistence>();
 builder.Services.AddSingleton<INotificationService, NoopNotificationService>();
 builder.Services.AddSingleton<IVibrationService, NoopVibrationService>();
-builder.Services.AddSingleton<IAppUpdateService, WasmNoopUpdateService>();
+builder.Services.AddSingleton<IAppUpdateService>(new NoopAppUpdateService());
 builder.Services.AddSingleton<IFileTransferService, WasmFileTransferService>();
 builder.Services.AddSingleton<IGoogleAuthProvider, WasmGoogleAuthProvider>();
 builder.Services.AddSingleton<WasmSyncConnectivityMonitor>();

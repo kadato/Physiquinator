@@ -44,37 +44,13 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
 
-    - name: Start MAUI Windows workload install
+    - name: Ensure MAUI Windows workload
       shell: pwsh
       run: |
-        $log = Join-Path $env:RUNNER_TEMP 'workload.log'
-        $exit = Join-Path $env:RUNNER_TEMP 'workload.exit'
-        Remove-Item $log, $exit -ErrorAction SilentlyContinue
-        $cmd = "dotnet workload install maui-windows --skip-manifest-update *> '$log'; `$LASTEXITCODE | Set-Content '$exit'"
-        $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
-        Start-Process pwsh -ArgumentList '-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded -WindowStyle Hidden
-
-    - name: Cache NuGet packages
-      uses: actions/cache@v4
-      with:
-        path: ~/.nuget/packages
-        key: ${{ runner.os }}-nuget-winui-${{ hashFiles('Directory.Packages.props', 'global.json') }}
-        restore-keys: |
-          ${{ runner.os }}-nuget-
-
-    - name: Wait for MAUI Windows workload
-      shell: pwsh
-      run: |
-        $log = Join-Path $env:RUNNER_TEMP 'workload.log'
-        $exit = Join-Path $env:RUNNER_TEMP 'workload.exit'
-        $deadline = (Get-Date).AddMinutes(5)
-        while (-not (Test-Path $exit) -and (Get-Date) -lt $deadline) {
-          Start-Sleep -Seconds 2
-        }
-        if (Test-Path $log) { Get-Content $log }
-        if (-not (Test-Path $exit) -or ((Get-Content $exit) -join '').Trim() -ne '0') {
-          Write-Error 'dotnet workload install maui-windows failed'
-          exit 1
+        $installed = dotnet workload list | Select-String 'maui-windows'
+        if (-not $installed) {
+          dotnet workload install maui-windows --skip-manifest-update
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }
 
     - name: Restore Windows dependencies

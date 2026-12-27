@@ -6,10 +6,23 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: sonarcloud-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
 jobs:
   analyze:
     name: Analyze with SonarCloud
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Dependabot PRs cannot read repository secrets, so the scan fails without a
     # Dependabot-scoped SONAR_TOKEN. The push scan on main still covers the
     # merged result.
@@ -30,6 +43,14 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-sonar-${{ hashFiles('Directory.Packages.props', 'global.json') }}
+        restore-keys: |
+          ${{ runner.os }}-nuget-
+
     - name: Install SonarCloud scanner
       run: dotnet tool install --global dotnet-sonarscanner
 
@@ -45,23 +66,17 @@ jobs:
           /d:sonar.cs.vstest.reportsPaths="**/test-results.trx"
 
     - name: Restore
-      # The MAUI app targets android, ios, and maccatalyst cannot build on Linux,
-      # so restore only the sonar-wired projects. This is the same set as the build step.
-      run: |
-        dotnet restore Physiquinator.Core/Physiquinator.Core.csproj
-        dotnet restore Physiquinator.UI/Physiquinator.UI.csproj
-        dotnet restore Physiquinator.Web/Physiquinator.Web.csproj
-        dotnet restore Physiquinator.Tests/Physiquinator.Tests.csproj
+      # Tests references Core, Web, and UI, so one restore covers all four
+      # sonar-wired projects. The MAUI app targets platforms that cannot build
+      # on Linux.
+      run: dotnet restore Physiquinator.Tests/Physiquinator.Tests.csproj
 
     - name: Build
-      # The MAUI app targets android, ios, and maccatalyst cannot build on Linux,
-      # and SonarAnalyzer is only wired into the non-MAUI projects.
+      # Building Tests also builds Core, UI, and Web through project references.
+      # The MAUI app targets platforms that cannot build on Linux, and
+      # SonarAnalyzer is only wired into the non-MAUI projects.
       # See Directory.Build.props. Analysis covers those projects.
-      run: |
-        dotnet build Physiquinator.Core/Physiquinator.Core.csproj --configuration Release --no-restore
-        dotnet build Physiquinator.UI/Physiquinator.UI.csproj --configuration Release --no-restore
-        dotnet build Physiquinator.Web/Physiquinator.Web.csproj --configuration Release --no-restore
-        dotnet build Physiquinator.Tests/Physiquinator.Tests.csproj --configuration Release --no-restore
+      run: dotnet build Physiquinator.Tests/Physiquinator.Tests.csproj --configuration Release --no-restore
 
     - name: Test
       run: |

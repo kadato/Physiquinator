@@ -3,13 +3,16 @@ name: Unit tests
 on:
   workflow_call:
 
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
 jobs:
   test:
     name: Run unit tests
     runs-on: ubuntu-latest
-    permissions:
-      checks: write
-      pull-requests: write
+    timeout-minutes: 10
 
     steps:
     - name: Checkout code
@@ -22,27 +25,18 @@ jobs:
       uses: actions/cache@v4
       with:
         path: ~/.nuget/packages
-        key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+        key: ${{ runner.os }}-nuget-test-${{ hashFiles('Directory.Packages.props', 'global.json') }}
         restore-keys: |
           ${{ runner.os }}-nuget-
 
     - name: Restore dependencies
-      run: |
-        dotnet restore Physiquinator.Tests/Physiquinator.Tests.csproj
-        dotnet restore Physiquinator.UI/Physiquinator.UI.csproj
+      run: dotnet restore Physiquinator.Tests/Physiquinator.Tests.csproj
 
     - name: Build
       run: dotnet build Physiquinator.Tests/Physiquinator.Tests.csproj --no-restore --configuration Release
 
     - name: Test
       run: dotnet test Physiquinator.Tests/Physiquinator.Tests.csproj --no-build --configuration Release --logger "trx;LogFileName=test-results.trx"
-
-    - name: Format check (Core, UI, Web + Tests)
-      run: |
-        dotnet format Physiquinator.Core/Physiquinator.Core.csproj --verify-no-changes --no-restore --severity warn
-        dotnet format Physiquinator.UI/Physiquinator.UI.csproj --verify-no-changes --no-restore --severity warn
-        dotnet format Physiquinator.Web/Physiquinator.Web.csproj --verify-no-changes --no-restore --severity warn
-        dotnet format Physiquinator.Tests/Physiquinator.Tests.csproj --verify-no-changes --no-restore --severity warn
 
     - name: Publish test results
       uses: dorny/test-reporter@v3
@@ -51,3 +45,54 @@ jobs:
         name: xUnit Tests
         path: '**/test-results.trx'
         reporter: dotnet-trx
+
+  format:
+    name: Format check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-test-${{ hashFiles('Directory.Packages.props', 'global.json') }}
+        restore-keys: |
+          ${{ runner.os }}-nuget-
+
+    - name: Restore dependencies
+      run: dotnet restore Physiquinator.Tests/Physiquinator.Tests.csproj
+
+    - name: Format check (Core, UI, Web + Tests)
+      shell: bash
+      run: |
+        set -u
+        log_dir=$(mktemp -d)
+        projects=(
+          Physiquinator.Core/Physiquinator.Core.csproj
+          Physiquinator.UI/Physiquinator.UI.csproj
+          Physiquinator.Web/Physiquinator.Web.csproj
+          Physiquinator.Tests/Physiquinator.Tests.csproj
+        )
+        pids=()
+        for project in "${projects[@]}"; do
+          name=$(basename "$project" .csproj)
+          dotnet format "$project" --verify-no-changes --no-restore --severity warn > "$log_dir/$name.log" 2>&1 &
+          pids+=($!)
+        done
+        status=0
+        for i in "${!projects[@]}"; do
+          name=$(basename "${projects[$i]}" .csproj)
+          if ! wait "${pids[$i]}"; then
+            echo "::error::dotnet format failed for ${projects[$i]}"
+            status=1
+          fi
+          cat "$log_dir/$name.log"
+        done
+        exit "$status"

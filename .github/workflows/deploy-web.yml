@@ -22,9 +22,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
     - name: Checkout code
@@ -37,7 +47,7 @@ jobs:
       uses: actions/cache@v4
       with:
         path: ~/.nuget/packages
-        key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+        key: ${{ runner.os }}-nuget-wasm-${{ hashFiles('Directory.Packages.props', 'global.json') }}
         restore-keys: |
           ${{ runner.os }}-nuget-
 
@@ -48,7 +58,7 @@ jobs:
         cache: npm
 
     - name: Install WebAssembly tools workload
-      run: dotnet workload install wasm-tools
+      run: dotnet workload install wasm-tools --skip-manifest-update
 
     - name: Install JS tooling
       run: npm ci

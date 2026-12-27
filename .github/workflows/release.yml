@@ -150,7 +150,7 @@ jobs:
       run: |
         dotnet restore Physiquinator.Core/Physiquinator.Core.csproj
         dotnet restore Physiquinator.UI/Physiquinator.UI.csproj
-        dotnet restore Physiquinator.csproj --no-dependencies -p:TargetFrameworks=net11.0-windows10.0.19041.0
+        dotnet restore Physiquinator.csproj --no-dependencies -p:TargetFramework=net11.0-windows10.0.19041.0 -p:RuntimeIdentifier=win-x64 -p:Configuration=Release
 
     - name: Build Windows Package
       run: |
@@ -158,6 +158,7 @@ jobs:
           -f net11.0-windows10.0.19041.0 `
           -c Release `
           --no-restore `
+          -p:RuntimeIdentifier=win-x64 `
           -p:ApplicationDisplayVersion=${{ needs.version.outputs.version }} `
           -p:ApplicationVersion=${{ needs.version.outputs.version_code }} `
           -p:WindowsPackageType=None `

@@ -147,7 +147,10 @@ jobs:
       run: dotnet workload install maui-windows --skip-manifest-update
 
     - name: Restore Windows dependencies
-      run: dotnet restore Physiquinator.csproj -p:TargetFrameworks=net11.0-windows10.0.19041.0
+      run: |
+        dotnet restore Physiquinator.Core/Physiquinator.Core.csproj
+        dotnet restore Physiquinator.UI/Physiquinator.UI.csproj
+        dotnet restore Physiquinator.csproj --no-dependencies -p:TargetFrameworks=net11.0-windows10.0.19041.0
 
     - name: Build Windows Package
       run: |

@@ -56,7 +56,10 @@ jobs:
       run: dotnet workload install maui-windows --skip-manifest-update
 
     - name: Restore Windows dependencies
-      run: dotnet restore Physiquinator.csproj -p:TargetFrameworks=net11.0-windows10.0.19041.0
+      run: |
+        dotnet restore Physiquinator.Core/Physiquinator.Core.csproj
+        dotnet restore Physiquinator.UI/Physiquinator.UI.csproj
+        dotnet restore Physiquinator.csproj --no-dependencies -p:TargetFrameworks=net11.0-windows10.0.19041.0
 
     - name: Build MAUI Windows host
       run: dotnet publish Physiquinator.csproj -f net11.0-windows10.0.19041.0 --configuration Release --no-restore -p:WindowsPackageType=None -o ./artifacts/windows-ci

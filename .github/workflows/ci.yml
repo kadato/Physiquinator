@@ -75,7 +75,7 @@ jobs:
       uses: actions/setup-dotnet@v6
 
     - name: Cache NuGet packages
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.nuget/packages
         key: ${{ runner.os }}-nuget-wasm-${{ hashFiles('Directory.Packages.props', 'global.json') }}

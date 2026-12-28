@@ -15,7 +15,7 @@
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
 
     <!-- UI -->
-    <PackageVersion Include="MudBlazor" Version="9.16.0" />
+    <PackageVersion Include="MudBlazor" Version="9.17.0" />
     <PackageVersion Include="Markdig" Version="1.8.0" />
     <PackageVersion Include="Plugin.LocalNotification" Version="14.2.0" />
 

@@ -166,7 +166,15 @@ public sealed class AndroidRestNotificationService(
         if (alarmManager == null)
             return;
 
-        alarmManager.SetExactAndAllowWhileIdle(AlarmType.RtcWakeup, ToEpochMillis(restEndsAtUtc), BuildRestEndAlarmIntent());
+        var pendingIntent = BuildRestEndAlarmIntent();
+        var triggerAtMillis = ToEpochMillis(restEndsAtUtc);
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.S && !alarmManager.CanScheduleExactAlarms())
+        {
+            alarmManager.SetAndAllowWhileIdle(AlarmType.RtcWakeup, triggerAtMillis, pendingIntent);
+            return;
+        }
+
+        alarmManager.SetExactAndAllowWhileIdle(AlarmType.RtcWakeup, triggerAtMillis, pendingIntent);
     }
 
     private void CancelRestEndAlarm()
@@ -346,10 +354,21 @@ public sealed class AndroidRestNotificationService(
             .PutExtra(RestOverlayService.ExtraNextSetKindTotal, state.NextSetKindTotal ?? -1)
             .PutExtra(RestOverlayService.ExtraNextSetIsWarmup, state.NextSetIsWarmup);
 
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
-            _context.StartForegroundService(intent);
-        else
-            _context.StartService(intent);
+        try
+        {
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
+                _context.StartForegroundService(intent);
+            else
+                _context.StartService(intent);
+        }
+        catch (Exception ex) when (Build.VERSION.SdkInt >= BuildVersionCodes.S && ex is ForegroundServiceStartNotAllowedException)
+        {
+            // Android 12+ blocks starting a foreground service from certain background contexts.
+            // Fall back to the ongoing notification so the user still has timer actions.
+            GetNotificationManager()?.Notify(
+                OngoingRestNotificationId,
+                BuildWorkoutNotification(_context, state, _settings.AddTimeSeconds));
+        }
     }
 
     private void StopOverlayService()

@@ -18,8 +18,7 @@
 @{
     var appShellClasses = "app-shell" +
         (_showBottomNav ? string.Empty : " app-shell--immersive") +
-        (_useFixedDockPadding ? " app-shell--fixed-dock" : string.Empty) +
-        (_showBackFab ? " app-shell--back-fab" : string.Empty);
+        (_useFixedDockPadding ? " app-shell--fixed-dock" : string.Empty);
 }
 
 <MudThemeProvider Theme="_mudTheme" @bind-IsDarkMode="_isDark" />
@@ -85,14 +84,6 @@
         @* Paper fade under the fixed chrome so scrolling rows exit cleanly
            instead of colliding with the pill and FABs. *@
         <div class="app-chrome-fade" aria-hidden="true"></div>
-
-        @if (_showBackFab)
-        {
-            <MudIconButton Class="app-fab app-fab--secondary app-fab--bl-1 app-fab--back"
-                           Icon="@Icons.Material.Filled.ArrowBack"
-                           OnClick="NavigateToExplicitParent"
-                           aria-label="@("Go back")" />
-        }
     </div>
 }
 else
@@ -115,7 +106,6 @@ else
     private bool _isDark = true;
     private MudBlazor.MudTheme _mudTheme = PhysiquinatorThemes.Default;
     private bool _showBottomNav = true;
-    private bool _showBackFab;
     private bool _useFixedDockPadding;
     private string? _initError;
     private bool _updatePromptShown;
@@ -284,10 +274,8 @@ else
         var query = queryIndex >= 0 ? relativeUri[queryIndex..] : string.Empty;
         _lastRoutePath ??= path;
         _showBottomNav = ShouldShowBottomNav(path);
-        _showBackFab = ShouldShowBackFab(path);
         _useFixedDockPadding = !_showBottomNav
-            ? !path.StartsWith(AppRoutes.WorkoutRoutePrefix, StringComparison.Ordinal)
-            : _showBackFab;
+            && !path.StartsWith(AppRoutes.WorkoutRoutePrefix, StringComparison.Ordinal);
 
         var currentProfileId = UserProfileService.GetActiveProfile().Id;
         if (!AppInit.IsReady)
@@ -340,15 +328,6 @@ else
         if (path.StartsWith(AppRoutes.HistoryRoutePrefix, StringComparison.Ordinal)) return false;
         if (path == "ai" || path == "assistant") return false;
         return true;
-    }
-
-    private static bool ShouldShowBackFab(string path)
-    {
-        // Every drill page already carries a back control in its PageHeader
-        // (or its own guarded actions). A second floating back plate covered
-        // content and duplicated the control, so the header button is the one
-        // back action.
-        return false;
     }
 
     [JSInvokable]

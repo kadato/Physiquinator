@@ -93,43 +93,50 @@ public sealed class LocalFolderBackupSyncDestination : IBackupSyncDestination
         var bytes = Encoding.UTF8.GetBytes(json);
         var existing = FindAndroidMediaStoreRow(resolver, collection, fileName);
 
-        if (existing is not null)
-        {
-            try
-            {
-                using var stream = resolver.OpenOutputStream(existing.Value.Uri, "wt");
-                if (stream is not null)
-                {
-                    stream.Write(bytes, 0, bytes.Length);
-                    stream.Flush();
-                    return true;
-                }
-            }
-            catch
-            {
-                // Stale or read-only row; remove and recreate cleanly.
-                try { resolver.Delete(existing.Value.Uri, null, null); } catch { /* ignore */ }
-            }
-        }
-
+        // Write atomically via IS_PENDING so a process kill mid-write never
+        // leaves the user's backup file truncated or corrupted.
         using var values = new Android.Content.ContentValues();
         values.Put(Android.Provider.MediaStore.IMediaColumns.DisplayName, fileName);
         values.Put(Android.Provider.MediaStore.IMediaColumns.MimeType, "application/json");
         values.Put(
             Android.Provider.MediaStore.IMediaColumns.RelativePath,
             $"{Android.OS.Environment.DirectoryDocuments}/{AppFolderName}");
+        values.Put(Android.Provider.MediaStore.IMediaColumns.IsPending, 1);
 
         var inserted = resolver.Insert(collection, values);
         if (inserted is null)
             return false;
 
-        using var outStream = resolver.OpenOutputStream(inserted, "w");
-        if (outStream is null)
-            return false;
+        try
+        {
+            using (var outStream = resolver.OpenOutputStream(inserted, "w"))
+            {
+                if (outStream is null)
+                {
+                    try { resolver.Delete(inserted, null, null); } catch { /* ignore */ }
+                    return false;
+                }
 
-        outStream.Write(bytes, 0, bytes.Length);
-        outStream.Flush();
-        return true;
+                outStream.Write(bytes, 0, bytes.Length);
+                outStream.Flush();
+            }
+
+            using var publish = new Android.Content.ContentValues();
+            publish.Put(Android.Provider.MediaStore.IMediaColumns.IsPending, 0);
+            resolver.Update(inserted, publish, null, null);
+
+            if (existing is not null && existing.Value.Uri != inserted)
+            {
+                try { resolver.Delete(existing.Value.Uri, null, null); } catch { /* ignore */ }
+            }
+
+            return true;
+        }
+        catch
+        {
+            try { resolver.Delete(inserted, null, null); } catch { /* ignore */ }
+            throw;
+        }
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("android29.0")]

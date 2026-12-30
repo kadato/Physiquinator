@@ -1,7 +1,10 @@
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Physiquinator.Core.Services.Ai;
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace Physiquinator.Web.Mcp;
@@ -10,13 +13,22 @@ namespace Physiquinator.Web.Mcp;
 /// Exposes the app's <see cref="IAiTool"/> registry as MCP tools.
 /// Tool names, descriptions, and JSON schemas are taken from the registry as-is,
 /// so the MCP surface stays in sync with the in-app assistant automatically.
-/// Destructive tools need explicit user confirmation via the multi-round-trip
-/// input_required pattern when the client supports it.
+/// Destructive tools require explicit user confirmation via the multi-round-trip
+/// input_required pattern bound to a SHA-256 hash of the canonical arguments.
+/// Mutating calls also honor an optional <c>idempotency_key</c> argument so
+/// retries across reconnects do not duplicate writes.
 /// </summary>
 public static class PhysiquinatorMcpTools
 {
-    private const string ConfirmationRequestKey = "physiquinator-confirm";
+    private const string ConfirmationRequestKeyPrefix = "physiquinator-confirm:";
     private const string ConfirmProperty = "confirm";
+    private const string IdempotencyKeyProperty = "idempotency_key";
+    private const int MaxIdempotencyEntries = 1024;
+
+    private static readonly ConcurrentDictionary<string, IdempotencyEntry> IdempotencyCache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentQueue<string> IdempotencyOrder = new();
+
+    private sealed record IdempotencyEntry(string ArgsHash, CallToolResult Result);
 
     public static async ValueTask<ListToolsResult> ListToolsAsync(
         RequestContext<ListToolsRequestParams> context,
@@ -45,34 +57,64 @@ public static class PhysiquinatorMcpTools
             return ErrorResult($"Tool '{toolName}' is not available.");
         }
 
+        var argumentsJson = SerializeCanonicalArguments(context.Params.Arguments);
+        var argsHash = ComputeSha256Hex(argumentsJson);
+
         if (AiToolRegistry.IsDestructiveTool(toolName))
         {
-            if (context.Server.IsMrtrSupported)
+            if (!context.Server.IsMrtrSupported)
             {
-                ConfirmationState confirmationState = GetConfirmation(context.Params);
-
-                if (confirmationState == ConfirmationState.Required)
-                {
-                    throw CreateConfirmationRequiredException(toolName);
-                }
-
-                if (confirmationState == ConfirmationState.Declined)
-                {
-                    return CancelledResult($"User did not confirm '{toolName}'. No changes were made.");
-                }
+                return ErrorResult(
+                    $"Destructive tool '{toolName}' requires interactive user confirmation (input_required elicitation), which this client does not support.");
             }
-            else
+
+            var confirmationKey = ConfirmationRequestKeyPrefix + argsHash;
+            ConfirmationState confirmationState = GetConfirmation(context.Params, confirmationKey);
+
+            if (confirmationState == ConfirmationState.Required)
             {
-                context.Server.Services!
-                    .GetRequiredService<ILoggerFactory>()
-                    .CreateLogger("Physiquinator.Mcp")
-                    .LogWarning(
-                        "Destructive tool {Tool} called by a client without input_required support.",
-                        toolName);
+                throw CreateConfirmationRequiredException(toolName, confirmationKey);
+            }
+
+            if (confirmationState == ConfirmationState.Declined)
+            {
+                return CancelledResult($"User did not confirm '{toolName}'. No changes were made.");
             }
         }
 
-        return await ExecuteToolAsync(tool!, context);
+        string? idempotencyKey = null;
+        if (!IsReadOnly(toolName) &&
+            context.Params.Arguments is not null &&
+            context.Params.Arguments.TryGetValue(IdempotencyKeyProperty, out JsonElement keyElem) &&
+            keyElem.ValueKind == JsonValueKind.String)
+        {
+            idempotencyKey = keyElem.GetString();
+            if (!string.IsNullOrWhiteSpace(idempotencyKey))
+            {
+                var scopedKey = $"{toolName}:{idempotencyKey}";
+                if (IdempotencyCache.TryGetValue(scopedKey, out IdempotencyEntry? cached))
+                {
+                    if (!string.Equals(cached.ArgsHash, argsHash, StringComparison.Ordinal))
+                    {
+                        return ErrorResult(
+                            $"Idempotency key '{idempotencyKey}' was already used for '{toolName}' with different arguments.");
+                    }
+
+                    return cached.Result;
+                }
+
+                idempotencyKey = scopedKey;
+            }
+        }
+
+        CallToolResult result = await ExecuteToolAsync(tool!, argumentsJson);
+
+        if (idempotencyKey is not null)
+        {
+            RecordIdempotencyResult(idempotencyKey, argsHash, result);
+        }
+
+        return result;
     }
 
     public static McpRequestHandler<CallToolRequestParams, CallToolResult> CallToolTelemetryFilter(
@@ -118,12 +160,8 @@ public static class PhysiquinatorMcpTools
 
     private static async ValueTask<CallToolResult> ExecuteToolAsync(
         IAiTool tool,
-        RequestContext<CallToolRequestParams> context)
+        string argumentsJson)
     {
-        var argumentsJson = context.Params.Arguments is null
-            ? "{}"
-            : JsonSerializer.Serialize(context.Params.Arguments);
-
         string resultJson;
         try
         {
@@ -159,10 +197,37 @@ public static class PhysiquinatorMcpTools
         };
     }
 
-    private static ConfirmationState GetConfirmation(CallToolRequestParams request)
+    private static void RecordIdempotencyResult(string scopedKey, string argsHash, CallToolResult result)
+    {
+        if (IdempotencyCache.TryAdd(scopedKey, new IdempotencyEntry(argsHash, result)))
+        {
+            IdempotencyOrder.Enqueue(scopedKey);
+            while (IdempotencyCache.Count > MaxIdempotencyEntries && IdempotencyOrder.TryDequeue(out var oldest))
+            {
+                IdempotencyCache.TryRemove(oldest, out _);
+            }
+        }
+    }
+
+    private static string SerializeCanonicalArguments(IDictionary<string, JsonElement>? arguments)
+    {
+        if (arguments is null || arguments.Count == 0)
+            return "{}";
+
+        var sorted = new SortedDictionary<string, JsonElement>(arguments, StringComparer.Ordinal);
+        return JsonSerializer.Serialize(sorted);
+    }
+
+    private static string ComputeSha256Hex(string input)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
+        return Convert.ToHexStringLower(bytes);
+    }
+
+    private static ConfirmationState GetConfirmation(CallToolRequestParams request, string confirmationKey)
     {
         if (request.InputResponses is null ||
-            !request.InputResponses.TryGetValue(ConfirmationRequestKey, out InputResponse? response))
+            !request.InputResponses.TryGetValue(confirmationKey, out InputResponse? response))
         {
             return ConfirmationState.Required;
         }
@@ -182,11 +247,11 @@ public static class PhysiquinatorMcpTools
         return ConfirmationState.Declined;
     }
 
-    private static InputRequiredException CreateConfirmationRequiredException(string toolName)
+    private static InputRequiredException CreateConfirmationRequiredException(string toolName, string confirmationKey)
     {
         var requests = new Dictionary<string, InputRequest>
         {
-            [ConfirmationRequestKey] = InputRequest.ForElicitation(new ElicitRequestParams
+            [confirmationKey] = InputRequest.ForElicitation(new ElicitRequestParams
             {
                 Message = $"The tool '{toolName}' permanently modifies data in Physiquinator. Confirm that you want to continue.",
                 RequestedSchema = new ElicitRequestParams.RequestSchema

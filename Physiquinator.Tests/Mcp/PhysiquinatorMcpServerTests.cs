@@ -122,6 +122,52 @@ public class PhysiquinatorMcpServerTests
         Assert.Contains("does_not_exist", Assert.Single(result.Content.OfType<TextContentBlock>()).Text);
     }
 
+    [Fact]
+    public async Task DeleteWorkoutPlan_FailsClosedWhenClientLacksElicitation()
+    {
+        await using McpFixture fixture = await McpFixture.CreateAsync(confirm: null);
+        var plan = new WorkoutPlan { Id = Guid.NewGuid(), Name = "Protected Plan" };
+        await fixture.PlanService.SavePlanAsync(plan);
+
+        McpClientTool tool = Assert.Single(await fixture.Client.ListToolsAsync(), t => t.Name == "delete_workout_plan");
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await tool.CallAsync(new Dictionary<string, object?> { ["planId"] = plan.Id.ToString() }));
+
+        Assert.NotNull(await fixture.PlanService.GetPlanAsync(plan.Id));
+    }
+
+    [Fact]
+    public async Task CreateWorkoutPlan_DeduplicatesByIdempotencyKeyAndRejectsAlteredArgs()
+    {
+        await using McpFixture fixture = await McpFixture.CreateAsync();
+        McpClientTool tool = Assert.Single(await fixture.Client.ListToolsAsync(), t => t.Name == "create_workout_plan");
+        var key = $"test-key-{Guid.NewGuid():N}";
+
+        CallToolResult first = await tool.CallAsync(new Dictionary<string, object?>
+        {
+            ["name"] = "Idempotent Day",
+            ["idempotency_key"] = key,
+            ["exercises"] = new[] { new { name = "Squat", targetSets = 3, targetReps = 5 } }
+        });
+        CallToolResult retry = await tool.CallAsync(new Dictionary<string, object?>
+        {
+            ["name"] = "Idempotent Day",
+            ["idempotency_key"] = key,
+            ["exercises"] = new[] { new { name = "Squat", targetSets = 3, targetReps = 5 } }
+        });
+        CallToolResult altered = await tool.CallAsync(new Dictionary<string, object?>
+        {
+            ["name"] = "Different Day",
+            ["idempotency_key"] = key,
+            ["exercises"] = new[] { new { name = "Deadlift", targetSets = 3, targetReps = 5 } }
+        });
+
+        Assert.False(first.IsError.GetValueOrDefault());
+        Assert.False(retry.IsError.GetValueOrDefault());
+        Assert.True(altered.IsError.GetValueOrDefault());
+        Assert.Single(await fixture.PlanService.GetAllPlansAsync());
+    }
+
     private sealed class McpFixture : IAsyncDisposable
     {
         private readonly ServiceProvider _provider;

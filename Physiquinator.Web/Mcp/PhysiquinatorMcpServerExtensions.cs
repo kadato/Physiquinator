@@ -76,19 +76,33 @@ public static class PhysiquinatorMcpServerExtensions
         var requireApiKey = !string.IsNullOrWhiteSpace(apiKey)
             || app.ApplicationServices.GetRequiredService<IHostEnvironment>().IsProduction();
 
-        if (!requireApiKey)
-        {
-            return;
-        }
+        var corsOrigins = configuration["Mcp:CorsOrigins"];
+        HashSet<string> allowedOrigins = string.IsNullOrWhiteSpace(corsOrigins)
+            ? new(StringComparer.OrdinalIgnoreCase)
+            : new(
+                corsOrigins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+                StringComparer.OrdinalIgnoreCase);
 
         app.Use(async (httpContext, next) =>
         {
-            if (httpContext.Request.Path.StartsWithSegments(McpPathPrefix) &&
-                !IsValidApiKey(httpContext, apiKey ?? string.Empty))
+            if (httpContext.Request.Path.StartsWithSegments(McpPathPrefix))
             {
-                httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                await httpContext.Response.WriteAsync("A valid Mcp:ApiKey is required for the agent API.");
-                return;
+                // Static Origin allowlist blocks browser DNS rebinding even on localhost.
+                // Never compare Origin == Host.
+                var origin = httpContext.Request.Headers.Origin.ToString();
+                if (!string.IsNullOrEmpty(origin) && !allowedOrigins.Contains(origin))
+                {
+                    httpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await httpContext.Response.WriteAsync("Origin is not allowed for the MCP endpoint.");
+                    return;
+                }
+
+                if (requireApiKey && !IsValidApiKey(httpContext, apiKey ?? string.Empty))
+                {
+                    httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    await httpContext.Response.WriteAsync("A valid Mcp:ApiKey is required for the agent API.");
+                    return;
+                }
             }
 
             await next(httpContext);

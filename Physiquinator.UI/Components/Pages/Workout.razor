@@ -124,7 +124,6 @@ else
                     }
                     <div class="workout-focus__head">
                         <div class="workout-focus__head-left">
-                            <span class="workout-focus__index">/@((ActiveExerciseIndex + 1).ToString("D2"))</span>
                             @if (!string.IsNullOrEmpty(FocusedExercise.SupersetGroupId))
                             {
                                 var _supersetBounds = GetSupersetGroupBounds(ActiveExerciseIndex);
@@ -170,25 +169,29 @@ else
                         <span class="workout-focus__bumper" aria-hidden="true"></span>
                         <div class="workout-focus__steppers">
                             <div class="workout-focus__stepper">
-                                    <SetMetricStepper Value="@ToDisplayWeight(FocusedInputs.Weight)"
+                                    <SetMetricStepper Label="@("Weight")"
+                                                      Value="@ToDisplayWeight(FocusedInputs.Weight)"
                                                       ValueChanged="@(val => _setInputs.SetWeight(ActiveExerciseIndex, FocusedActiveSetIndex, ToKgWeight(val)))"
                                                       Step="@WeightStep"
                                                       Min="@WeightMin"
                                                       IsInteger="false"
                                                       Format="0.##"
                                                       Compact="true"
+                                                      InputMode="decimal"
                                                       Unit='@(FocusedExercise.LogType == ExerciseLogType.BodyweightReps && ExerciseWeightFormatter.IsBodyweightOnly(FocusedInputs.Weight) ? "" : UnitSuffix)'
                                                       CustomDisplayText="@(FocusedExercise.LogType == ExerciseLogType.BodyweightReps ? GetBodyweightStepperDisplayText(FocusedInputs.Weight) : null)"
                                                       Placeholder="@ToDisplayWeight(FocusedDefaultWeight)" />
                             </div>
                             <div class="workout-focus__stepper">
-                                <SetMetricStepper Value="@((double?)FocusedInputs.Reps)"
+                                <SetMetricStepper Label="@("Reps")"
+                                                  Value="@((double?)FocusedInputs.Reps)"
                                                   ValueChanged="@(val => _setInputs.SetReps(ActiveExerciseIndex, FocusedActiveSetIndex, val.HasValue ? (int)Math.Round(val.Value) : (int?)null))"
                                                   Step="1"
                                                   Min="1"
                                                   IsInteger="true"
                                                   Format="0"
                                                   Compact="true"
+                                                  InputMode="numeric"
                                                   Unit='@(FocusedExercise.LogType == ExerciseLogType.Duration ? "s" : "reps")'
                                                   Placeholder="@((double)FocusedDefaultReps)" />
                             </div>
@@ -227,7 +230,8 @@ else
                                         }
                                     </span>
                                     <div class="workout-focus__history-steppers">
-                                            <SetMetricStepper Value="@ToDisplayWeight(row.WeightKg)"
+                                            <SetMetricStepper Label="@("Weight")"
+                                                              Value="@ToDisplayWeight(row.WeightKg)"
                                                               ValueChanged="@(val => HandleSetWeightChanged((ActiveExerciseIndex, row.SetIndex, ToKgWeight(val))))"
                                                               ValueCommitted="@(_ => PersistSetEditAsync(ActiveExerciseIndex, row.SetIndex))"
                                                               Step="@WeightStep"
@@ -235,10 +239,12 @@ else
                                                               IsInteger="false"
                                                               Format="0.##"
                                                               Compact="true"
+                                                              InputMode="decimal"
                                                               Unit='@(FocusedExercise.LogType == ExerciseLogType.BodyweightReps && ExerciseWeightFormatter.IsBodyweightOnly(row.WeightKg) ? "" : UnitSuffix)'
                                                               CustomDisplayText="@(FocusedExercise.LogType == ExerciseLogType.BodyweightReps ? GetBodyweightStepperDisplayText(row.WeightKg) : null)"
                                                               Placeholder="@ToDisplayWeight(row.WeightKg)" />
-                                        <SetMetricStepper Value="@((double?)row.Reps)"
+                                        <SetMetricStepper Label="@("Reps")"
+                                                          Value="@((double?)row.Reps)"
                                                           ValueChanged="@(val => HandleSetRepsChanged((ActiveExerciseIndex, row.SetIndex, val.HasValue ? (int)Math.Round(val.Value) : (int?)null)))"
                                                           ValueCommitted="@(_ => PersistSetEditAsync(ActiveExerciseIndex, row.SetIndex))"
                                                           Step="1"
@@ -246,6 +252,7 @@ else
                                                           IsInteger="true"
                                                           Format="0"
                                                           Compact="true"
+                                                          InputMode="numeric"
                                                           Unit='@(FocusedExercise.LogType == ExerciseLogType.Duration ? "s" : "reps")'
                                                           Placeholder="@((double?)row.Reps)" />
                                     </div>
@@ -268,16 +275,29 @@ else
                     </div>
                 }
 
-                @if (NextExerciseInfo.Exercise != null && SupersetPartnerInfo.Exercise == null)
+                @if (NextExerciseInfo.Exercise != null
+                     && SupersetPartnerInfo.Exercise == null
+                     && NextExerciseInfo.ExerciseIndex != ActiveExerciseIndex)
                 {
-                    <div class="workout-rest-takeover__next workout-next workout-next--interactive"
-                         role="button"
-                         tabindex="0"
-                         @onclick="FocusNext"
-                         @onkeydown="@(e => { if (e.Key == "Enter" || e.Key == " ") FocusNext(); })"
-                         aria-label="@(string.Format("Jump to {0}, exercise {1:D2}", NextExerciseInfo.Exercise.Name, NextExerciseInfo.ExerciseIndex + 1))">
-                        @RenderUpNextBody(NextExerciseInfo.Exercise, NextExerciseInfo.Exercise.Name, NextExerciseInfo.SetIndex, NextExerciseInfo.Preview)
-                    </div>
+                    <button type="button"
+                            class="workout-next-inline"
+                            @onclick="FocusNext"
+                            aria-label="@(string.Format("Next exercise: {0}, {1}", NextExerciseInfo.Exercise.Name, FormatRestAriaLabel(NextExerciseInfo.Exercise.RestIntervalSeconds)))">
+                        <span class="workout-next-inline__text">
+                            <span class="workout-next-inline__label">
+                                <span>@("Next exercise")</span>
+                                <span class="workout-next-inline__rest">@FormatRestLabel(NextExerciseInfo.Exercise.RestIntervalSeconds)</span>
+                            </span>
+                            <span class="workout-next-inline__name">@NextExerciseInfo.Exercise.Name</span>
+                        </span>
+                        <span class="workout-next-inline__side">
+                            @if (!string.IsNullOrEmpty(NextExerciseInfo.Preview))
+                            {
+                                <span class="workout-next-inline__preview">@NextExerciseInfo.Preview</span>
+                            }
+                            <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" aria-hidden="true" />
+                        </span>
+                    </button>
                 }
             }
             else if (!UpcomingExercises.Any() && DoneExercises.Any())
@@ -290,7 +310,7 @@ else
             }
         </div>
 
-        @if (UpcomingExercises.Any())
+        @if (UpcomingExercises.Any() && !SessionService.IsResting)
         {
             <div class="workout-sequence-strip" role="navigation" aria-label="Exercise sequence">
                 @foreach (var item in UpcomingExercises)
@@ -303,7 +323,7 @@ else
                     else if (isActive) stateSuffix = ", current set";
                     <button type="button"
                             class="workout-sequence-strip__item @(isActive ? "workout-sequence-strip__item--active" : "") @(isDone ? "workout-sequence-strip__item--done" : "")"
-                            aria-label="@($"Go to {item.Exercise.Name}, exercise {(exerciseIndex + 1):D2}{stateSuffix}")"
+                            aria-label="@($"Go to {item.Exercise.Name}, exercise {(exerciseIndex + 1):D2}, {FormatRestAriaLabel(item.Exercise.RestIntervalSeconds)}{stateSuffix}")"
                             aria-current="@(isActive ? "true" : null)"
                             @onclick="() => FocusExercise(exerciseIndex)">
                         <span class="workout-sequence-strip__num">@((item.ExerciseIndex + 1).ToString("D2"))</span>
@@ -315,6 +335,7 @@ else
                                 <span class="workout-sequence-strip__pip @(done ? "workout-sequence-strip__pip--done" : "") @(isCurrentPip ? "workout-sequence-strip__pip--active" : "")"></span>
                             }
                         </span>
+                        <span class="workout-sequence-strip__rest">@FormatRestLabel(item.Exercise.RestIntervalSeconds)</span>
                     </button>
                 }
             </div>
@@ -346,29 +367,30 @@ else
             </details>
         }
 
-        <div class="workout-actions">
-            <button type="button" class="workout-actions__btn workout-actions__btn--discard" @onclick="DiscardWorkoutClick">
-                <MudIcon Icon="@Icons.Material.Filled.Delete" />
-                DISCARD
-            </button>
-            <button type="button" class="workout-actions__btn workout-actions__btn--end" @onclick="EndWorkoutClick">
-                <MudIcon Icon="@Icons.Material.Filled.Check" />
-                FINISH
-            </button>
+        <div class="workout-actions @(_undoVisible ? "workout-actions--has-undo" : "")">
+            @if (_undoVisible)
+            {
+                <button type="button"
+                        class="workout-undo-inline"
+                        @onclick="UndoLastSetCoreAsync"
+                        aria-label="@($"Undo {_undoMessage}")">
+                    <MudIcon Icon="@Icons.Material.Filled.Restore" Size="Size.Small" aria-hidden="true" />
+                    <span class="workout-undo-inline__text">@_undoMessage</span>
+                    <span class="workout-undo-inline__action">UNDO</span>
+                </button>
+            }
+            <div class="workout-actions__row">
+                <button type="button" class="workout-actions__btn workout-actions__btn--discard" @onclick="DiscardWorkoutClick">
+                    <MudIcon Icon="@Icons.Material.Filled.Delete" />
+                    DISCARD
+                </button>
+                <button type="button" class="workout-actions__btn workout-actions__btn--end" @onclick="EndWorkoutClick">
+                    <MudIcon Icon="@Icons.Material.Filled.Check" />
+                    FINISH
+                </button>
+            </div>
         </div>
     </div>
-}
-
-@if (_undoVisible)
-{
-    <button type="button"
-            class="app-fab app-fab--secondary app-fab--bl-1 workout-undo-fab workout-undo-toast"
-            @onclick="UndoLastSetCoreAsync"
-            aria-label="@($"Undo {_undoMessage}")">
-        <MudIcon Icon="@Icons.Material.Filled.Restore" Size="Size.Small" />
-        <span class="workout-undo-toast__text">@_undoMessage</span>
-        <span class="workout-undo-toast__action">UNDO</span>
-    </button>
 }
 
 @code {
@@ -634,8 +656,11 @@ else
         return $"{weight} {UnitSuffix} × {r}";
     }
 
-    private static string FormatUpNextRest(int restIntervalSeconds) =>
+    private static string FormatRestLabel(int restIntervalSeconds) =>
         restIntervalSeconds > 0 ? $"REST {restIntervalSeconds}S" : "NO REST";
+
+    private static string FormatRestAriaLabel(int restIntervalSeconds) =>
+        restIntervalSeconds > 0 ? $"rest {restIntervalSeconds} seconds" : "no rest";
 
     private static RenderFragment RenderUpNextBody(ExercisePlan? exercise, string name, int setIndex, string preview) => @<text>
         <div class="workout-rest-takeover__next-head">
@@ -657,7 +682,7 @@ else
                 {
                     <span class="workout-rest-takeover__next-rest">
                         <MudIcon Icon="@Icons.Material.Filled.Timer" Class="workout-rest-takeover__next-rest-icon" aria-hidden="true" />
-                        <span>@FormatUpNextRest(exercise.RestIntervalSeconds)</span>
+                        <span>@FormatRestLabel(exercise.RestIntervalSeconds)</span>
                     </span>
                 }
             </div>

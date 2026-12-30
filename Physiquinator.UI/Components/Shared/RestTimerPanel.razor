@@ -22,26 +22,18 @@
             else
             {
                 <div class='rest-timer-digits @DigitsClass' role="timer" aria-hidden="true" style="font-family:'Departure Mono','JetBrains Mono',monospace !important; font-weight:700;">
-                    @if (RestSecondsRemaining >= 60)
+                    @* Always render minutes, separator, and padded seconds so 0:59
+                       keeps the same slot width as 1:00. *@
+                    @foreach (char c in MinutesText)
                     {
-                        @foreach (char c in MinutesText)
-                        {
-                            <span class="rest-timer-unit" aria-hidden="true">@c</span>
-                        }
-                        <span class="rest-timer-separator" aria-hidden="true">
-                            <span class="timer-dot"></span>
-                            <span class="timer-dot"></span>
-                        </span>
-                        <span class="rest-timer-unit" aria-hidden="true">@SecondsTensPadded</span>
-                        <span class="rest-timer-unit" aria-hidden="true">@SecondsUnitsPadded</span>
+                        <span class="rest-timer-unit" aria-hidden="true">@c</span>
                     }
-                    else
-                    {
-                        @foreach (char c in SecondsText)
-                        {
-                            <span class="rest-timer-unit" aria-hidden="true">@c</span>
-                        }
-                    }
+                    <span class="rest-timer-separator" aria-hidden="true">
+                        <span class="timer-dot"></span>
+                        <span class="timer-dot"></span>
+                    </span>
+                    <span class="rest-timer-unit" aria-hidden="true">@SecondsTensPadded</span>
+                    <span class="rest-timer-unit" aria-hidden="true">@SecondsUnitsPadded</span>
                 </div>
             }
         </div>
@@ -62,13 +54,15 @@
                     class="rest-timer-icon-btn rest-timer-icon-btn--reset"
                     aria-label="@("Reset rest")"
                     @onclick="OnReset">
-                <MudIcon Icon="@Icons.Material.Filled.Replay" Size="Size.Medium" />
+                <MudIcon Icon="@Icons.Material.Filled.Replay" Size="Size.Small" aria-hidden="true" />
+                <span>@("Reset")</span>
             </button>
             <button type="button"
                     class="rest-timer-icon-btn rest-timer-icon-btn--skip"
                     aria-label="@("Skip rest")"
                     @onclick="OnSkip">
-                <MudIcon Icon="@Icons.Material.Filled.SkipNext" Size="Size.Medium" />
+                <MudIcon Icon="@Icons.Material.Filled.SkipNext" Size="Size.Small" aria-hidden="true" />
+                <span>@("Skip")</span>
             </button>
         </div>
 
@@ -87,7 +81,6 @@
     private int RestSecondsRemaining => SessionService.RestSecondsRemaining;
 
     private string MinutesText => (RestSecondsRemaining / 60).ToString();
-    private string SecondsText => (RestSecondsRemaining % 60).ToString();
     private string SecondsTensPadded => (RestSecondsRemaining % 60 / 10).ToString();
     private string SecondsUnitsPadded => (RestSecondsRemaining % 60 % 10).ToString();
 

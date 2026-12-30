@@ -6895,6 +6895,19 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
 .workout-sequence-strip__item--active .workout-sequence-strip__num {
   color: var(--pl-volt-fg);
 }
+.workout-sequence-strip__rest {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  color: var(--pl-stone);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.workout-sequence-strip__item--active .workout-sequence-strip__rest {
+  color: var(--pl-volt-fg);
+}
 .workout-sequence-strip__pips {
   display: flex;
   gap: 5px;
@@ -7410,6 +7423,12 @@ html[data-theme-mode="light"] .workout-sequence-strip__item--active::before {
 html[data-theme-mode="light"] .workout-sequence-strip__item--active .workout-sequence-strip__num {
   color: var(--pl-ink) !important;
   font-weight: 900 !important;
+}
+html[data-theme-mode="light"] .workout-sequence-strip__item:not(.workout-sequence-strip__item--active) .workout-sequence-strip__rest {
+  color: var(--pl-ink-2) !important;
+}
+html[data-theme-mode="light"] .workout-sequence-strip__item--active .workout-sequence-strip__rest {
+  color: var(--pl-ink) !important;
 }
 html[data-theme-mode="light"] .workout-sequence-strip__pip--active {
   background: var(--pl-volt-fill) !important;
@@ -8876,6 +8895,201 @@ html[data-theme-mode] .mud-button-outlined.mud-button-outlined-primary {
   box-shadow: none !important;
 }
 
+/* Workout: fixed, separated action dock; no overlapping fresh undo toast. */
+.workout-brutal {
+  padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.workout-actions {
+  position: fixed !important;
+  left: 50% !important;
+  bottom: 0 !important;
+  transform: translateX(-50%) !important;
+  z-index: 1350 !important;
+  width: min(520px, 100vw) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  background: var(--pl-paper) !important;
+  border-top: 1.5px solid var(--pl-ink-border) !important;
+  box-sizing: border-box !important;
+}
+
+.workout-actions__btn {
+  height: 52px !important;
+  min-height: 52px !important;
+  border-radius: var(--radius) !important;
+}
+
+.workout-actions__btn--discard {
+  flex: 0 0 auto !important;
+  min-width: 104px !important;
+  padding: 0 10px !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--pl-err-text) !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.workout-actions__btn--discard:hover {
+  background: color-mix(in srgb, var(--pl-error) 12%, transparent) !important;
+  border-color: color-mix(in srgb, var(--pl-error) 45%, transparent) !important;
+  color: var(--pl-err-text) !important;
+}
+
+.workout-actions__btn--end {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+.workout-undo-fab {
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* Sequence strip fades under its scroll edge instead of slicing an item. */
+.workout-sequence-strip {
+  padding-right: 32px !important;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+}
+
+/* Compact next-exercise link replaces the duplicate full-size Up Next plate. */
+.workout-next-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--pl-hairline-strong);
+  border-radius: var(--radius);
+  background: var(--pl-chip-2);
+  color: var(--pl-ink);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.workout-next-inline:hover {
+  border-color: var(--pl-ink-border);
+  background: var(--pl-chip);
+}
+
+.workout-next-inline:active {
+  transform: translate(1px, 1px);
+}
+
+.workout-next-inline__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.workout-next-inline__label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: var(--pl-stone);
+}
+
+.workout-next-inline__rest {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 5px;
+  border: 1px solid var(--pl-hairline-strong);
+  background: var(--pl-chip);
+  color: var(--pl-ink);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+html[data-theme-mode="light"] .workout-next-inline__rest {
+  border-color: var(--pl-ink-border) !important;
+  background: var(--pl-chip) !important;
+  color: var(--pl-ink) !important;
+}
+
+.workout-next-inline__name {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--pl-ink);
+  overflow-wrap: anywhere;
+}
+
+.workout-next-inline__side {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--pl-stone);
+}
+
+.workout-next-inline__preview {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--pl-ink-2);
+  white-space: nowrap;
+}
+
+.workout-next-inline__side .mud-icon-root {
+  color: var(--pl-stone) !important;
+  fill: currentColor !important;
+}
+
+/* Rest timer: labelled Reset/Skip buttons and fixed slot sizing. */
+.rest-timer-icon-btn,
+.rest-timer-add-btn {
+  gap: 5px !important;
+  padding: 0 6px !important;
+  font-size: 0.8125rem !important;
+  letter-spacing: 0.03em !important;
+}
+
+.rest-timer-icon-btn .mud-icon-root,
+.workout-rest-takeover .rest-timer-icon-btn .mud-icon-root {
+  font-size: 18px !important;
+  width: 18px !important;
+  height: 18px !important;
+}
+
+.rest-timer-add-btn .mud-icon-root,
+.workout-rest-takeover .rest-timer-add-btn .mud-icon-root {
+  font-size: 16px !important;
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.workout-rest-takeover .rest-timer-controls {
+  gap: 8px !important;
+  padding: 8px 12px 14px !important;
+}
+
+/* Keep the timer slots stable when the countdown crosses a minute boundary. */
+.rest-timer-unit {
+  width: 1ch;
+  min-width: 1ch;
+  max-width: 1ch;
+}
+
 /* Clipboard context options: compact aligned checkboxes instead of oversized
    orange tiles. The input stays native and accessible underneath. */
 .coach-view .ai-bridge-options {
@@ -8955,6 +9169,77 @@ html[data-theme-mode] .mud-button-outlined.mud-button-outlined-primary {
     }
 }
 
+/* Undo lives inside the fixed action dock instead of floating over the rest
+   card or the set controls. The dock grows only while undo is available. */
+.workout-actions {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+}
+
+.workout-actions__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+}
+
+.workout-brutal:has(.workout-actions--has-undo) {
+    padding-bottom: calc(138px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.workout-undo-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 6px 0 10px;
+    border: 1.5px solid var(--pl-hairline-strong);
+    border-radius: var(--radius);
+    background: var(--pl-chip-2);
+    color: var(--pl-ink);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.workout-undo-inline__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.workout-undo-inline .mud-icon-root {
+    color: var(--pl-ink-2) !important;
+    fill: currentColor !important;
+    font-size: 18px !important;
+    width: 18px !important;
+    height: 18px !important;
+    flex-shrink: 0;
+}
+
+.workout-undo-inline__action {
+    flex: none;
+    padding: 6px 10px;
+    border: 1px solid var(--pl-volt-edge);
+    background: var(--pl-volt-fill);
+    color: var(--pl-volt-fg);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    line-height: 1;
+}
+
 /* Coach clipboard context checkboxes: override the older 44px filled tile
    rules so checked and unchecked share one 44px touch target and one 22px
    drawn box, with a high-contrast check mark on the ink fill. */
@@ -9018,6 +9303,35 @@ html[data-theme-mode] #app .coach-view .ai-bridge-options .mud-checkbox .mud-but
 html #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button:not(.mud-checkbox-true) .mud-icon-root {
     color: transparent !important;
     fill: transparent !important;
+}
+
+/* Small breakpoints: rest controls keep readable labels inside the card. */
+@media (max-width: 360px) {
+    .workout-rest-takeover .rest-timer-controls {
+        gap: 6px !important;
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+    }
+
+    .workout-rest-takeover .rest-timer-icon-btn,
+    .workout-rest-takeover .rest-timer-add-btn {
+        gap: 3px !important;
+        padding: 0 2px !important;
+        font-size: 0.75rem !important;
+        letter-spacing: 0.01em !important;
+    }
+
+    .workout-rest-takeover .rest-timer-icon-btn .mud-icon-root {
+        font-size: 16px !important;
+        width: 16px !important;
+        height: 16px !important;
+    }
+
+    .workout-rest-takeover .rest-timer-add-btn .mud-icon-root {
+        font-size: 14px !important;
+        width: 14px !important;
+        height: 14px !important;
+    }
 }
 
 /* Heatmap scroll keeps cell edges crisp; JS snaps the scroll to a week column. */

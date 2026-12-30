@@ -54,6 +54,7 @@ public static class SortableJsInterop
 
     private static bool IsIgnorableJsException(Exception ex) =>
         ex is JSException
+            or JSDisconnectedException
             or InvalidOperationException
             or OperationCanceledException
             or ObjectDisposedException;

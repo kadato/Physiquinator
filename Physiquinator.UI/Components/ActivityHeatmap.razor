@@ -17,7 +17,6 @@
             @{
                 var today = _today;
                 var endLocal = _endLocal;
-                var recentMissCutoff = endLocal.AddDays(-6);
                 var countsByDay = CountsByDay;
                 var getSchedule = GetScheduleForDate;
                 var isDaySelected = IsDaySelected;
@@ -38,16 +37,15 @@
                         var active = count > 0;
                         var isScheduled = getSchedule?.Invoke(cellDate)?.Contains(cellDate.DayOfWeek) == true;
                         var isMissed = isScheduled && !active && !isFuture;
-                        // Quiet coaching: only misses inside the last week carry
-                        // the error-red hatch; older misses fade to a stone hatch.
-                        var isRecentMiss = isMissed && cellDate >= recentMissCutoff;
+                        // Quiet coaching: an unlogged scheduled day stays neutral
+                        // (stone hatch, labelled Open), never a red punishment.
                         var cellState = GetCellState(isFuture, active, isScheduled);
                         var isToday = cellDate == today;
                         var title = GetCellTitle(cellDate, isToday, active, isMissed, isScheduled);
                         var isSelected = isDaySelected?.Invoke(cellDate) ?? false;
                         <button type="button"
                                 @key="cellDate"
-                                class="heatmap-cell @cellState @(isSelected ? "heatmap-selected" : null) @(isToday ? "heatmap-today" : null) @(isMissed ? "heatmap-missed" : null) @(isRecentMiss ? "heatmap-missed--recent" : null) @(isScheduled ? "heatmap-scheduled" : null) @(isFuture ? "heatmap-future" : null)"
+                                class="heatmap-cell @cellState @(isSelected ? "heatmap-selected" : null) @(isToday ? "heatmap-today" : null) @(isMissed ? "heatmap-missed" : null) @(isScheduled ? "heatmap-scheduled" : null) @(isFuture ? "heatmap-future" : null)"
                                 data-hm-index="@idx"
                                 tabindex="@(focusIndex == idx ? 0 : -1)"
                                 role="gridcell"
@@ -285,7 +283,7 @@
         }
         var todaySuffix = isToday ? ", today" : "";
         if (missed)
-            return $"{dayLabel}{todaySuffix}, scheduled, missed";
+            return $"{dayLabel}{todaySuffix}, scheduled, open";
         if (workedOut)
         {
             return isScheduled

@@ -3,9 +3,26 @@
     const scrollEndObservers = new WeakMap();
 
     const scrollOverflowingXToEnd = (el) => {
-        if (el && el.scrollWidth > el.clientWidth) {
-            el.scrollLeft = el.scrollWidth - el.clientWidth;
+        if (!el || el.scrollWidth <= el.clientWidth) return;
+        let target = el.scrollWidth - el.clientWidth;
+        // Heatmap weeks are fixed-width columns. Snap the scroll position to a
+        // column boundary so the left edge never slices a week in half.
+        try {
+            const row = el.querySelector(".heatmap-row");
+            if (row && row.children.length > 1) {
+                const first = row.children[0].getBoundingClientRect();
+                const second = row.children[1].getBoundingClientRect();
+                const step = second.left - first.left;
+                const firstOffset = first.left - el.getBoundingClientRect().left + el.scrollLeft;
+                if (step > 1) {
+                    const columns = Math.floor((target - firstOffset) / step);
+                    target = Math.max(0, firstOffset + columns * step);
+                }
+            }
+        } catch {
+            /* fall back to the true end */
         }
+        el.scrollLeft = target;
     };
 
     /** Scroll the nearest horizontal scroll container under root to its end. */

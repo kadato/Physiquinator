@@ -43,10 +43,20 @@
                       Variant="Variant.Outlined"
                       Class="mb-2" />
 
+        <details class="history-activity-details">
+            <summary class="history-activity-summary">
+                <span class="history-activity-summary__title">
+                    <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Small" aria-hidden="true" />
+                    @("Activity")
+                </span>
+                <span class="history-activity-summary__meta">@($"{_summary.CurrentStreakWorkoutDays} day streak")</span>
+                <MudIcon Icon="@Icons.Material.Filled.ExpandMore" Size="Size.Small" Class="history-activity-summary__chevron" aria-hidden="true" />
+            </summary>
+            <div class="history-activity-body">
         <div class="history-top-grid">
             <div class="history-top-grid__left">
                 <MudPaper Class="pa-4 history-heatmap-panel" Elevation="0">
-                    <div class="heatmap-legend" role="note" aria-label="Heatmap legend: done filled, today ring, scheduled dashed, missed hatched"><span class="hm-key"><i class="hm-glyph hm-glyph--done"></i>DONE</span><span class="hm-key"><i class="hm-glyph hm-glyph--today"></i>TODAY</span><span class="hm-key"><i class="hm-glyph hm-glyph--scheduled"></i>SCHEDULED</span><span class="hm-key"><i class="hm-glyph hm-glyph--missed"></i>MISSED</span></div>
+                    <div class="heatmap-legend" role="note" aria-label="Heatmap legend: done filled, today ring, scheduled dashed, open hatched"><span class="hm-key"><i class="hm-glyph hm-glyph--done"></i>DONE</span><span class="hm-key"><i class="hm-glyph hm-glyph--today"></i>TODAY</span><span class="hm-key"><i class="hm-glyph hm-glyph--scheduled"></i>SCHEDULED</span><span class="hm-key"><i class="hm-glyph hm-glyph--missed"></i>OPEN</span></div>
                     <ActivityHeatmap CountsByDay="_activityByDay"
                                      Weeks="@HeatmapWeeks"
                                      EndLocal="@_heatmapEndLocal"
@@ -89,7 +99,8 @@
                 }
 
                 <div class="bodyweight-log-row">
-                <SetMetricStepper Value="@BodyweightInputDisplay"
+                <SetMetricStepper Label="@("Bodyweight")"
+                                  Value="@BodyweightInputDisplay"
                                   ValueChanged="OnBodyweightInputChanged"
                                   Step="@BodyweightStep"
                                   Min="@BodyweightMin"
@@ -109,6 +120,8 @@
             </div>
         </MudPaper>
         </div>
+            </div>
+        </details>
 
         @if (_selectedDays.Count > 0)
         {

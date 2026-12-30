@@ -8687,6 +8687,110 @@ html[data-theme-mode] .mud-button-outlined.mud-button-outlined-primary {
   padding-bottom: 16px !important;
 }
 
+/* History: activity grid, stats, and bodyweight live in one collapsible row
+   so sessions are visible right below the search field. */
+.history-activity-details {
+  border: 1.5px solid var(--pl-hairline-strong);
+  border-radius: var(--radius);
+  background: var(--pl-chip);
+  overflow: hidden;
+}
+
+.history-activity-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 12px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.history-activity-summary::-webkit-details-marker {
+  display: none;
+}
+
+.history-activity-summary:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.history-activity-summary__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display) !important;
+  font-size: 16px !important;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: var(--pl-ink);
+}
+
+.history-activity-summary__title .mud-icon-root {
+  color: var(--pl-cyan-text) !important;
+  fill: currentColor !important;
+  font-size: 18px !important;
+  width: 18px !important;
+  height: 18px !important;
+}
+
+.history-activity-summary__meta {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pl-stone);
+  white-space: nowrap;
+}
+
+.history-activity-summary__chevron {
+  color: var(--pl-stone) !important;
+  transition: transform 160ms ease;
+  flex-shrink: 0;
+}
+
+.history-activity-details[open] .history-activity-summary {
+  border-bottom: 1.5px solid var(--pl-hairline);
+}
+
+.history-activity-details[open] .history-activity-summary__chevron {
+  transform: rotate(180deg);
+}
+
+.history-activity-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+.history-activity-body .history-top-grid {
+  gap: 12px;
+}
+
+.history-activity-body .history-heatmap-panel.mud-paper {
+  border: none !important;
+  padding: 2px 2px 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+.history-activity-body .history-stats {
+  margin-top: 0 !important;
+}
+
+.history-activity-body .bodyweight-panel.mud-paper {
+  border: 1.5px solid var(--pl-hairline-strong) !important;
+  box-shadow: none !important;
+}
+
 /* Clipboard context options: compact aligned checkboxes instead of oversized
    orange tiles. The input stays native and accessible underneath. */
 .coach-view .ai-bridge-options {
@@ -8818,3 +8922,14 @@ html #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon
     fill: transparent !important;
 }
 
+/* Heatmap scroll keeps cell edges crisp; JS snaps the scroll to a week column. */
+.activity-heatmap .heatmap-scroll {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+    padding-left: 4px;
+    padding-right: 8px;
+}
+
+.activity-heatmap .heatmap-grid {
+    padding-right: 40px !important;
+}

@@ -491,11 +491,14 @@ async function run() {
             // History screen and Session Details
             if (wantScreen('history') || wantScreen('session-details')) {
                 await blazorNavigate(page, '/history');
-                await page.waitForSelector('.history-heatmap-panel', { timeout: 10000 });
+                await page.waitForSelector('.history-activity-details', { timeout: 10000 });
                 await page.evaluate(() => {
+                    const details = document.querySelector('.history-activity-details');
+                    if (details) details.open = true;
                     const el = document.querySelector('.history-heatmap-panel div');
                     if (el) el.scrollLeft = el.scrollWidth;
                 });
+                await page.waitForSelector('.history-heatmap-panel', { timeout: 10000 });
                 await delay(500);
                 if (wantScreen('history')) {
                     await capture(page, `history-${theme}.png`);

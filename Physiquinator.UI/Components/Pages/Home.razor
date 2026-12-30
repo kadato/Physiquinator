@@ -15,14 +15,24 @@
 @inject WorkoutStatsService StatsService
 @inject IFileTransferService FileTransfer
 @inject TimeProvider TimeProvider
-@inject WorkoutScheduleService ScheduleService
 @inject Physiquinator.Core.Services.Ai.AiAssistantService AiAssistant
 @inject SyncChangeNotifier SyncNotifier
 
 <PageTitle>@("Home")</PageTitle>
 
 <MudStack Spacing="3" Class="home-page app-fab-page-padding" aria-busy="@_isLoading">
-    <PageHeader Title="Physiquinator" Class="home-header" />
+    <PageHeader Title="Physiquinator" Class="home-header">
+        @if (AiAssistant.GetSettings().Enabled)
+        {
+            <button type="button"
+                    class="home-coach-btn"
+                    aria-label="@("Open Coach")"
+                    @onclick="OpenAiChatAsync">
+                <MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small" aria-hidden="true" />
+                <span>@("Coach")</span>
+            </button>
+        }
+    </PageHeader>
 
 
     @if (_isLoading)
@@ -44,6 +54,13 @@
                                 <span class="home-hero__dot" aria-hidden="true"></span>
                                 @("In progress")
                             </span>
+                            <button type="button"
+                                    class="home-hero__discard"
+                                    aria-label="@("Discard workout")"
+                                    @onclick="DeleteInProgressWorkoutAsync">
+                                <MudIcon Icon="@Icons.Material.Outlined.DeleteOutline" Size="Size.Small" aria-hidden="true" />
+                                <span>@("Discard")</span>
+                            </button>
                         </div>
                         <MudText Typo="Typo.h2" Class="home-hero__title">@_inProgressSession.PlanName</MudText>
                         <MudButton Variant="Variant.Filled"
@@ -55,12 +72,6 @@
                             @("Resume")
                         </MudButton>
                     </MudStack>
-                    <MudIconButton Icon="@Icons.Material.Outlined.DeleteOutline"
-                                   Size="Size.Small"
-                                   Color="Color.Error"
-                                   Class="home-hero__discard"
-                                   aria-label="@("Discard workout")"
-                                   OnClick="DeleteInProgressWorkoutAsync" />
                 </MudPaper>
             }
 
@@ -73,18 +84,6 @@
                 </div>
             }
         </section>
-    }
-
-    @if (_summary != null)
-    {
-        <MudPaper Class="pa-4 home-heatmap-panel" Elevation="0">
-            <div class="heatmap-legend" role="note" aria-label="Heatmap legend: done filled, today ring, scheduled dashed, missed hatched"><span class="hm-key"><i class="hm-glyph hm-glyph--done"></i>DONE</span><span class="hm-key"><i class="hm-glyph hm-glyph--today"></i>TODAY</span><span class="hm-key"><i class="hm-glyph hm-glyph--scheduled"></i>SCHEDULED</span><span class="hm-key"><i class="hm-glyph hm-glyph--missed"></i>MISSED</span></div>
-            <ActivityHeatmap CountsByDay="_activityByDay"
-                             Weeks="@HomeStatsWeeks"
-                             EndLocal="@_homeHeatmapEndLocal"
-                             GetScheduleForDate="ScheduleService.GetScheduleForDate"
-                             DaySelectionChanged="OpenHistoryForDay" />
-        </MudPaper>
     }
 
     <section aria-label="@("Your plans")">
@@ -149,16 +148,6 @@
     }
 </MudStack>
 
-@if (AiAssistant.GetSettings().Enabled)
-{
-    <button type="button"
-            class="app-fab app-fab--secondary app-fab--br-1"
-            aria-label="@("AI assistant")"
-            @onclick="OpenAiChatAsync">
-        <MudIcon Icon="@Icons.Material.Filled.Memory" />
-    </button>
-}
-
 @code {
     private const int HomeStatsWeeks = 53;
     private const string HomePlanSortableListId = "home-plan-sortable-list";
@@ -167,10 +156,8 @@
     private WorkoutSessionLogEntity? _inProgressSession;
     private Guid? _inProgressPlanId;
     private WorkoutDaySummary? _summary;
-    private IReadOnlyDictionary<DateOnly, int> _activityByDay = new Dictionary<DateOnly, int>();
     private IReadOnlyDictionary<string, DateTime> _lastSessionByPlan = new Dictionary<string, DateTime>();
     private WorkoutSessionLogEntity? _lastSession;
-    private DateOnly _homeHeatmapEndLocal;
     private bool _isLoading = true;
     private DotNetObjectReference<Home>? _dotNetRef;
     private int _lastSortableCount = -1;
@@ -214,10 +201,6 @@
         _sortedPlans ??= (_plans ?? []).OrderBy(p => p.SortOrder).ThenByDescending(p => p.CreatedAt).ToList();
     private List<WorkoutPlan>? _sortedPlans;
 
-    /// <summary>A tapped heatmap day opens History filtered to that day.</summary>
-    private void OpenHistoryForDay(DateOnly day) =>
-        Navigation.NavigateTo(AppRoutes.HistoryWithQuery(null, [day]));
-
     protected override async Task OnInitializedAsync()
     {
         SyncNotifier.RemoteDataMerged += OnRemoteDataMerged;
@@ -249,7 +232,6 @@
     private async Task LoadAsync()
     {
         var endLocal = DateOnly.FromDateTime(DateTime.Today);
-        _homeHeatmapEndLocal = endLocal;
 
         var summaryTask = StatsService.GetSummaryAsync(endLocal, HomeStatsWeeks);
         var plansTask = PlanService.GetAllPlansAsync();
@@ -259,7 +241,7 @@
 
         await Task.WhenAll(summaryTask, plansTask, recentTask, inProgressTask, lastDoneTask);
 
-        (_summary, _activityByDay) = await summaryTask;
+        (_summary, _) = await summaryTask;
         _plans = await plansTask;
         _sortedPlans = null;
         _lastSession = await recentTask;

@@ -54,6 +54,11 @@ public sealed class CloudSyncService : IDisposable
     private bool _wasWorkoutActive;
     private volatile bool _hasPendingSync;
     private bool _disposed;
+    private int _consecutiveFailures;
+    private DateTimeOffset _nextBackoffUntilUtc = DateTimeOffset.MinValue;
+
+    public TimeSpan BackoffBaseDelay { get; set; } = TimeSpan.FromSeconds(5);
+    public TimeSpan BackoffMaxDelay { get; set; } = TimeSpan.FromMinutes(5);
 
     public CloudSyncService(
         IGoogleAuthProvider authProvider,
@@ -255,6 +260,9 @@ public sealed class CloudSyncService : IDisposable
     public async Task<CloudSyncResult?> SyncIfConnectedAsync(CancellationToken cancellationToken = default)
     {
         if (!IsConnected || !AutoSyncEnabled)
+            return null;
+
+        if (_timeProvider.GetUtcNow() < _nextBackoffUntilUtc)
             return null;
 
         return await SyncNowAsync(cancellationToken).ConfigureAwait(false);
@@ -520,6 +528,8 @@ public sealed class CloudSyncService : IDisposable
         _preferences.Set(hashKey, localHash);
         _preferences.Set(utcKey, _timeProvider.GetUtcNow().ToString("O"));
         _hasPendingSync = false;
+        _consecutiveFailures = 0;
+        _nextBackoffUntilUtc = DateTimeOffset.MinValue;
         LastError = null;
         LastSyncSummary = (pulledChanges, pushedChanges) switch
         {
@@ -580,10 +590,28 @@ public sealed class CloudSyncService : IDisposable
 
     private CloudSyncResult Fail(string message, CloudSyncState state = CloudSyncState.Error)
     {
+        if (state is CloudSyncState.Offline or CloudSyncState.Error)
+        {
+            _consecutiveFailures++;
+            _nextBackoffUntilUtc = _timeProvider.GetUtcNow() + ComputeBackoffDelay(_consecutiveFailures);
+        }
+
         LastError = message;
         State = state;
         Changed?.Invoke();
         return new CloudSyncResult(false, false, false, message);
+    }
+
+    private TimeSpan ComputeBackoffDelay(int attempt)
+    {
+        var exp = Math.Min(attempt, 10);
+        var maxMs = Math.Min(BackoffMaxDelay.TotalMilliseconds, BackoffBaseDelay.TotalMilliseconds * Math.Pow(2, exp - 1));
+        if (maxMs <= 0)
+            return TimeSpan.Zero;
+
+        // Marc Brooker Full Jitter: random(0, min(cap, base * 2^(attempt-1)))
+        var jitteredMs = Random.Shared.NextDouble() * maxMs;
+        return TimeSpan.FromMilliseconds(jitteredMs);
     }
 
     private static string FormatUserFriendlyError(Exception ex)
@@ -641,6 +669,7 @@ public sealed class CloudSyncService : IDisposable
         if (_disposed || !IsConnected || !AutoSyncEnabled || !_hasPendingSync)
             return;
 
+        _nextBackoffUntilUtc = DateTimeOffset.MinValue;
         CancelPendingDebounce();
         _ = SyncIfConnectedAsync(CancellationToken.None);
     }

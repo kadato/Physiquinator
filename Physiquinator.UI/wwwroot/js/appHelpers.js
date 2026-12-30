@@ -79,6 +79,24 @@
             } catch { /* ignore */ }
         },
 
+        saveMainScroll: function (key) {
+            try {
+                var main = document.querySelector('.app-main-scroll');
+                if (!main || !key) return;
+                window.physiquinator._tabScroll = window.physiquinator._tabScroll || {};
+                window.physiquinator._tabScroll[key] = main.scrollTop || 0;
+            } catch { /* ignore */ }
+        },
+
+        restoreMainScroll: function (key) {
+            try {
+                var main = document.querySelector('.app-main-scroll');
+                if (!main) return;
+                var map = window.physiquinator._tabScroll;
+                main.scrollTop = (map && key && typeof map[key] === 'number') ? map[key] : 0;
+            } catch { /* ignore */ }
+        },
+
         isSortableLoaded: function () {
             return typeof Sortable !== 'undefined';
         },

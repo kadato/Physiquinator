@@ -16,6 +16,13 @@ public sealed class AllDataBackup
     public DateTime? ExportedAtUtc { get; set; }
 
     /// <summary>
+    /// Oldest UTC timestamp for which deleted-item tombstones are still retained
+    /// in this snapshot. Sync clients whose last sync predates this horizon cannot
+    /// safely assume absence means non-deletion.
+    /// </summary>
+    public DateTime? TombstoneHorizonUtc { get; set; }
+
+    /// <summary>
     /// Profile identifier that produced this snapshot. Cloud sync uses the
     /// identifier to keep multi-profile streams apart. Old files may omit it.
     /// </summary>

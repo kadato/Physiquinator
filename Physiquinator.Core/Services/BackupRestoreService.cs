@@ -42,6 +42,13 @@ public sealed class BackupRestoreService(
     /// then stays bounded over time.
     /// </summary>
     public TimeSpan TombstoneRetention { get; set; } = TimeSpan.FromDays(90);
+
+    /// <summary>
+    /// Maximum allowed future wall-clock skew for incoming remote timestamps.
+    /// Timestamps beyond <c>now + MaxClockDrift</c> are clamped so a misconfigured
+    /// device clock cannot permanently win last-write-wins merges.
+    /// </summary>
+    public TimeSpan MaxClockDrift { get; set; } = TimeSpan.FromMinutes(5);
     // ---------------------------------------------------------------------------
     //  Preference key registry
     //  Add the *base* key (without any profile-ID suffix) for every preference that
@@ -140,30 +147,33 @@ public sealed class BackupRestoreService(
     /// <summary>
     /// Exports all data for the active profile to a JSON string (manual backup).
     /// </summary>
-    public Task<string> ExportAllDataAsync() => ExportCoreAsync(forCloudSync: false, indented: true);
+    public Task<string> ExportAllDataAsync() => ExportCoreAsync(forCloudSync: false, indented: true, includeSyncMetadata: false);
 
     /// <summary>
     /// Exports a human-readable local auto-backup. The export omits secrets and
     /// device-local preferences such as API keys.
     /// </summary>
-    public Task<string> ExportSafeBackupAsync() => ExportCoreAsync(forCloudSync: true, indented: true);
+    public Task<string> ExportSafeBackupAsync() => ExportCoreAsync(forCloudSync: true, indented: true, includeSyncMetadata: false);
 
     /// <summary>
     /// Exports a compact snapshot for cross-device sync. The snapshot includes
     /// tombstones, per-preference timestamps, and the profile ID. It omits secrets
     /// and device-local preferences.
     /// </summary>
-    public Task<string> ExportSyncSnapshotAsync() => ExportCoreAsync(forCloudSync: true, indented: false);
+    public Task<string> ExportSyncSnapshotAsync() => ExportCoreAsync(forCloudSync: true, indented: false, includeSyncMetadata: true);
 
-    private async Task<string> ExportCoreAsync(bool forCloudSync, bool indented)
+    private async Task<string> ExportCoreAsync(bool forCloudSync, bool indented, bool includeSyncMetadata)
     {
         await PruneExpiredTombstonesAsync().ConfigureAwait(false);
 
         var activeId = userProfileService.GetActiveProfile().Id;
         var (prefs, prefTimestamps) = ReadPreferencesWithTimestamps(activeId, excludeSyncLocal: forCloudSync);
 
+        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
         var backup = new AllDataBackup
         {
+            ExportedAtUtc = includeSyncMetadata ? nowUtc : null,
+            TombstoneHorizonUtc = includeSyncMetadata && TombstoneRetention > TimeSpan.Zero ? nowUtc - TombstoneRetention : null,
             ProfileId = activeId,
             Plans = await planService.GetAllPlansAsync(),
             History = await historyService.CreateSnapshotAsync(),
@@ -366,6 +376,13 @@ public sealed class BackupRestoreService(
         await database.EnsureInitializedAsync();
         await PruneExpiredTombstonesAsync().ConfigureAwait(false);
 
+        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+        var maxAllowedUtc = nowUtc + MaxClockDrift;
+        var horizonUtc = TombstoneRetention > TimeSpan.Zero ? nowUtc - TombstoneRetention : DateTime.MinValue;
+        var horizonExpired = remote.ExportedAtUtc is { } exportedAt && exportedAt != default && exportedAt < horizonUtc;
+
+        ClampRemoteTimestamps(remote, maxAllowedUtc);
+
         // 1. Merge tombstones. Keep the newest DeletedAtUtc for each key.
         // Ignore tombstones past the retention window.
         var mergedTombstones = await MergeTombstonesAsync(remote.Tombstones).ConfigureAwait(false);
@@ -389,7 +406,7 @@ public sealed class BackupRestoreService(
         await scheduleService.ResetCacheAsync().ConfigureAwait(false);
         statsService?.InvalidateCache();
 
-        return new AllDataImportResult(plansMerged, sessionsMerged, setsMerged, schedulesMerged, prefsMerged);
+        return new AllDataImportResult(plansMerged, sessionsMerged, setsMerged, schedulesMerged, prefsMerged, horizonExpired);
     }
 
     private async Task<Dictionary<string, DateTime>> MergeTombstonesAsync(List<SyncTombstoneEntity>? remoteTombstones)
@@ -861,6 +878,63 @@ public sealed class BackupRestoreService(
         return count;
     }
 
+    private static DateTime ClampUtc(DateTime value, DateTime maxAllowedUtc) =>
+        value > maxAllowedUtc ? maxAllowedUtc : value;
+
+    private static void ClampRemoteTimestamps(AllDataBackup remote, DateTime maxAllowedUtc)
+    {
+        if (remote.Tombstones is { Count: > 0 })
+        {
+            foreach (var t in remote.Tombstones)
+                t?.DeletedAtUtc = ClampUtc(t.DeletedAtUtc, maxAllowedUtc);
+        }
+
+        if (remote.Plans is { Count: > 0 })
+        {
+            foreach (var plan in remote.Plans)
+            {
+                if (plan is null) continue;
+                plan.UpdatedAtUtc = ClampUtc(plan.UpdatedAtUtc, maxAllowedUtc);
+                if (plan.Exercises is { Count: > 0 })
+                {
+                    foreach (var ex in plan.Exercises)
+                        ex?.UpdatedAtUtc = ClampUtc(ex.UpdatedAtUtc, maxAllowedUtc);
+                }
+            }
+        }
+
+        if (remote.History?.Sessions is { Count: > 0 })
+        {
+            foreach (var entry in remote.History.Sessions)
+            {
+                entry?.Session?.UpdatedAtUtc = ClampUtc(entry.Session.UpdatedAtUtc, maxAllowedUtc);
+                if (entry?.Sets is { Count: > 0 })
+                {
+                    foreach (var set in entry.Sets)
+                        set?.UpdatedAtUtc = ClampUtc(set.UpdatedAtUtc, maxAllowedUtc);
+                }
+            }
+        }
+
+        if (remote.History?.BodyweightEntries is { Count: > 0 })
+        {
+            foreach (var bw in remote.History.BodyweightEntries)
+                bw?.UpdatedAtUtc = ClampUtc(bw.UpdatedAtUtc, maxAllowedUtc);
+        }
+
+        if (remote.Schedules is { Count: > 0 })
+        {
+            foreach (var s in remote.Schedules)
+                s?.UpdatedAtUtc = ClampUtc(s.UpdatedAtUtc, maxAllowedUtc);
+        }
+
+        if (remote.PreferenceTimestamps is { Count: > 0 })
+        {
+            foreach (var key in remote.PreferenceTimestamps.Keys.ToList())
+                remote.PreferenceTimestamps[key] = ClampUtc(remote.PreferenceTimestamps[key], maxAllowedUtc);
+        }
+    }
+
     private static DateTime EffectivePlanTimestamp(Models.WorkoutPlan plan) =>
         plan.UpdatedAtUtc != default ? plan.UpdatedAtUtc : plan.CreatedAt;
 
@@ -1110,4 +1184,5 @@ public sealed record AllDataImportResult(
     int SessionsImported,
     int SetsImported,
     int SchedulesImported,
-    int PreferencesImported);
+    int PreferencesImported,
+    bool TombstoneHorizonExpired = false);

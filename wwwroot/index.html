@@ -194,7 +194,10 @@
                 return false;
             }
             if (hide()) return;
-            new MutationObserver(hide).observe(app, { childList: true });
+            var observer = new MutationObserver(function () {
+                if (hide()) observer.disconnect();
+            });
+            observer.observe(app, { childList: true });
         })();
     </script>
 

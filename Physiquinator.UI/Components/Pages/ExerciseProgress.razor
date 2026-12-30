@@ -279,7 +279,7 @@ else
     private int _loadedListCount;
     private bool _hasMoreListItems;
     private ExerciseProgressRange _range = ExerciseProgressRange.Last30;
-    private ChartMetric _metric = ChartMetric.Volume;
+    private ChartMetric _metric = ChartMetric.BestWeight;
     private string[] _chartPointLabels = Array.Empty<string>();
     private List<ProgressChartSeries> _chartSeries = [];
     private double _chartYMin;
@@ -333,7 +333,7 @@ else
     private IReadOnlyList<ChartMetric> MetricOptions => _logType switch
     {
         ExerciseLogType.Duration => [ChartMetric.TotalTime],
-        _ => [ChartMetric.Volume, ChartMetric.BestWeight, ChartMetric.TotalReps]
+        _ => [ChartMetric.BestWeight, ChartMetric.Volume, ChartMetric.TotalReps]
     };
 
     private static string MetricLabel(ChartMetric metric) => metric switch
@@ -471,7 +471,7 @@ else
         if (_logType == ExerciseLogType.Duration)
             _metric = ChartMetric.TotalTime;
         else
-            _metric = ChartMetric.Volume;
+            _metric = ChartMetric.BestWeight;
         await LoadRowsAsync();
         BuildChartData();
         await LoadRecordSessionsAsync();

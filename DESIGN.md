@@ -212,7 +212,7 @@ The light theme keeps every role and swaps the night for acid concrete: ground #
 **Body Font:** Departure Mono (fallback JetBrains Mono, then ui-monospace)
 **Label/Mono Font:** Departure Mono, the same face at micro sizes with wide tracking
 
-One family carries every role. Departure Mono is a pixel monospace in the terminal tradition: square, chunky, self-assured. It ships a single 400 weight, so the app's requested 600 to 900 weights are synthesized by the browser. JetBrains Mono sits behind it in the stack as the self-hosted glyph-coverage fallback for characters the pixel face lacks. All fonts live under `Physiquinator.UI/wwwroot/fonts`, so the app works offline. No italics anywhere.
+One family carries every role. Departure Mono is a pixel monospace in the terminal tradition: square, chunky, self-assured. It ships a single 400 weight, so the app's requested 600 to 900 weights are synthesized by the browser. JetBrains Mono sits behind it as the self-hosted glyph-coverage fallback and is the reading face for multi-sentence Coach prose at 14px, where the pixel grid slows reading. All labels, controls, titles, and values stay Departure Mono. All fonts live under `Physiquinator.UI/wwwroot/fonts`, so the app works offline. No italics anywhere.
 
 ### The eleven-pixel grid rule
 
@@ -225,13 +225,13 @@ New styles must snap to the 11px ladder. The ladder is in force everywhere the t
 - **Display** (900, 22px, line-height 1.1): page titles in the plate header, home included. Uppercase, tracked +0.02em, plain ink with no shadow or plate.
 - **Title** (800, 16 to 18px, line-height 1.2): card titles, plan names, exercise names, section headers. Uppercase for card headers, sentence case for exercise names.
 - **Stat** (800, 22px, line-height 1.1): stat card values. Tabular numerals, one accent color per card.
-- **Body** (400 to 700, 14px, line-height 1.5): reading text, AI chat messages, descriptions.
+- **Body** (400 to 700, 14px, line-height 1.5): reading text, descriptions, and Coach replies. Multi-sentence Coach prose uses the self-hosted JetBrains Mono reading face; short labels and controls stay Departure Mono.
 - **Label** (700 to 800, 11px, letter-spacing 0.08 to 0.14em, uppercase): micro-labels under stats, button text, table heads, chips, badges. This is the system's signature voice: tiny, wide-tracked, shouting politely.
 - **Timer** (900, clamp(112px, round(30vw, 11px), 168px), line-height 0.82; the rest takeover allows 176px): rest timer digits. The round() snaps the viewport-relative size onto the 11px ladder at every width. Each digit sits in a fixed 1ch slot so the countdown never shifts. The display reserves the digits' height in every state, TIME'S UP included, so the card below never jumps when the panel flips. `font-synthesis: none` keeps the digits clean.
 
 ### Named rules
 
-**The One-Family Rule.** One typeface for every role. Hierarchy comes from size, weight, tracking, and case, never from a second family.
+**The One-Family Rule.** One display family for every role. Departure Mono owns labels, controls, titles, and values. The only reading exception is JetBrains Mono for multi-sentence Coach prose at 14px so longer replies stay easy to read.
 
 **The Tabular-Numerals Rule.** Every number renders with `font-variant-numeric: tabular-nums lining-nums` and `font-feature-settings: "tnum" 1, "lnum" 1`. Weights, reps, times, and timers align in columns and never jiggle.
 

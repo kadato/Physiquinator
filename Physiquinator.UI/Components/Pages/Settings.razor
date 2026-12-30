@@ -1066,11 +1066,7 @@
             }
 
             _availableModels = [.. result.Models.OrderBy(id => id, StringComparer.OrdinalIgnoreCase)];
-            if (_availableModels.Count > 0)
-            {
-                UiFeedback.Success(string.Format("Fetched {0} models.", _availableModels.Count));
-            }
-            else
+            if (_availableModels.Count == 0)
             {
                 _aiModelsFetchError = "No models found. Check the base URL and API key.";
                 UiFeedback.Warning(_aiModelsFetchError);

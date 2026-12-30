@@ -397,3 +397,811 @@
 		overflow-x: clip !important;
 	}
 }
+
+/* ==========================================================================
+   Coach page redesign: clean header, segmented tabs, full-height thread,
+   readable prose, and prompt cards. Scoped after the shared AI rules so it
+   wins over the older boxed-chat styling.
+   ========================================================================== */
+.coach-view {
+    --coach-prose: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    min-height: 0;
+    padding-bottom: 0 !important;
+}
+
+.coach-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+    min-height: 48px;
+    padding: 0 0 10px !important;
+    border-bottom: var(--hairline-strong) !important;
+}
+
+.coach-header__main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.coach-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 1.5px solid var(--pl-ink-border);
+    border-radius: var(--radius);
+    background: var(--pl-chip-2);
+    color: var(--pl-ink);
+    box-shadow: 3px 3px 0 var(--pl-plate-shadow-color);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 90ms cubic-bezier(0.2, 0, 0, 1), box-shadow 90ms cubic-bezier(0.2, 0, 0, 1), background 120ms ease;
+}
+
+.coach-icon-btn:hover {
+    background: var(--pl-chip);
+}
+
+.coach-icon-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+}
+
+.coach-icon-btn .mud-icon-root {
+    color: inherit !important;
+    fill: currentColor !important;
+    font-size: 20px !important;
+    width: 20px !important;
+    height: 20px !important;
+}
+
+.coach-title {
+    margin: 0 !important;
+    font-family: var(--font-display) !important;
+    font-size: 22px !important;
+    font-weight: 900 !important;
+    line-height: 1 !important;
+    letter-spacing: 0.015em !important;
+    text-transform: uppercase !important;
+    color: var(--pl-ink) !important;
+}
+
+.coach-clear-btn.ai-clear-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    width: auto !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 0 12px !important;
+    margin: 0 !important;
+    border: 1.5px solid var(--pl-hairline-strong) !important;
+    border-radius: var(--radius) !important;
+    background: var(--pl-chip) !important;
+    color: var(--pl-ink-2) !important;
+    box-shadow: none !important;
+    font-family: var(--font-mono) !important;
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    transition: color 120ms ease, border-color 120ms ease, background 120ms ease !important;
+}
+
+.coach-clear-btn.ai-clear-btn:hover {
+    color: var(--pl-err-text) !important;
+    border-color: var(--pl-err-text) !important;
+    background: var(--pl-chip-2) !important;
+}
+
+.coach-clear-btn.ai-clear-btn .mud-icon-root {
+    color: inherit !important;
+    fill: currentColor !important;
+    font-size: 16px !important;
+    width: 16px !important;
+    height: 16px !important;
+}
+
+.coach-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    flex-shrink: 0;
+    padding: 4px;
+    border: 1.5px solid var(--pl-hairline-strong);
+    background: var(--pl-chip-2);
+}
+
+.coach-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1.5px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--pl-stone);
+    font-family: var(--font-mono) !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.coach-tab:hover {
+    color: var(--pl-ink);
+    background: color-mix(in srgb, var(--pl-chip) 70%, transparent);
+}
+
+.coach-tab--active {
+    background: var(--pl-ink) !important;
+    color: var(--pl-paper) !important;
+    border-color: var(--pl-ink) !important;
+    font-weight: 900 !important;
+}
+
+.coach-tab .mud-icon-root {
+    color: inherit !important;
+    fill: currentColor !important;
+    font-size: 16px !important;
+    width: 16px !important;
+    height: 16px !important;
+}
+
+.coach-setup-inline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+    padding: 4px 4px 4px 10px;
+    border: 1.5px solid var(--pl-hairline-strong);
+    background: var(--pl-chip-2);
+    color: var(--pl-ink-2);
+    font-size: 12.5px;
+    line-height: 1.35;
+}
+
+.coach-inline-link {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    background: transparent;
+    color: var(--pl-ink);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.coach-view.ai-chat-view--page .coach-messages {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+    padding: 2px 2px 8px !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    scroll-padding-bottom: 12px;
+    overscroll-behavior: contain;
+}
+
+.coach-empty {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
+    min-height: 0;
+    width: 100%;
+    padding: 14px 2px 10px !important;
+    text-align: left !important;
+    align-items: stretch !important;
+}
+
+.coach-welcome {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.coach-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 14px;
+    border: 1.5px solid var(--pl-ink-border);
+    border-radius: var(--radius);
+    background: var(--pl-chip-2);
+    color: var(--pl-ink);
+    box-shadow: 3px 3px 0 var(--pl-plate-shadow-color);
+}
+
+.coach-badge .mud-icon-root {
+    color: inherit !important;
+    fill: currentColor !important;
+    font-size: 22px !important;
+    width: 22px !important;
+    height: 22px !important;
+}
+
+.coach-empty__title {
+    margin: 0 !important;
+    font-family: var(--font-display) !important;
+    font-size: 22px !important;
+    font-weight: 900 !important;
+    line-height: 1.15 !important;
+    letter-spacing: 0.01em !important;
+    text-transform: uppercase !important;
+    color: var(--pl-ink) !important;
+}
+
+.coach-empty__body {
+    margin: 8px 0 0 !important;
+    max-width: 40ch;
+    color: var(--pl-ink-2) !important;
+    font-family: var(--coach-prose) !important;
+    font-size: 13.5px !important;
+    line-height: 1.55 !important;
+    text-wrap: pretty;
+}
+
+.coach-setup {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    padding: 18px 16px;
+    border: 1.5px solid var(--pl-hairline-strong);
+    background: var(--pl-chip);
+    box-shadow: var(--pl-plate-shadow-md);
+}
+
+.coach-setup__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    margin-top: 16px;
+}
+
+.coach-action-btn.mud-button-root {
+    min-height: 48px !important;
+    height: auto !important;
+    padding: 6px 10px !important;
+    border: 1.5px solid var(--pl-ink-border) !important;
+    border-radius: var(--radius) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 11.5px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.04em !important;
+    line-height: 1.25 !important;
+    text-transform: uppercase !important;
+    white-space: normal !important;
+    box-shadow: none !important;
+}
+
+.coach-action-btn.mud-button-filled-primary {
+    background: var(--pl-volt-fill) !important;
+    color: var(--pl-volt-fg) !important;
+    box-shadow: 3px 3px 0 var(--pl-plate-shadow-color) !important;
+}
+
+.coach-action-btn.mud-button-outlined {
+    background: var(--pl-chip-2) !important;
+    color: var(--pl-ink) !important;
+}
+
+.coach-action-btn.mud-button-filled-primary:active {
+    transform: translate(2px, 2px) !important;
+    box-shadow: none !important;
+}
+
+.coach-prompts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+}
+
+.coach-prompt.ai-quick-btn {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    min-height: 96px;
+    padding: 12px 11px !important;
+    border: 1.5px solid var(--pl-hairline-strong) !important;
+    border-radius: var(--radius) !important;
+    background: var(--pl-chip) !important;
+    color: var(--pl-ink) !important;
+    box-shadow: none !important;
+    text-align: left !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    transition: border-color 120ms ease, background 120ms ease, transform 90ms ease !important;
+}
+
+.coach-prompt.ai-quick-btn:hover:not(:disabled) {
+    border-color: var(--pl-ink-border) !important;
+    background: var(--pl-chip-2) !important;
+    transform: none !important;
+}
+
+.coach-prompt.ai-quick-btn:active:not(:disabled) {
+    transform: translate(1px, 1px) !important;
+}
+
+.coach-prompt > .mud-icon-root {
+    color: var(--pl-cyan-text) !important;
+    fill: currentColor !important;
+    font-size: 18px !important;
+    width: 18px !important;
+    height: 18px !important;
+}
+
+.coach-prompt__text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.coach-prompt__text strong {
+    font-family: var(--font-mono) !important;
+    font-size: 11.5px !important;
+    font-weight: 800 !important;
+    line-height: 1.25 !important;
+    letter-spacing: 0.035em !important;
+    text-transform: uppercase !important;
+    color: var(--pl-ink) !important;
+}
+
+.coach-prompt__text > span {
+    font-family: var(--coach-prose) !important;
+    font-size: 12px !important;
+    font-weight: 400 !important;
+    line-height: 1.4 !important;
+    color: var(--pl-stone) !important;
+}
+
+@media (max-width: 340px) {
+    .coach-prompts {
+        grid-template-columns: 1fr;
+    }
+
+    .coach-prompt.ai-quick-btn {
+        flex-direction: row;
+        align-items: center !important;
+        min-height: 64px;
+    }
+}
+
+/* Thread messages */
+
+.coach-view .ai-msg {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.coach-view .ai-msg--user {
+    align-self: flex-end;
+    align-items: flex-end;
+    max-width: 86%;
+}
+
+.coach-view .ai-msg--assistant {
+    align-self: stretch;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 8px;
+    max-width: 100%;
+    width: 100%;
+}
+
+.coach-view .ai-msg__author {
+    display: block;
+    padding: 0 2px;
+    font-family: var(--font-mono) !important;
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
+    letter-spacing: 0.07em !important;
+    text-transform: uppercase !important;
+    color: var(--pl-stone) !important;
+}
+
+.coach-view .ai-msg--user .ai-msg__bubble {
+    background: var(--pl-chip-2) !important;
+    color: var(--pl-ink) !important;
+    border: 1.5px solid var(--pl-ink-border) !important;
+    border-radius: var(--radius) !important;
+    padding: 10px 12px !important;
+    box-shadow: none !important;
+    font-family: var(--coach-prose) !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    line-height: 1.5 !important;
+    text-align: left !important;
+}
+
+.coach-view .ai-msg--user .ai-msg__bubble p,
+.coach-view .ai-msg--user .ai-msg__bubble .mud-typography {
+    font-family: var(--coach-prose) !important;
+    font-size: 14px !important;
+    line-height: 1.5 !important;
+    color: var(--pl-ink) !important;
+    margin: 0 !important;
+    font-weight: 500 !important;
+}
+
+.coach-view .ai-msg__avatar {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    margin-top: 17px;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    background: var(--pl-chip-2) !important;
+    border: 1.5px solid var(--pl-ink-border) !important;
+    border-radius: var(--radius) !important;
+    color: var(--pl-ink) !important;
+    box-shadow: none !important;
+}
+
+.coach-view .ai-msg__avatar .mud-icon-root {
+    color: var(--pl-ink) !important;
+    fill: currentColor !important;
+    font-size: 16px !important;
+    width: 16px !important;
+    height: 16px !important;
+}
+
+.coach-view .ai-msg--assistant .ai-msg__body {
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+}
+
+.coach-view .ai-msg--assistant .ai-msg__bubble {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 12px 14px !important;
+    background: var(--pl-chip) !important;
+    color: var(--pl-ink) !important;
+    border: 1.5px solid var(--pl-hairline-strong) !important;
+    border-radius: var(--radius) !important;
+    box-shadow: none !important;
+    overflow-wrap: anywhere;
+}
+
+.coach-view .ai-msg__content,
+.coach-view .ai-rendered-markdown,
+.coach-view .ai-rendered-markdown :is(p, li, strong, em, blockquote, h1, h2, h3, h4, h5, h6) {
+    font-family: var(--coach-prose) !important;
+    font-size: 14px !important;
+    line-height: 1.62 !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    font-style: normal !important;
+    color: var(--pl-ink) !important;
+}
+
+.coach-view .ai-msg__content strong {
+    font-weight: 800 !important;
+}
+
+.coach-view .ai-msg__content :is(ul, ol) {
+    padding-left: 1.35rem !important;
+    margin: 0.45rem 0 0.6rem !important;
+}
+
+.coach-view .ai-msg__content li {
+    margin-bottom: 0.25rem !important;
+}
+
+.coach-view .ai-msg__content :is(code, pre) {
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+    font-size: 13px !important;
+}
+
+.coach-view .ai-msg__actions {
+    margin-top: 0 !important;
+    padding: 0 2px !important;
+}
+
+.coach-view .ai-msg__time {
+    font-family: var(--font-mono) !important;
+    font-size: 11px !important;
+    color: var(--pl-stone) !important;
+}
+
+.coach-view .ai-msg__copy.mud-icon-button {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    box-shadow: none !important;
+}
+
+.coach-view .ai-msg__copy.mud-icon-button:hover {
+    background: var(--pl-chip-2) !important;
+    border-color: var(--pl-hairline-strong) !important;
+}
+
+.coach-view .ai-msg__tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+
+.coach-view .ai-msg__tools .mud-chip {
+    height: 28px !important;
+    min-height: 28px !important;
+    margin: 0 !important;
+    padding: 0 8px !important;
+    border: 1px solid var(--pl-hairline-strong) !important;
+    border-radius: var(--radius) !important;
+    background: var(--pl-chip-2) !important;
+    color: var(--pl-ink-2) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.03em !important;
+}
+
+.coach-view .ai-msg__tools .mud-chip .mud-icon-root {
+    color: inherit !important;
+    fill: currentColor !important;
+    font-size: 14px !important;
+    width: 14px !important;
+    height: 14px !important;
+}
+
+.coach-view .ai-tool-status {
+    flex-shrink: 0;
+    border: 1.5px solid var(--pl-hairline-strong);
+    background: var(--pl-chip-2);
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pl-ink-2);
+}
+
+.coach-view .ai-tool-status .mud-icon-root {
+    color: var(--pl-ink) !important;
+}
+
+.coach-clipboard-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 2px 2px 8px;
+}
+
+.coach-clipboard-scroll .ai-bridge-container {
+    padding-bottom: 8px;
+}
+
+@media (max-width: 599.98px) {
+    .coach-view .ai-msg--assistant {
+        max-width: 100% !important;
+    }
+
+    .coach-view .coach-messages {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        overflow-x: hidden !important;
+    }
+}
+
+/* Child MudBlazor controls and MarkupString content need ::deep. */
+::deep .coach-icon-btn .mud-icon-root,
+::deep .coach-clear-btn.ai-clear-btn .mud-icon-root,
+::deep .coach-tab .mud-icon-root,
+::deep .coach-badge .mud-icon-root,
+::deep .coach-prompt .mud-icon-root,
+::deep .coach-view .ai-msg__avatar .mud-icon-root,
+::deep .coach-view .ai-tool-status .mud-icon-root {
+    color: inherit !important;
+    fill: currentColor !important;
+}
+
+::deep .coach-icon-btn .mud-icon-root {
+    font-size: 20px !important;
+    width: 20px !important;
+    height: 20px !important;
+}
+
+::deep .coach-clear-btn.ai-clear-btn .mud-icon-root {
+    font-size: 16px !important;
+    width: 16px !important;
+    height: 16px !important;
+}
+
+::deep .coach-tab .mud-icon-root {
+    font-size: 16px !important;
+    width: 16px !important;
+    height: 16px !important;
+}
+
+::deep .coach-badge .mud-icon-root {
+    font-size: 22px !important;
+    width: 22px !important;
+    height: 22px !important;
+}
+
+::deep .coach-prompt .mud-icon-root {
+    color: var(--pl-cyan-text) !important;
+    fill: currentColor !important;
+    font-size: 18px !important;
+    width: 18px !important;
+    height: 18px !important;
+}
+
+::deep .coach-action-btn.mud-button-root {
+    min-height: 48px !important;
+    height: auto !important;
+    padding: 6px 10px !important;
+    border: 1.5px solid var(--pl-ink-border) !important;
+    border-radius: var(--radius) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 11.5px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.04em !important;
+    line-height: 1.25 !important;
+    text-transform: uppercase !important;
+    white-space: normal !important;
+    box-shadow: none !important;
+}
+
+::deep .coach-action-btn.mud-button-filled-primary {
+    background: var(--pl-volt-fill) !important;
+    color: var(--pl-volt-fg) !important;
+    box-shadow: 3px 3px 0 var(--pl-plate-shadow-color) !important;
+}
+
+::deep .coach-action-btn.mud-button-outlined {
+    background: var(--pl-chip-2) !important;
+    color: var(--pl-ink) !important;
+}
+
+::deep .coach-action-btn.mud-button-filled-primary:active {
+    transform: translate(2px, 2px) !important;
+    box-shadow: none !important;
+}
+
+::deep .coach-view .ai-msg__copy.mud-icon-button {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    box-shadow: none !important;
+}
+
+::deep .coach-view .ai-msg__copy.mud-icon-button:hover {
+    background: var(--pl-chip-2) !important;
+    border-color: var(--pl-hairline-strong) !important;
+}
+
+::deep .coach-view .ai-msg__tools .mud-chip {
+    height: 28px !important;
+    min-height: 28px !important;
+    margin: 0 !important;
+    padding: 0 8px !important;
+    border: 1px solid var(--pl-hairline-strong) !important;
+    border-radius: var(--radius) !important;
+    background: var(--pl-chip-2) !important;
+    color: var(--pl-ink-2) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.03em !important;
+}
+
+::deep .coach-view .ai-msg__tools .mud-chip .mud-icon-root {
+    color: inherit !important;
+    fill: currentColor !important;
+    font-size: 14px !important;
+    width: 14px !important;
+    height: 14px !important;
+}
+
+/* Message actions: simple always-readable row, no overlapping shadow tiles. */
+.coach-view .ai-msg__actions {
+    display: flex !important;
+    align-items: center !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    grid-template-rows: none !important;
+    margin-top: 2px !important;
+    min-height: 0;
+}
+
+.coach-view .ai-msg__actions-row {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    overflow: visible !important;
+    min-height: 0;
+}
+
+::deep .coach-view .ai-msg__copy.mud-icon-button {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--pl-stone) !important;
+}
+
+::deep .coach-view .ai-msg__copy.mud-icon-button:hover {
+    border-color: var(--pl-hairline-strong) !important;
+    background: var(--pl-chip-2) !important;
+    color: var(--pl-ink) !important;
+}
+
+::deep .coach-view .ai-msg__actions-row .mud-icon-button {
+    box-shadow: none !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    color: var(--pl-stone) !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+}
+
+::deep .coach-view .ai-msg__actions-row .mud-icon-button:hover {
+    border-color: var(--pl-hairline-strong) !important;
+    background: var(--pl-chip-2) !important;
+    color: var(--pl-ink) !important;
+}

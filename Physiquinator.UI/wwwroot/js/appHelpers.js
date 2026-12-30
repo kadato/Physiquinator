@@ -335,9 +335,16 @@
             try {
                 var popObserver = new MutationObserver(function (mutations) {
                     patchMudPopover();
+                    if (!document.querySelector('.mud-popover.mud-popover-open')) return;
                     for (var i = 0; i < mutations.length; i++) {
-                        var target = mutations[i].target;
-                        if (target && target.nodeType === 1 && target.closest && target.closest('.mud-popover.mud-popover-open')) {
+                        var m = mutations[i];
+                        var target = m.target;
+                        if (!target || target.nodeType !== 1) continue;
+                        if (target.classList && target.classList.contains('mud-popover')) {
+                            scheduleReposition();
+                            return;
+                        }
+                        if (m.type === 'childList' && target.closest && target.closest('.mud-popover.mud-popover-open')) {
                             scheduleReposition();
                             return;
                         }

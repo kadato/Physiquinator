@@ -1,0 +1,15 @@
+/* Coach fills the viewport so the conversation scrolls and the composer
+   stays anchored above the keyboard instead of floating mid-screen. */
+.ai-page-wrapper {
+    display: flex;
+    flex-direction: column;
+    min-height: 0 !important;
+    height: calc(100dvh - max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px)) - 32px - var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
+    padding-bottom: 0 !important;
+    gap: 0 !important;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Clipboard tab has its own scrolling content. The fixed-height page keeps
+   the tab bar in place and lets the form scroll under it. */

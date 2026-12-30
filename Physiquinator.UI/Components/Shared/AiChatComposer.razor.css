@@ -1,0 +1,190 @@
+/* Coach composer: one clean input plate with a labelled send action. */
+.coach-composer-wrap {
+    flex-shrink: 0;
+    padding-top: 2px;
+    background: transparent;
+}
+
+.coach-composer {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    width: 100%;
+    padding: 6px;
+    box-sizing: border-box;
+    background: var(--pl-chip);
+    border: 1.5px solid var(--pl-hairline-strong);
+    border-radius: var(--radius);
+    box-shadow: 3px 3px 0 var(--pl-plate-shadow-color);
+}
+
+.coach-composer:focus-within {
+    border-color: var(--pl-ink-border);
+    outline: 2px solid var(--pl-focus);
+    outline-offset: 1px;
+}
+
+.coach-composer__field {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+::deep .coach-input-field.mud-input-control {
+    margin: 0 !important;
+}
+
+::deep .coach-input-field .mud-input-control,
+::deep .coach-input-field .mud-input {
+    margin: 0 !important;
+    background: transparent !important;
+}
+
+::deep .coach-input-field .mud-input-outlined-border,
+::deep .coach-input-field .mud-input-control.mud-input-focused .mud-input-outlined-border {
+    border: none !important;
+    box-shadow: none !important;
+}
+
+::deep .coach-input-field textarea,
+::deep .coach-input-field input {
+    padding: 10px 8px !important;
+    min-height: 48px !important;
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+    font-size: 16px !important;
+    line-height: 1.45 !important;
+    color: var(--pl-ink) !important;
+    caret-color: var(--pl-ink) !important;
+}
+
+::deep .coach-input-field textarea::placeholder,
+::deep .coach-input-field input::placeholder {
+    color: var(--pl-stone) !important;
+    opacity: 1 !important;
+}
+
+.coach-send-btn.mud-button-root {
+    flex: none;
+    height: 48px !important;
+    min-height: 48px !important;
+    padding: 0 12px !important;
+    border: 1.5px solid var(--pl-volt-edge) !important;
+    border-radius: var(--radius) !important;
+    background: var(--pl-volt-fill) !important;
+    color: var(--pl-volt-fg) !important;
+    box-shadow: 3px 3px 0 var(--pl-plate-shadow-color) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 11px !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    white-space: nowrap;
+    gap: 5px !important;
+    transition: transform 90ms cubic-bezier(0.2, 0, 0, 1), box-shadow 90ms cubic-bezier(0.2, 0, 0, 1), filter 120ms ease !important;
+}
+
+.coach-send-btn.mud-button-root:hover {
+    filter: brightness(1.06);
+}
+
+.coach-send-btn.mud-button-root:active {
+    transform: translate(2px, 2px) !important;
+    box-shadow: none !important;
+}
+
+.coach-send-btn.mud-button-root .mud-icon-root {
+    color: currentColor !important;
+    fill: currentColor !important;
+    font-size: 17px !important;
+    width: 17px !important;
+    height: 17px !important;
+}
+
+.coach-send-btn.mud-button-root:disabled,
+.coach-send-btn.mud-button-root.mud-button-filled-disabled,
+.coach-send-btn.mud-button-root[disabled] {
+    background: var(--pl-chip-2) !important;
+    color: var(--pl-stone) !important;
+    border-color: var(--pl-hairline-strong) !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+}
+
+.coach-send-btn.mud-button-root:disabled .mud-icon-root,
+.coach-send-btn.mud-button-root.mud-button-filled-disabled .mud-icon-root,
+.coach-send-btn.mud-button-root[disabled] .mud-icon-root {
+    color: var(--pl-stone) !important;
+    fill: currentColor !important;
+}
+
+/* Stop action is a distinct destructive plate, not the primary send. */
+.coach-send-btn--stop.mud-button-root {
+    background: var(--pl-fill-red, var(--pl-error)) !important;
+    color: var(--pl-on-fill, #fff) !important;
+    border-color: var(--pl-error) !important;
+}
+
+.coach-send-btn--stop.mud-button-root:hover {
+    filter: brightness(1.06);
+}
+
+/* Child components (MudButton, MudIcon) do not inherit the parent's CSS
+   isolation attribute, so their rules use ::deep to match inside the composer. */
+::deep .coach-send-btn.mud-button-root {
+    flex: none;
+    height: 48px !important;
+    min-height: 48px !important;
+    padding: 0 12px !important;
+    border: 1.5px solid var(--pl-volt-edge) !important;
+    border-radius: var(--radius) !important;
+    background: var(--pl-volt-fill) !important;
+    color: var(--pl-volt-fg) !important;
+    box-shadow: 3px 3px 0 var(--pl-plate-shadow-color) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 11px !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    white-space: nowrap;
+    gap: 5px !important;
+    transition: transform 90ms cubic-bezier(0.2, 0, 0, 1), box-shadow 90ms cubic-bezier(0.2, 0, 0, 1), filter 120ms ease !important;
+}
+
+::deep .coach-send-btn.mud-button-root:hover {
+    filter: brightness(1.06);
+}
+
+::deep .coach-send-btn.mud-button-root:active {
+    transform: translate(2px, 2px) !important;
+    box-shadow: none !important;
+}
+
+::deep .coach-send-btn.mud-button-root .mud-icon-root {
+    color: currentColor !important;
+    fill: currentColor !important;
+    font-size: 17px !important;
+    width: 17px !important;
+    height: 17px !important;
+}
+
+::deep .coach-send-btn.mud-button-root:disabled,
+::deep .coach-send-btn.mud-button-root.mud-button-filled-disabled,
+::deep .coach-send-btn.mud-button-root[disabled] {
+    background: var(--pl-chip-2) !important;
+    color: var(--pl-stone) !important;
+    border-color: var(--pl-hairline-strong) !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+}
+
+::deep .coach-send-btn.mud-button-root:disabled .mud-icon-root,
+::deep .coach-send-btn.mud-button-root.mud-button-filled-disabled .mud-icon-root,
+::deep .coach-send-btn.mud-button-root[disabled] .mud-icon-root {
+    color: var(--pl-stone) !important;
+    fill: currentColor !important;
+}
+
+::deep .coach-send-btn--stop.mud-button-root {
+    background: var(--pl-fill-red, var(--pl-error)) !important;
+    color: var(--pl-on-fill, #fff) !important;
+    border-color: var(--pl-error) !important;
+}

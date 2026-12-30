@@ -8675,3 +8675,146 @@ html[data-theme-mode] .mud-button-outlined.mud-button-outlined-primary {
 .app-tab-pane[hidden] {
   display: none !important;
 }
+
+/* ==========================================================================
+   COACH, HOME, HISTORY, AND WORKOUT CLEANUP PASS
+   ========================================================================== */
+
+/* Coach fills the viewport cleanly; container bottom padding matches the
+   fixed-height wrapper in AiAssistant.razor.css. */
+.app-shell--fixed-dock .app-page-container:has(.ai-chat-view--page),
+.app-page-container:has(.ai-chat-view--page) {
+  padding-bottom: 16px !important;
+}
+
+/* Clipboard context options: compact aligned checkboxes instead of oversized
+   orange tiles. The input stays native and accessible underneath. */
+.coach-view .ai-bridge-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 10px;
+}
+
+.coach-view .ai-bridge-options .mud-checkbox {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    min-height: 44px;
+    margin: 0 !important;
+    padding: 2px 0 !important;
+    cursor: pointer;
+}
+
+.coach-view .ai-bridge-options .mud-checkbox > span.mud-button-root {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 24px !important;
+    width: 24px !important;
+    min-width: 24px !important;
+    max-width: 24px !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    max-height: 24px !important;
+    padding: 0 !important;
+    border: 1.5px solid var(--pl-ink-border) !important;
+    border-radius: var(--radius) !important;
+    background: var(--pl-chip) !important;
+    color: var(--pl-ink) !important;
+    box-shadow: none !important;
+}
+
+.coach-view .ai-bridge-options .mud-checkbox > span.mud-checkbox-true {
+    background: var(--pl-ink) !important;
+    color: var(--pl-paper) !important;
+}
+
+.coach-view .ai-bridge-options .mud-checkbox > span .mud-icon-root {
+    color: inherit !important;
+    fill: currentColor !important;
+    font-size: 17px !important;
+    width: 17px !important;
+    height: 17px !important;
+}
+
+.coach-view .ai-bridge-options .mud-checkbox .mud-typography,
+.coach-view .ai-bridge-options .mud-checkbox > span:last-child {
+    font-family: var(--font-mono) !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+    color: var(--pl-ink) !important;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 340px) {
+    .coach-view .ai-bridge-options {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Coach clipboard context checkboxes: override the older 44px filled tile
+   rules so checked and unchecked share one 44px touch target and one 22px
+   drawn box, with a high-contrast check mark on the ink fill. */
+html #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button,
+html[data-theme-mode] #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button {
+    width: 44px !important;
+    min-width: 44px !important;
+    max-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    flex: 0 0 44px !important;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--pl-ink) !important;
+    position: relative !important;
+}
+
+html #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button::before {
+    content: "" !important;
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
+    width: 22px !important;
+    height: 22px !important;
+    transform: translate(-50%, -50%) !important;
+    background: var(--pl-chip) !important;
+    border: 1.5px solid var(--pl-ink-border) !important;
+    box-sizing: border-box !important;
+}
+
+html #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button.mud-checkbox-true,
+html #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button:has(.mud-checkbox-input:checked),
+html[data-theme-mode] #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button.mud-checkbox-true,
+html[data-theme-mode] #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button:has(.mud-checkbox-input:checked) {
+    background: transparent !important;
+    border: none !important;
+    color: var(--pl-paper) !important;
+    box-shadow: none !important;
+}
+
+html #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button.mud-checkbox-true::before,
+html #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button:has(.mud-checkbox-input:checked)::before {
+    background: var(--pl-ink) !important;
+    border-color: var(--pl-ink) !important;
+}
+
+html #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button .mud-icon-root,
+html[data-theme-mode] #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button.mud-checkbox-true .mud-icon-root,
+html[data-theme-mode] #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button:has(.mud-checkbox-input:checked) .mud-icon-root {
+    position: relative !important;
+    z-index: 1 !important;
+    width: 18px !important;
+    height: 18px !important;
+    font-size: 18px !important;
+    color: var(--pl-paper) !important;
+    fill: currentColor !important;
+}
+
+html #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon-button:not(.mud-checkbox-true) .mud-icon-root {
+    color: transparent !important;
+    fill: transparent !important;
+}
+

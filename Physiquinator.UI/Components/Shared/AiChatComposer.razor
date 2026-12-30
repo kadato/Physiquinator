@@ -2,10 +2,14 @@
 @using Physiquinator.UI.Services
 @inject IJSRuntime JS
 
-<div class="ai-chat-input">
-	<div class="ai-chat-composer">
-		<div class="ai-chat-input__field">
-			<MudTextField @ref="_inputField" T="string" Variant="Variant.Outlined" Label="@("Message")"
+<div class="coach-composer-wrap">
+	<div class="coach-composer">
+		<div class="coach-composer__field">
+			<MudTextField @ref="_inputField"
+						  T="string"
+						  Variant="Variant.Outlined"
+						  Placeholder="@("Ask about your training")"
+						  aria-label="@("Message Coach")"
 						  Immediate="true"
 						  @bind-Value="_inputText"
 						  OnKeyDown="HandleKeyDown"
@@ -18,29 +22,33 @@
 						  InputMode="InputMode.text"
 						  autocomplete="off"
 						  autocapitalize="sentences"
-						  Class="ai-chat-textfield" />
+						  Class="coach-input-field" />
 		</div>
 
 		@if (IsSending)
 		{
-			<MudIconButton Icon="@Icons.Material.Filled.Stop"
-						   Color="Color.Error"
-						   Variant="Variant.Filled"
-						   aria-label="@("Stop generating")"
-						   title="@("Stop generating")"
-						   OnClick="OnStop"
-						   Class="ai-chat-send-button" />
+			<MudButton Variant="Variant.Filled"
+					   Color="Color.Error"
+					   StartIcon="@Icons.Material.Filled.Stop"
+					   aria-label="@("Stop generating")"
+					   title="@("Stop generating")"
+					   OnClick="OnStop"
+					   Class="coach-send-btn coach-send-btn--stop">
+				@("Stop")
+			</MudButton>
 		}
 		else
 		{
-			<MudIconButton Icon="@Icons.Material.Filled.Send"
-						   Color="Color.Primary"
-						   Variant="Variant.Filled"
-						   aria-label="@("Send message")"
-						   title="@("Send message")"
-						   Disabled="@(string.IsNullOrWhiteSpace(_inputText) || Disabled)"
-						   OnClick="SendAsync"
-						   Class="ai-chat-send-button" />
+			<MudButton Variant="Variant.Filled"
+					   Color="Color.Primary"
+					   StartIcon="@Icons.Material.Filled.ArrowUpward"
+					   aria-label="@("Send message")"
+					   title="@("Send message")"
+					   Disabled="@(string.IsNullOrWhiteSpace(_inputText) || Disabled)"
+					   OnClick="SendAsync"
+					   Class="coach-send-btn">
+				@("Send")
+			</MudButton>
 		}
 	</div>
 </div>

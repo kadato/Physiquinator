@@ -17,77 +17,94 @@
 @inject ILogger<AiChatView> ChatLogger
 @implements IDisposable
 
-<div class="ai-chat-view ai-chat-view--page">
-	<div class="ai-chat-view__header">
-		<div class="d-inline-flex align-center gap-2">
-			<button type="button" class="ai-header-btn ai-header-btn--back" aria-label="@("Go back")" @onclick="GoBack">
+<div class="ai-chat-view ai-chat-view--page coach-view">
+	<header class="coach-header">
+		<div class="coach-header__main">
+			<button type="button" class="coach-icon-btn" aria-label="@("Go back")" @onclick="GoBack">
 				<MudIcon Icon="@Icons.Material.Filled.ArrowBack" Size="Size.Small" />
 			</button>
-			<div class="ai-mode-tabs" role="tablist">
-				<button type="button"
-						role="tab"
-						aria-selected="@(_activeTab == 0 ? "true" : "false")"
-						class="ai-mode-tab @(_activeTab == 0 ? "ai-mode-tab--active" : "")"
-						@onclick="@(() => SetTab(0))">
-					<MudIcon Icon="@Icons.Material.Filled.Chat" Size="Size.Small" />
-					<span>@("Chat")</span>
-				</button>
-				<button type="button"
-						role="tab"
-						aria-selected="@(_activeTab == 1 ? "true" : "false")"
-						class="ai-mode-tab @(_activeTab == 1 ? "ai-mode-tab--active" : "")"
-						@onclick="@(() => SetTab(1))">
-					<MudIcon Icon="@Icons.Material.Filled.ContentPaste" Size="Size.Small" />
-					<span>@("Clipboard")</span>
-				</button>
-			</div>
+			<h1 class="coach-title">@("Coach")</h1>
 		</div>
+		@if (_activeTab == 0 && AiAssistant.Messages.Count > 0)
+		{
+			<button type="button" class="ai-clear-btn coach-clear-btn" @onclick="ClearHistory">
+				<MudIcon Icon="@Icons.Material.Outlined.DeleteSweep" Size="Size.Small" />
+				<span>@("Clear")</span>
+			</button>
+		}
+	</header>
 
-		<div class="ai-chat-view__header-actions">
-			@if (_activeTab == 0 && AiAssistant.Messages.Count > 0)
-			{
-				<MudButton Variant="Variant.Filled"
-						   Color="Color.Default"
-						   Size="Size.Small"
-						   StartIcon="@Icons.Material.Outlined.DeleteSweep"
-						   Class="premium-btn ai-clear-btn"
-						   OnClick="ClearHistory">
-					@("Clear chat")
-				</MudButton>
-			}
-		</div>
+	<div class="coach-tabs" role="tablist" aria-label="@("Coach mode")">
+		<button type="button"
+				role="tab"
+				aria-selected="@(_activeTab == 0 ? "true" : "false")"
+				class="coach-tab @(_activeTab == 0 ? "coach-tab--active" : "")"
+				@onclick="@(() => SetTab(0))">
+			<MudIcon Icon="@Icons.Material.Filled.Chat" Size="Size.Small" />
+			<span>@("Chat")</span>
+		</button>
+		<button type="button"
+				role="tab"
+				aria-selected="@(_activeTab == 1 ? "true" : "false")"
+				class="coach-tab @(_activeTab == 1 ? "coach-tab--active" : "")"
+				@onclick="@(() => SetTab(1))">
+			<MudIcon Icon="@Icons.Material.Filled.ContentPaste" Size="Size.Small" />
+			<span>@("Clipboard")</span>
+		</button>
 	</div>
 
 	@if (_activeTab == 0)
 	{
-		@if (IsApiKeyMissing)
+		@if (IsApiKeyMissing && AiAssistant.Messages.Count > 0)
 		{
-			<div class="ai-api-key-banner mb-3">
-				<div class="ai-api-key-banner__content">
-					<MudIcon Icon="@Icons.Material.Filled.VpnKey" Color="Color.Warning" Size="Size.Small" />
-					<div>
-						<MudText Typo="Typo.subtitle2" Class="font-weight-bold ai-banner-title">@("API key required")</MudText>
-					</div>
-				</div>
-				<div class="d-flex gap-2">
-					<MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@(() => SetTab(1))" Class="ai-banner-button">
-						@("Use clipboard")
-					</MudButton>
-					<MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small" OnClick="@(() => Navigation.NavigateTo(AppRoutes.Settings))" Class="ai-banner-button">
-						@("Open settings")
-					</MudButton>
-				</div>
+			<div class="coach-setup-inline" role="status">
+				<span>@("Connect a provider in Settings to keep chatting.")</span>
+				<button type="button" class="coach-inline-link" @onclick="@(() => Navigation.NavigateTo(AppRoutes.Settings))">@("Open Settings")</button>
 			</div>
 		}
 
-		<div id="ai-messages-scroll-area" class="ai-chat-messages" role="log" aria-live="polite" aria-relevant="additions">
+		<div id="ai-messages-scroll-area" class="ai-chat-messages coach-messages" role="log" aria-live="polite" aria-relevant="additions">
 			@if (AiAssistant.Messages.Count == 0)
 			{
-				<div class="ai-chat-empty">
-					<div class="ai-chat-empty__icon-plate">
-						<MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Large" Color="Color.Primary" />
-					</div>
-					<MudText Typo="Typo.h2" Class="ai-chat-empty__title mt-2">@("Ask anything")</MudText>
+				<div class="ai-chat-empty coach-empty">
+					@if (IsApiKeyMissing)
+					{
+						<div class="coach-setup">
+							<span class="coach-badge" aria-hidden="true"><MudIcon Icon="@Icons.Material.Filled.VpnKey" /></span>
+							<h2 class="coach-empty__title">@("Connect your coach")</h2>
+							<p class="coach-empty__body">@("Add an API key in Settings to chat here. Or use Clipboard mode with Gemini or ChatGPT and paste the reply back.")</p>
+							<div class="coach-setup__actions">
+								<MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo(AppRoutes.Settings))" Class="coach-action-btn">@("Open Settings")</MudButton>
+								<MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="@(() => SetTab(1))" Class="coach-action-btn">@("Use Clipboard")</MudButton>
+							</div>
+						</div>
+					}
+					else
+					{
+						<div class="coach-welcome">
+							<span class="coach-badge" aria-hidden="true"><MudIcon Icon="@Icons.Material.Filled.Memory" /></span>
+							<h2 class="coach-empty__title">@("Ask about your training")</h2>
+							<p class="coach-empty__body">@("Check progress, review a week, or adjust a plan. Answers use your logged sets.")</p>
+						</div>
+						<div class="coach-prompts" role="group" aria-label="@("Suggested questions")">
+							<button type="button" class="ai-quick-btn coach-prompt" @onclick="@(() => SendPrompt("Suggest progressive overload recommendations for my active workout plans."))">
+								<MudIcon Icon="@Icons.Material.Filled.TrendingUp" Size="Size.Small" aria-hidden="true" />
+								<span class="coach-prompt__text"><strong>@("Progressive overload")</strong><span>@("Next targets from recent sessions")</span></span>
+							</button>
+							<button type="button" class="ai-quick-btn coach-prompt" @onclick="@(() => SendPrompt("Show my current workout stats and recent performance."))">
+								<MudIcon Icon="@Icons.Material.Filled.QueryStats" Size="Size.Small" aria-hidden="true" />
+								<span class="coach-prompt__text"><strong>@("Performance stats")</strong><span>@("Sessions, volume, and records")</span></span>
+							</button>
+							<button type="button" class="ai-quick-btn coach-prompt" @onclick="@(() => SendPrompt("Create a deload version of my primary workout plan."))">
+								<MudIcon Icon="@Icons.Material.Filled.BatteryChargingFull" Size="Size.Small" aria-hidden="true" />
+								<span class="coach-prompt__text"><strong>@("Deload plan")</strong><span>@("A lighter week from your current plan")</span></span>
+							</button>
+							<button type="button" class="ai-quick-btn coach-prompt" @onclick="@(() => SendPrompt("Analyze my training volume and recommend recovery adjustments."))">
+								<MudIcon Icon="@Icons.Material.Filled.Tune" Size="Size.Small" aria-hidden="true" />
+								<span class="coach-prompt__text"><strong>@("Workout advice")</strong><span>@("Volume and recovery check")</span></span>
+							</button>
+						</div>
+					}
 				</div>
 			}
 			else
@@ -98,6 +115,7 @@
 					if (msg.Role == AiMessageRole.User)
 					{
 						<div class="ai-msg ai-msg--user ai-message">
+							<span class="ai-msg__author">@("You")</span>
 							<div class="ai-msg__bubble">
 								<MudText Typo="Typo.body2" Class="white-space-pre-wrap">@msg.Content</MudText>
 							</div>
@@ -122,6 +140,7 @@
 								<MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small" />
 							</div>
 							<div class="ai-msg__body">
+								<span class="ai-msg__author">@("Coach")</span>
 								<div class="ai-msg__bubble">
 									@if (msg.IsThinking)
 									{
@@ -198,32 +217,18 @@
 			}
 		</div>
 
-		@if (AiAssistant.Messages.Count == 0 && !IsApiKeyMissing)
+		@if (!IsApiKeyMissing)
 		{
-			<div class="ai-chat-quick-actions mb-3">
-				<button type="button" class="ai-quick-btn" @onclick="@(() => SendPrompt("Suggest progressive overload recommendations for my active workout plans."))">
-					<span>@("Progressive overload")</span>
-				</button>
-				<button type="button" class="ai-quick-btn" @onclick="@(() => SendPrompt("Show my current workout stats and recent performance."))">
-					<span>@("Performance stats")</span>
-				</button>
-				<button type="button" class="ai-quick-btn" @onclick="@(() => SendPrompt("Create a deload version of my primary workout plan."))">
-					<span>@("Deload plan")</span>
-				</button>
-				<button type="button" class="ai-quick-btn" @onclick="@(() => SendPrompt("Analyze my training volume and recommend recovery adjustments."))">
-					<span>@("Workout advice")</span>
-				</button>
-			</div>
+			<AiChatComposer @ref="_composer"
+							IsSending="_isSending"
+							Disabled="IsApiKeyMissing"
+							OnSend="SendTextAsync"
+							OnStop="StopGeneration" />
 		}
-
-		<AiChatComposer @ref="_composer"
-						IsSending="_isSending"
-						Disabled="IsApiKeyMissing"
-						OnSend="SendTextAsync"
-						OnStop="StopGeneration" />
 	}
 	else
 	{
+		<div class="coach-clipboard-scroll">
 		<div class="ai-bridge-container">
 			<div class="ai-bridge-wizard" role="tablist">
 				<button type="button" role="tab" aria-selected="@(_bridgeStep == BridgeStep.Generate ? "true" : "false")" class="ai-bridge-step @GetStepClass(BridgeStep.Generate)" @onclick="() => SetBridgeStep(BridgeStep.Generate)">
@@ -795,6 +800,7 @@
 				}
 			</div>
 			}
+		</div>
 		</div>
 	}
 </div>

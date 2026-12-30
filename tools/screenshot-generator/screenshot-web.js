@@ -387,7 +387,7 @@ async function clearAiHistory(page) {
         await blazorNavigate(page, '/ai');
         await page.waitForSelector('.ai-chat-messages', { timeout: 10000 });
         await page.locator('.ai-clear-btn').click({ timeout: 4000 });
-        await page.getByRole('button', { name: 'Clear', exact: true }).click({ timeout: 5000 });
+        await page.getByRole('button', { name: 'Clear history', exact: true }).click({ timeout: 5000 });
         await delay(600);
         console.log('Cleared AI chat history.');
     } catch {

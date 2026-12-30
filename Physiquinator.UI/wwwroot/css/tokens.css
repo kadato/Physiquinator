@@ -55,6 +55,9 @@
 	--app-nav-pill-bottom: 12px;
 	--app-fab-bottom: 80px;
 	--app-ime-inset: 0px;
+	/* Single bottom-inset arbiter: pick the larger of nav bar safe area or IME so
+	   the two are never stacked when the software keyboard is open. */
+	--app-bottom-inset: max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px));
 	--pl-plate-shadow-color: #1B1E33;
 	--pl-plate-shadow-sm: 3px 3px 0 var(--pl-plate-shadow-color);
 	--pl-plate-shadow-md: 5px 5px 0 var(--pl-plate-shadow-color);

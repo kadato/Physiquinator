@@ -140,7 +140,7 @@ html[data-theme-mode="dark"] .app-shell {
 .app-nav-tab__label { font-family:var(--font-mono); font-size:0.6875rem; font-weight:700; letter-spacing:0.10em; text-transform:uppercase; line-height:1; pointer-events:none; }
 .app-nav-tab--active .app-nav-tab__label { font-weight:900; }
 .app-nav-tab:active { opacity:0.85; transform: translate(1px, 1px); }
-.app-shell .app-main-scroll { padding-bottom:calc(56px + 28px + env(safe-area-inset-bottom,0px) + var(--app-ime-inset,0px)); }
+.app-shell .app-main-scroll { padding-bottom:calc(56px + 28px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))); }
 .app-shell--immersive .app-main-scroll { padding-bottom:var(--app-ime-inset, 0px); }
 /* The AI page reserves the keyboard strip on its own root so its composer and
    Clipboard actions can scroll above the keyboard without double padding. */
@@ -241,26 +241,26 @@ html[data-theme-mode="light"] .app-fab--secondary .mud-icon-root {
 .app-fab--br-1 {
   right: calc(16px + env(safe-area-inset-right, 0px)) !important;
   left: auto !important;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+  bottom: calc(16px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
 }
 
 /* On pages with bottom navigation (e.g. Home): float above the nav pill */
 .app-shell:not(.app-shell--immersive) .app-fab--br-1:not(.dialog-fab) {
-  bottom: calc(56px + 12px + 16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important; /* 84px + insets */
+  bottom: calc(56px + 12px + 16px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important; /* 84px + insets */
   right: calc(16px + env(safe-area-inset-right, 0px)) !important;
 }
 .app-shell:not(.app-shell--immersive) .app-fab--bl-1:not(.dialog-fab),
 .app-shell:not(.app-shell--immersive) .app-fab--back:not(.dialog-fab),
 .app-shell:not(.app-shell--immersive) .workout-undo-fab:not(.dialog-fab) {
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+  bottom: calc(84px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
   left: calc(16px + env(safe-area-inset-left, 0px)) !important;
 }
 .app-shell:not(.app-shell--immersive) .app-fab--br-2:not(.dialog-fab) {
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+  bottom: calc(84px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
   right: calc(72px + env(safe-area-inset-right, 0px)) !important;
 }
 .app-shell:not(.app-shell--immersive) .app-fab--bl-2:not(.dialog-fab) {
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+  bottom: calc(84px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
   left: calc(72px + env(safe-area-inset-left, 0px)) !important;
 }
 
@@ -295,7 +295,7 @@ html[data-theme-mode="light"] .app-fab--secondary .mud-icon-root {
 .app-shell .dialog-fab.app-fab--br-1 {
   position: fixed !important;
   z-index: 1400 !important;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+  bottom: calc(16px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
 }
 .dialog-fab.app-fab--bl-1,
 .app-shell .dialog-fab.app-fab--bl-1 {
@@ -311,21 +311,21 @@ html[data-theme-mode="light"] .app-fab--secondary .mud-icon-root {
 .app-fab--br-2 {
   right: 72px !important;
   left: auto !important;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+  bottom: calc(16px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
 }
 .app-fab--bl-1,
 .app-fab--back,
 .workout-undo-fab {
   left: 16px !important;
   right: auto !important;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+  bottom: calc(16px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
 }
 /* Keep secondary left stack for future use, but keep same height */
 .app-fab--bl-2,
 .dialog-fab.app-fab--bl-2 {
   left: 72px !important;
   right: auto !important;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+  bottom: calc(16px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
 }
 
 /* The software keyboard covers the bottom of the screen. Hide page FABs and
@@ -350,7 +350,7 @@ html.app-ime-open .workout-undo-fab {
 }
 .workout-undo-fab {
   position: fixed !important;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+  bottom: calc(16px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
   left: calc(16px + env(safe-area-inset-left, 0px)) !important;
   z-index: 1400 !important;
   width: 48px !important;
@@ -1852,10 +1852,10 @@ textarea { font-size:max(16px, 1em); }
 /* Keyboard open: reserve the covered strip so the dialog and its actions stay
    above the IME instead of being centered behind it. */
 html.app-ime-open .mud-dialog-container {
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+  padding-bottom: calc(16px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
 }
 html.app-ime-open .mud-dialog {
-  max-height: calc(100dvh - 32px - var(--app-ime-inset, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
 }
 .mud-dialog:has(.dialog-title-icon-box--error) {
   border-top: 3px solid var(--pl-error) !important;
@@ -3320,8 +3320,8 @@ html[data-theme-mode="dark"] .exercise-progress-date__pr-icon.mud-icon-root { co
 
 .app-splash { background: var(--pl-paper) !important; color: var(--pl-ink) !important; font-family:var(--font-body) !important; }
 html.app-ime-open .ai-chat-view--dialog {
-  height: calc(100dvh - 32px - var(--app-ime-inset, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
-  max-height: calc(100dvh - 32px - var(--app-ime-inset, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
 }
 /* Reduced motion: no transforms anywhere; state changes keep a plain opacity
    fade (DESIGN.md motion contract) instead of a global animation kill.
@@ -4888,7 +4888,7 @@ html[data-theme-mode="light"] .app-main-scroll {
   .mud-snackbar-location-bottom-end {
     left: calc(16px + env(safe-area-inset-left, 0px)) !important;
     right: calc(16px + env(safe-area-inset-right, 0px)) !important;
-    bottom: calc(56px + 12px + 16px + env(safe-area-inset-bottom, 0px) + var(--app-ime-inset, 0px)) !important;
+    bottom: calc(56px + 12px + 16px + var(--app-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-ime-inset, 0px)))) !important;
     max-width: calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
     display: flex !important;
     flex-direction: column !important;

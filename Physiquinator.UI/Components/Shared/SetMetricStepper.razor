@@ -40,10 +40,8 @@
                 <div class="set-metric-stepper__edit-form">
                     <input @ref="_inputRef"
                            class="@inputClass"
-                           type="number"
+                           type="text"
                            inputmode="@InputMode"
-                           min="@Min.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                           step="@Step.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                            placeholder="@PlaceholderText"
                            autocapitalize="off"
                            autocomplete="off"
@@ -255,10 +253,12 @@ else
             return;
         }
 
-        if (!double.TryParse(_editText, System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.CurrentCulture, out var parsed)
-            && !double.TryParse(_editText, System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out parsed))
+        // Accept both 62.5 and 62,5 regardless of the device locale. Number
+        // pads on some keyboards only offer a comma, and type="number" used to
+        // discard the whole entry silently.
+        var normalized = _editText.Trim().Replace(',', '.');
+        if (!double.TryParse(normalized, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var parsed))
         {
             return;
         }
@@ -288,7 +288,7 @@ else
         if (IsInteger)
             return Math.Round(value);
 
-        return Math.Round(value * 10) / 10;
+        return Math.Round(value, 2);
     }
 
     private async Task SetValueAsync(double? value)

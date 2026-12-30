@@ -9240,6 +9240,19 @@ html[data-theme-mode="light"] .workout-next-inline__rest {
     line-height: 1;
 }
 
+/* Snackbars: opaque, consistent width, never let page content ghost through. */
+.mud-snackbar {
+    width: 100% !important;
+    opacity: 1 !important;
+    background-color: var(--pl-chip) !important;
+    background-image: none !important;
+}
+
+#mud-snackbar-container {
+    align-items: stretch !important;
+    gap: 8px !important;
+}
+
 /* Coach clipboard context checkboxes: override the older 44px filled tile
    rules so checked and unchecked share one 44px touch target and one 22px
    drawn box, with a high-contrast check mark on the ink fill. */

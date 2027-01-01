@@ -289,7 +289,21 @@
                            Disabled="@(_historySessionCount == 0)"
                            OnClick="ExportHistory"
                            StartIcon="@Icons.Material.Filled.Upload">
-                    @("Export history")
+                    @("Export JSON")
+                </MudButton>
+                <MudButton Variant="Variant.Outlined"
+                           Size="Size.Small"
+                           Disabled="@(_historySessionCount == 0)"
+                           OnClick="ExportHistoryCsv"
+                           StartIcon="@Icons.Material.Filled.TableChart">
+                    @("Export CSV")
+                </MudButton>
+                <MudButton Variant="Variant.Outlined"
+                           Size="Size.Small"
+                           Disabled="@(_historySessionCount == 0)"
+                           OnClick="ExportHistoryHtml"
+                           StartIcon="@Icons.Material.Filled.Html">
+                    @("Export HTML")
                 </MudButton>
                 <MudButton Variant="Variant.Outlined"
                            Size="Size.Small"
@@ -302,6 +316,18 @@
             {
                 <MudText Typo="Typo.caption" Class="mt-1 d-block mud-text-secondary">@("Finish at least one workout to enable history export.")</MudText>
             }
+
+            <MudDivider Class="my-4" />
+
+            <div class="settings-privacy-ledger">
+                <span class="section-plate-tag">@("Privacy ledger")</span>
+                <ul class="mt-2 mb-0 pl-4" style="font-size:12px; line-height:1.5;">
+                    <li>@("Workout history, plans, and bodyweight stay in your local SQLite database on this device.")</li>
+                    <li>@("Android OS cloud auto-backup is disabled so raw database files are not uploaded automatically.")</li>
+                    <li>@($"Google Drive sync: {(CloudSync.IsConnected ? "Connected (opt-in)" : "Off")}.")</li>
+                    <li>@("AI Coach sends prompts only to the provider you configure in Settings; safety boundaries run locally first.")</li>
+                </ul>
+            </div>
         </div>
     </ChildContent>
 </MudExpansionPanel>
@@ -544,6 +570,36 @@
         finally
         {
             _autoBackupBusy = false;
+        }
+    }
+
+    private async Task ExportHistoryCsv()
+    {
+        try
+        {
+            var csv = await HistoryService.ExportToCsvAsync();
+            var dateStamp = TimeProvider.GetLocalNow().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            await FileTransfer.ExportJsonAsync($"physiquinator-history-{dateStamp}.csv", csv, "Export Workout History CSV");
+            UiFeedback.Success("History exported as CSV.");
+        }
+        catch (Exception)
+        {
+            UiFeedback.Error("Could not export history CSV. Try again.");
+        }
+    }
+
+    private async Task ExportHistoryHtml()
+    {
+        try
+        {
+            var html = await HistoryService.ExportToHtmlAsync();
+            var dateStamp = TimeProvider.GetLocalNow().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            await FileTransfer.ExportJsonAsync($"physiquinator-history-{dateStamp}.html", html, "Export Workout History HTML");
+            UiFeedback.Success("History exported as HTML.");
+        }
+        catch (Exception)
+        {
+            UiFeedback.Error("Could not export history HTML. Try again.");
         }
     }
 

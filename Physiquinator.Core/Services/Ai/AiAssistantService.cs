@@ -281,6 +281,15 @@ public sealed class AiAssistantService(
 
         try
         {
+            AiSafetyDecision safety = AiSafetyRouter.Evaluate(userPrompt);
+            if (safety.IsBlocked)
+            {
+                assistantMessage.IsThinking = false;
+                assistantMessage.Content = safety.BoundaryMessage ?? string.Empty;
+                OnMessagesChanged?.Invoke();
+                return;
+            }
+
             AiProviderSettings settings = GetSettings();
             if (!IsConfigured(settings))
             {

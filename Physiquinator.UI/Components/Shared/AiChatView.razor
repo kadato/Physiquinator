@@ -1757,20 +1757,36 @@
 		AiAssistant.ClearHistory();
 	}
 
+	private sealed record AiActivityLogEntry(DateTime TimestampUtc, string ToolName, string ArgumentsPreview, string Decision);
+	private readonly List<AiActivityLogEntry> _activityLog = [];
+
 	private async Task<bool> ConfirmDestructiveToolAsync(AiToolCallInfo toolCall)
 	{
 		var label = FormatToolName(toolCall.Name);
-		var message = $"The assistant wants to run {label}. Allow this action?";
+		var preview = string.IsNullOrWhiteSpace(toolCall.ArgumentsJson) ? "{}" : toolCall.ArgumentsJson.Trim();
+		if (preview.Length > 360)
+			preview = preview[..360] + "...";
+
+		var message = $"Action: {label} ({toolCall.Name})\nProposed changes:\n{preview}\n\nThis change is destructive. Confirm only if the arguments match what you expect.";
 
 		var confirmed = false;
 		await InvokeAsync(async () =>
 		{
 			confirmed = await DialogService.ConfirmAsync(
-				$"Confirm {label}?",
+				$"Review {label}",
 				message,
-				confirmText: "Allow action",
+				confirmText: $"Apply {label}",
 				confirmColor: Color.Error);
 		});
+
+		_activityLog.Insert(0, new AiActivityLogEntry(
+			DateTime.UtcNow,
+			toolCall.Name,
+			preview,
+			confirmed ? "Approved" : "Blocked"));
+		if (_activityLog.Count > 50)
+			_activityLog.RemoveRange(50, _activityLog.Count - 50);
+
 		return confirmed;
 	}
 

@@ -25,9 +25,12 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     private long _restTimerGeneration;
 
     private DateTime? _restEndsAtUtc;
+    private DateTime? _restCompletedAtUtc;
     private int _baseRestDurationSeconds;
     private int _activeRestDurationSeconds;
     private bool _isResting;
+    private bool _isRestPaused;
+    private int _pausedRemainingSeconds;
 
     // Last rest state broadcast through RestStateChanged, so repeated no-op
     // mutations stay silent while the countdown and state stay unchanged.
@@ -99,9 +102,33 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
             lock (_restLock)
             {
                 if (!_isResting) return 0;
+                if (_isRestPaused) return Math.Max(0, _pausedRemainingSeconds);
                 if (_restEndsAtUtc.HasValue)
                     return Math.Max(0, (int)Math.Ceiling((_restEndsAtUtc.Value - UtcNow).TotalSeconds));
                 return 0;
+            }
+        }
+    }
+
+    /// <summary>True when the active rest countdown is paused.</summary>
+    public bool IsRestPaused
+    {
+        get
+        {
+            lock (_restLock)
+                return _isResting && _isRestPaused;
+        }
+    }
+
+    /// <summary>Seconds elapsed since the last rest countdown hit zero (0 while running or cleared).</summary>
+    public int RestOvertimeSeconds
+    {
+        get
+        {
+            lock (_restLock)
+            {
+                if (_isResting || !_restCompletedAtUtc.HasValue) return 0;
+                return Math.Max(0, (int)Math.Floor((UtcNow - _restCompletedAtUtc.Value).TotalSeconds));
             }
         }
     }
@@ -329,6 +356,9 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         {
             _baseRestDurationSeconds = Math.Max(0, restIntervalSeconds);
             _activeRestDurationSeconds = _baseRestDurationSeconds;
+            _restCompletedAtUtc = null;
+            _isRestPaused = false;
+            _pausedRemainingSeconds = 0;
 
             if (_activeRestDurationSeconds == 0)
             {
@@ -360,11 +390,13 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
         var restStateChanged = false;
         lock (_restLock)
         {
-            if (!_isResting || !_restEndsAtUtc.HasValue) return false;
+            if (!_isResting || _isRestPaused || !_restEndsAtUtc.HasValue) return false;
 
             if (UtcNow >= _restEndsAtUtc.Value)
             {
+                var endedAt = _restEndsAtUtc.Value;
                 ResetRestSilentlyLocked();
+                _restCompletedAtUtc = endedAt;
                 restStateChanged = RaiseRestStateChangedIfChangedLocked();
                 expired = true;
             }
@@ -456,6 +488,47 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
             RestCompletedWhileBackground?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Pauses the active rest countdown, preserving remaining seconds.</summary>
+    public void PauseRest()
+    {
+        var changed = false;
+        lock (_restLock)
+        {
+            if (!_isResting || _isRestPaused || !_restEndsAtUtc.HasValue)
+                return;
+
+            _pausedRemainingSeconds = Math.Max(0, (int)Math.Ceiling((_restEndsAtUtc.Value - UtcNow).TotalSeconds));
+            _isRestPaused = true;
+            _restEndsAtUtc = null;
+            StopInternalTimerLocked();
+            changed = true;
+        }
+
+        if (changed)
+            RestStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Resumes a paused rest countdown from the saved remaining seconds.</summary>
+    public void ResumeRest()
+    {
+        var changed = false;
+        lock (_restLock)
+        {
+            if (!_isResting || !_isRestPaused)
+                return;
+
+            _isRestPaused = false;
+            var remaining = Math.Max(1, _pausedRemainingSeconds);
+            _pausedRemainingSeconds = 0;
+            _restEndsAtUtc = UtcNow.AddSeconds(remaining);
+            ArmInternalTimerLocked();
+            changed = true;
+        }
+
+        if (changed)
+            RestStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public void SkipRest() => StopRest();
 
     /// <summary>
@@ -500,7 +573,10 @@ public sealed class WorkoutSessionService(TimeProvider time) : IDisposable
     private void ResetRestSilentlyLocked()
     {
         _isResting = false;
+        _isRestPaused = false;
+        _pausedRemainingSeconds = 0;
         _restEndsAtUtc = null;
+        _restCompletedAtUtc = null;
         _baseRestDurationSeconds = 0;
         _activeRestDurationSeconds = 0;
         StopInternalTimerLocked();

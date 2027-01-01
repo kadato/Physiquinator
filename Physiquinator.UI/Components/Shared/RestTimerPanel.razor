@@ -14,7 +14,7 @@
                                  aria-hidden="true" />
                     </span>
                     <div class="rest-timer-complete-text">
-                        <span class="rest-timer-complete-title" style="font-family:'Departure Mono','JetBrains Mono',monospace !important;">TIME'S UP</span>
+                        <span class="rest-timer-complete-title" style="font-family:'Departure Mono','JetBrains Mono',monospace !important;">@ReadyOvertimeLabel</span>
                         <span class="rest-timer-complete-subtitle">Ready for the next set</span>
                     </div>
                 </div>
@@ -50,6 +50,16 @@
                 <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" Class="rest-timer-add-btn__icon" />
                 <span>@AddTimeLabel</span>
             </button>
+            @if (!IsRestComplete)
+            {
+                <button type="button"
+                        class="rest-timer-icon-btn rest-timer-icon-btn--pause"
+                        aria-label="@(IsPaused ? "Resume rest" : "Pause rest")"
+                        @onclick="TogglePause">
+                    <MudIcon Icon="@(IsPaused ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)" Size="Size.Small" aria-hidden="true" />
+                    <span>@(IsPaused ? "Resume" : "Pause")</span>
+                </button>
+            }
             <button type="button"
                     class="rest-timer-icon-btn rest-timer-icon-btn--reset"
                     aria-label="@("Reset rest")"
@@ -79,6 +89,24 @@
 
     /// <summary>Live seconds that remain. The panel reads them from the session service on each render. It re-renders on its own timer ticks without asking the parent page to re-render.</summary>
     private int RestSecondsRemaining => SessionService.RestSecondsRemaining;
+    private bool IsPaused => SessionService.IsRestPaused;
+
+    private string ReadyOvertimeLabel
+    {
+        get
+        {
+            var overtime = SessionService.RestOvertimeSeconds;
+            return overtime > 0 ? $"READY +{FormatSeconds(overtime)}" : "READY +0:00";
+        }
+    }
+
+    private void TogglePause()
+    {
+        if (IsPaused)
+            SessionService.ResumeRest();
+        else
+            SessionService.PauseRest();
+    }
 
     private string MinutesText => (RestSecondsRemaining / 60).ToString();
     private string SecondsTensPadded => (RestSecondsRemaining % 60 / 10).ToString();
@@ -173,11 +201,21 @@
     private string AddTimeLabel => FormatSeconds(AddRestSeconds);
 
     private int _prevRemainingSeconds = -1;
+    private bool _announcedPreCue;
 
     private bool ShouldSnap => IsRestComplete || ProgressFraction <= 0 || RestSecondsRemaining >= _prevRemainingSeconds;
 
     protected override void OnAfterRender(bool firstRender)
     {
+        if (!IsRestComplete && _prevRemainingSeconds > ImminentRestThresholdSeconds && RestSecondsRemaining <= ImminentRestThresholdSeconds && !_announcedPreCue)
+        {
+            _announcedPreCue = true;
+            _liveStatus = "10 seconds left";
+        }
+        else if (RestSecondsRemaining > ImminentRestThresholdSeconds)
+        {
+            _announcedPreCue = false;
+        }
         _prevRemainingSeconds = RestSecondsRemaining;
     }
 

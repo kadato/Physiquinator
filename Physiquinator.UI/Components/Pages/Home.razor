@@ -15,6 +15,8 @@
 @inject WorkoutStatsService StatsService
 @inject IFileTransferService FileTransfer
 @inject TimeProvider TimeProvider
+@inject DayService DayService
+@inject WorkoutScheduleService ScheduleService
 @inject Physiquinator.Core.Services.Ai.AiAssistantService AiAssistant
 @inject SyncChangeNotifier SyncNotifier
 
@@ -41,9 +43,24 @@
     }
     else
     {
-    @if (_inProgressSession != null || _summary != null)
+    @if (_discardedSession != null)
     {
-        var hasHero = _inProgressSession != null && _inProgressPlanId != null;
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2" ShowCloseIcon="true" CloseIconClicked="DismissDiscardedBannerAsync">
+            <div class="d-flex align-center justify-space-between gap-2 flex-wrap">
+                <span>@($"Discarded '{_discardedSession.PlanName}' — restore within 7 days.")</span>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           OnClick="RestoreDiscardedWorkoutAsync">
+                    @("Restore")
+                </MudButton>
+            </div>
+        </MudAlert>
+    }
+
+    @if (_inProgressSession != null || _summary != null || _ranked.RecommendedPlan != null)
+    {
+        var hasHero = (_inProgressSession != null && _inProgressPlanId != null) || _ranked.RecommendedPlan != null;
         <section class="home-overview @(hasHero ? "home-overview--with-hero" : "")" aria-label="@("Overview")">
             @if (_inProgressSession != null && _inProgressPlanId is { } heroPlanId)
             {
@@ -74,12 +91,40 @@
                     </MudStack>
                 </MudPaper>
             }
+            else if (_ranked.RecommendedPlan is { } todayPlan)
+            {
+                <MudPaper Class="home-hero home-hero--today" Elevation="0">
+                    <MudStack Spacing="2" Class="home-hero__stack">
+                        <div class="home-hero__header">
+                            <span class="home-hero__label">
+                                @(IsRestDayToday ? "Rest day" : "Today")
+                            </span>
+                            @if (!IsRestDayToday && !string.IsNullOrEmpty(_ranked.RecommendedReason))
+                            {
+                                <span class="home-hero__reason">@_ranked.RecommendedReason</span>
+                            }
+                            else if (IsRestDayToday)
+                            {
+                                <span class="home-hero__reason">@("Recovery counts")</span>
+                            }
+                        </div>
+                        <MudText Typo="Typo.h2" Class="home-hero__title">@todayPlan.Name</MudText>
+                        <MudButton Variant="@(IsRestDayToday ? Variant.Outlined : Variant.Filled)"
+                                   Color="Color.Primary"
+                                   FullWidth="true"
+                                   Class="home-hero__continue"
+                                   StartIcon="@Icons.Material.Filled.PlayArrow"
+                                   OnClick="@(() => StartWorkoutAsync(todayPlan.Id, todayPlan.Name))">
+                            @(IsRestDayToday ? "Train anyway" : "Start")
+                        </MudButton>
+                    </MudStack>
+                </MudPaper>
+            }
 
             @if (_summary != null)
             {
                 <div class="home-stats">
-                    <StatCard Value="@_summary.CurrentStreakWorkoutDays.ToString()" Label="@("Streak")" />
-                    <StatCard Value="@_summary.ThisWeekSessionCount.ToString()" Label="@("This week")" />
+                    <StatCard Value="@ThisWeekStatLabel" Label="@("This week")" />
                     <StatCard Value="@LastSessionLabel" Label="@LastSessionDateLabel" ValueClass="stat-card__value--name" />
                 </div>
             }
@@ -123,19 +168,23 @@
         {
             <div id="@HomePlanSortableListId" class="home-plan-list">
                 @{
-                    var sortedPlans = SortedPlans;
+                    var activePlans = _ranked.ActivePlans;
                 }
-                @for (var i = 0; i < sortedPlans.Count; i++)
+                @for (var i = 0; i < activePlans.Count; i++)
                 {
-                    var plan = sortedPlans[i];
+                    var plan = activePlans[i];
+                    var isNext = _ranked.RecommendedPlan?.Id == plan.Id;
                     <PlanCard @key="plan.Id"
                               PlanName="@plan.Name"
                               ExerciseCount="@plan.Exercises.Count"
                               LastDoneLabel="@LastDoneLabelFor(plan.Id)"
+                              Badge="@(isNext ? "NEXT" : "")"
+                              Category="@plan.Category"
                               CanMoveUp="@(i > 0)"
-                              CanMoveDown="@(i < sortedPlans.Count - 1)"
+                              CanMoveDown="@(i < activePlans.Count - 1)"
                               OnMoveUp="@(() => MovePlanAsync(plan.Id, -1))"
                               OnMoveDown="@(() => MovePlanAsync(plan.Id, 1))"
+                              OnSetCategory="@(cat => SetPlanCategoryAsync(plan.Id, cat))"
                               OnStart="@(() => StartWorkoutAsync(plan.Id, plan.Name))"
                               OnEdit="@(() => Navigation.NavigateTo(AppRoutes.Plan(plan.Id)))"
                               OnExport="@(() => ExportSinglePlan(plan.Id, plan.Name))"
@@ -143,6 +192,87 @@
                               OnDelete="@(() => DeletePlan(plan.Id, plan.Name))" />
                 }
             </div>
+
+            @if (_ranked.DeloadPlans.Count > 0)
+            {
+                <details class="home-plan-section">
+                    <summary class="home-plan-section__summary">
+                        <span>@("Deload plans")</span>
+                        <span class="home-plans-count-chip">@_ranked.DeloadPlans.Count</span>
+                    </summary>
+                    <div class="home-plan-list">
+                        @foreach (var plan in _ranked.DeloadPlans)
+                        {
+                            <PlanCard @key="plan.Id"
+                                      PlanName="@plan.Name"
+                                      ExerciseCount="@plan.Exercises.Count"
+                                      LastDoneLabel="@LastDoneLabelFor(plan.Id)"
+                                      Badge="DELOAD"
+                                      Category="@plan.Category"
+                                      OnSetCategory="@(cat => SetPlanCategoryAsync(plan.Id, cat))"
+                                      OnStart="@(() => StartWorkoutAsync(plan.Id, plan.Name))"
+                                      OnEdit="@(() => Navigation.NavigateTo(AppRoutes.Plan(plan.Id)))"
+                                      OnExport="@(() => ExportSinglePlan(plan.Id, plan.Name))"
+                                      OnDuplicate="@(() => DuplicatePlanAsync(plan.Id))"
+                                      OnDelete="@(() => DeletePlan(plan.Id, plan.Name))" />
+                        }
+                    </div>
+                </details>
+            }
+
+            @if (_ranked.SeasonalPlans.Count > 0)
+            {
+                <details class="home-plan-section">
+                    <summary class="home-plan-section__summary">
+                        <span>@("Seasonal plans")</span>
+                        <span class="home-plans-count-chip">@_ranked.SeasonalPlans.Count</span>
+                    </summary>
+                    <div class="home-plan-list">
+                        @foreach (var plan in _ranked.SeasonalPlans)
+                        {
+                            <PlanCard @key="plan.Id"
+                                      PlanName="@plan.Name"
+                                      ExerciseCount="@plan.Exercises.Count"
+                                      LastDoneLabel="@LastDoneLabelFor(plan.Id)"
+                                      Badge="SEASONAL"
+                                      Category="@plan.Category"
+                                      OnSetCategory="@(cat => SetPlanCategoryAsync(plan.Id, cat))"
+                                      OnStart="@(() => StartWorkoutAsync(plan.Id, plan.Name))"
+                                      OnEdit="@(() => Navigation.NavigateTo(AppRoutes.Plan(plan.Id)))"
+                                      OnExport="@(() => ExportSinglePlan(plan.Id, plan.Name))"
+                                      OnDuplicate="@(() => DuplicatePlanAsync(plan.Id))"
+                                      OnDelete="@(() => DeletePlan(plan.Id, plan.Name))" />
+                        }
+                    </div>
+                </details>
+            }
+
+            @if (_ranked.ArchivedPlans.Count > 0)
+            {
+                <details class="home-plan-section">
+                    <summary class="home-plan-section__summary">
+                        <span>@("Archived plans")</span>
+                        <span class="home-plans-count-chip">@_ranked.ArchivedPlans.Count</span>
+                    </summary>
+                    <div class="home-plan-list">
+                        @foreach (var plan in _ranked.ArchivedPlans)
+                        {
+                            <PlanCard @key="plan.Id"
+                                      PlanName="@plan.Name"
+                                      ExerciseCount="@plan.Exercises.Count"
+                                      LastDoneLabel="@LastDoneLabelFor(plan.Id)"
+                                      Badge="ARCHIVED"
+                                      Category="@plan.Category"
+                                      OnSetCategory="@(cat => SetPlanCategoryAsync(plan.Id, cat))"
+                                      OnStart="@(() => StartWorkoutAsync(plan.Id, plan.Name))"
+                                      OnEdit="@(() => Navigation.NavigateTo(AppRoutes.Plan(plan.Id)))"
+                                      OnExport="@(() => ExportSinglePlan(plan.Id, plan.Name))"
+                                      OnDuplicate="@(() => DuplicatePlanAsync(plan.Id))"
+                                      OnDelete="@(() => DeletePlan(plan.Id, plan.Name))" />
+                        }
+                    </div>
+                </details>
+            }
         }
     </section>
     }
@@ -154,15 +284,36 @@
 
     private List<WorkoutPlan>? _plans;
     private WorkoutSessionLogEntity? _inProgressSession;
+    private WorkoutSessionLogEntity? _discardedSession;
     private Guid? _inProgressPlanId;
     private WorkoutDaySummary? _summary;
     private IReadOnlyDictionary<string, DateTime> _lastSessionByPlan = new Dictionary<string, DateTime>();
     private WorkoutSessionLogEntity? _lastSession;
+    private RankedHomePlans _ranked = new(null, null, [], [], [], []);
     private bool _isLoading = true;
     private DotNetObjectReference<Home>? _dotNetRef;
     private int _lastSortableCount = -1;
     private bool _sortableReady;
     private Guid _lastActiveProfileId = Guid.Empty;
+
+    private bool IsRestDayToday
+    {
+        get
+        {
+            var days = ScheduleService.GetScheduleForDate(DayService.TodayLocal);
+            return days.Count > 0 && !days.Contains(DayService.TodayLocal.DayOfWeek);
+        }
+    }
+
+    private string ThisWeekStatLabel
+    {
+        get
+        {
+            var done = _summary?.ThisWeekSessionCount ?? 0;
+            var scheduled = ScheduleService.GetScheduleForDate(DayService.TodayLocal).Count;
+            return scheduled > 0 ? $"{done} / {scheduled}" : done.ToString();
+        }
+    }
 
     /// <summary>Last session's plan name, so Home answers "what did I do" at a glance.</summary>
     private string LastSessionLabel
@@ -187,10 +338,10 @@
             ? FormatLastDone(lastUtc)
             : "Never done";
 
-    private static string FormatLastDone(DateTime lastUtc)
+    private string FormatLastDone(DateTime lastUtc)
     {
-        var local = lastUtc.ToLocalTime().Date;
-        var days = (DateTime.Today - local).Days;
+        var localDate = DayService.ToLocalDate(lastUtc);
+        var days = DayService.TodayLocal.DayNumber - localDate.DayNumber;
         if (days <= 0) return "Done today";
         if (days == 1) return "Done yesterday";
         if (days < 7) return string.Format("Done {0} days ago", days);
@@ -231,7 +382,7 @@
 
     private async Task LoadAsync()
     {
-        var endLocal = DateOnly.FromDateTime(DateTime.Today);
+        var endLocal = DayService.TodayLocal;
 
         var summaryTask = StatsService.GetSummaryAsync(endLocal, HomeStatsWeeks);
         var plansTask = PlanService.GetAllPlansAsync();
@@ -247,9 +398,33 @@
         _lastSession = await recentTask;
         _inProgressSession = await inProgressTask;
         _inProgressPlanId = _inProgressSession?.TryGetPlanId();
+        _discardedSession = await HistoryRepository.GetLatestDiscardedSessionAsync(TimeSpan.FromDays(7));
         _lastSessionByPlan = await lastDoneTask;
+        RefreshRankedPlans();
         _lastActiveProfileId = UserProfileService.GetActiveProfile().Id;
         _isLoading = false;
+    }
+
+    private void RefreshRankedPlans()
+    {
+        var lastPlanId = _lastSession?.TryGetPlanId();
+        _ranked = PlanRankingService.Rank(_plans ?? [], _lastSessionByPlan, lastPlanId);
+    }
+
+    private async Task SetPlanCategoryAsync(Guid planId, PlanCategory category)
+    {
+        var plan = _plans?.FirstOrDefault(p => p.Id == planId);
+        if (plan == null || plan.Category == category)
+            return;
+
+        plan.Category = category;
+        await PlanService.SavePlanAsync(plan);
+        _plans = await PlanService.GetAllPlansAsync();
+        _sortedPlans = null;
+        RefreshRankedPlans();
+        RefreshRankedPlans();
+        Snackbar.Add($"Moved '{plan.Name}' to {category}.", Severity.Success);
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task StartWorkoutAsync(Guid planId, string planName)
@@ -337,7 +512,7 @@
 
         try
         {
-            await HistoryRepository.DeleteSessionAsync(_inProgressSession.Id);
+            await HistoryRepository.SoftDiscardSessionAsync(_inProgressSession.Id);
             StatsService.InvalidateCache();
         }
         catch (Exception)
@@ -347,8 +522,28 @@
         }
 
         SessionService.EndWorkout();
+        _discardedSession = await HistoryRepository.GetLatestDiscardedSessionAsync(TimeSpan.FromDays(7));
         await RefreshInProgressAsync();
-        Snackbar.Add("Workout discarded.", Severity.Success);
+        Snackbar.Add("Workout discarded. You can restore it for 7 days.", Severity.Success);
+    }
+
+    private async Task RestoreDiscardedWorkoutAsync()
+    {
+        if (_discardedSession == null) return;
+        var session = _discardedSession;
+        await HistoryRepository.RestoreDiscardedSessionAsync(session.Id);
+        _discardedSession = null;
+        await RefreshInProgressAsync();
+        Snackbar.Add($"'{session.PlanName}' restored.", Severity.Success);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task DismissDiscardedBannerAsync()
+    {
+        if (_discardedSession == null) return;
+        await HistoryRepository.DeleteSessionAsync(_discardedSession.Id);
+        _discardedSession = null;
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task DeletePlan(Guid planId, string planName)
@@ -366,6 +561,7 @@
         await PlanService.DeletePlanAsync(planId);
         _plans = await PlanService.GetAllPlansAsync();
         _sortedPlans = null;
+        RefreshRankedPlans();
         Snackbar.Add(
             "Plan deleted.",
             Severity.Success,
@@ -386,6 +582,7 @@
         await PlanService.SavePlanAsync(plan);
         _plans = await PlanService.GetAllPlansAsync();
         _sortedPlans = null;
+        RefreshRankedPlans();
         Snackbar.Add(string.Format("'{0}' restored.", plan.Name), Severity.Success);
         await InvokeAsync(StateHasChanged);
     }
@@ -471,6 +668,7 @@
 
         _plans = await PlanService.GetAllPlansAsync();
         _sortedPlans = null;
+        RefreshRankedPlans();
 
         await InvokeAsync(StateHasChanged);
     }
@@ -489,6 +687,7 @@
         await PlanService.ReorderPlansAsync(sorted.Select(p => p.Id).ToList());
         _plans = await PlanService.GetAllPlansAsync();
         _sortedPlans = null;
+        RefreshRankedPlans();
         await InvokeAsync(StateHasChanged);
     }
 
@@ -499,6 +698,7 @@
             var dup = await PlanService.DuplicatePlanAsync(planId);
             _plans = await PlanService.GetAllPlansAsync();
             _sortedPlans = null;
+            RefreshRankedPlans();
             Snackbar.Add(
                 $"'{dup.Name}' created.",
                 Severity.Success,

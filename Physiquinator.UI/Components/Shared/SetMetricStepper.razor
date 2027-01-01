@@ -126,6 +126,13 @@ else
     [Parameter]
     public string? CustomDisplayText { get; set; }
 
+    /// <summary>
+    /// Drag-to-scrub on the value chip is off by default so sweaty or gloved taps
+    /// never accidentally scrub numbers. Opt in explicitly where desired.
+    /// </summary>
+    [Parameter]
+    public bool EnableDrag { get; set; }
+
     private bool _editing;
     private string _editText = "";
     private ElementReference _inputRef;
@@ -206,7 +213,7 @@ else
             }
         }
 
-        if (!_editing && !_jsInitialized && _valueButtonRef.Context != null)
+        if (EnableDrag && !_editing && !_jsInitialized && _valueButtonRef.Context != null)
         {
             _selfRef ??= DotNetObjectReference.Create(this);
             try

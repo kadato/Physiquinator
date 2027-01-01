@@ -75,6 +75,31 @@ else
                                                   IsInteger="true"
                                                   Format="0"
                                                   InputMode="numeric" />
+                                <div class="d-flex flex-wrap gap-1 mt-2" role="group" aria-label="@("Rest interval presets")">
+                                    @foreach (var preset in RestPresets)
+                                    {
+                                        var seconds = preset.Seconds;
+                                        <MudButton Variant="@(RestIntervalSeconds == seconds ? Variant.Filled : Variant.Outlined)"
+                                                   Color="@(RestIntervalSeconds == seconds ? Color.Primary : Color.Default)"
+                                                   Size="Size.Small"
+                                                   OnClick="@(() => RestIntervalSecondsValue = seconds)">
+                                            @preset.Label
+                                        </MudButton>
+                                    }
+                                </div>
+                            </MudItem>
+                            <MudItem xs="12">
+                                <MudSelect T="PlanCategory"
+                                           Label="@("Plan section")"
+                                           Value="PlanCategoryValue"
+                                           ValueChanged="OnPlanCategoryChanged"
+                                           Variant="Variant.Outlined"
+                                           Dense="true">
+                                    <MudSelectItem Value="PlanCategory.Active">@("Active (ranked on Home)")</MudSelectItem>
+                                    <MudSelectItem Value="PlanCategory.Deload">@("Deload (collapsible section)")</MudSelectItem>
+                                    <MudSelectItem Value="PlanCategory.Seasonal">@("Seasonal (collapsible section)")</MudSelectItem>
+                                    <MudSelectItem Value="PlanCategory.Archived">@("Archived (hidden from rotation)")</MudSelectItem>
+                                </MudSelect>
                             </MudItem>
                         </MudGrid>
                     </div>
@@ -86,6 +111,12 @@ else
                     <div class="plan-section-header__title-group">
                         <span class="plan-section-header__title">@("Exercises")</span>
                         <span class="home-plans-count-chip">@Exercises.Count</span>
+                        @if (Exercises.Count > 0)
+                        {
+                            var totalWorkingSets = Exercises.Sum(e => e.SetCount);
+                            var estMinutes = Math.Max(5, (int)Math.Round(Exercises.Sum(e => e.SetCount * (e.RestIntervalSeconds + 45)) / 60.0));
+                            <span class="mud-text-secondary" style="font-size:12px;">@($"{totalWorkingSets} sets · ~{estMinutes} min")</span>
+                        }
                     </div>
                 </div>
 
@@ -160,8 +191,23 @@ else
     private CancellationTokenSource? _saveDebounceCts;
     private Task? _lastSaveTask;
     private string PlanName { get; set; } = "Workout";
-    private int RestIntervalSeconds { get; set; } = 60;
+    private static readonly (int Seconds, string Label)[] RestPresets =
+    [
+        (60, "60s"),
+        (90, "90s"),
+        (120, "2m"),
+        (180, "3m")
+    ];
+
+    private int RestIntervalSeconds { get; set; } = 90;
     private int DefaultSetCount { get; set; } = 4;
+    private PlanCategory PlanCategoryValue { get; set; } = PlanCategory.Active;
+
+    private void OnPlanCategoryChanged(PlanCategory value)
+    {
+        PlanCategoryValue = value;
+        ScheduleAutoSave();
+    }
     private List<ExercisePlan> Exercises { get; set; } = new();
     private string NewExerciseName { get; set; } = "";
     private int _sortableVersion;
@@ -209,6 +255,7 @@ else
                 PlanName = plan.Name;
                 RestIntervalSeconds = plan.RestIntervalSeconds;
                 DefaultSetCount = plan.DefaultSetCount;
+                PlanCategoryValue = plan.Category;
                 Exercises = plan.Exercises.OrderBy(e => e.Order).Select(CloneExercise).ToList();
             }
             else
@@ -551,6 +598,7 @@ else
             Name = PlanName.Trim(),
             RestIntervalSeconds = RestIntervalSeconds,
             DefaultSetCount = DefaultSetCount,
+            Category = PlanCategoryValue,
             Exercises = Exercises.Select((e, i) => new ExercisePlan
             {
                 Id = e.Id,

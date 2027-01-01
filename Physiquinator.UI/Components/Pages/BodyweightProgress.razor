@@ -8,6 +8,7 @@
 @inject WeightUnitService WeightUnitService
 @inject UserProfileService UserProfileService
 @inject NavigationManager Navigation
+@inject DayService DayService
 
 <PageTitle>@("Bodyweight")</PageTitle>
 
@@ -74,7 +75,7 @@ else
                             </span>
                             <span class="chart-series-legend__item">
                                 <span class="chart-series-legend__swatch chart-series-legend__swatch--secondary" aria-hidden="true"></span>
-                                @("7-day average")
+                                @("10-day EWMA")
                             </span>
                         </div>
                     }
@@ -159,7 +160,7 @@ else
     private IReadOnlyList<BodyweightEntry> _entries = Array.Empty<BodyweightEntry>();
     private int _loadedListCount;
     private bool _hasMoreListItems;
-    private BodyweightTimeRange _range = BodyweightTimeRange.AllTime;
+    private BodyweightTimeRange _range = BodyweightTimeRange.ThreeMonths;
     private string[] _chartPointLabels = Array.Empty<string>();
     private List<ProgressChartSeries> _chartSeries = [];
     private double _chartYMin;
@@ -282,7 +283,7 @@ else
         if (_range == BodyweightTimeRange.AllTime)
             return entries;
 
-        var cutoff = DateOnly.FromDateTime(DateTime.Today).AddDays(-RangeDays(_range));
+        var cutoff = DayService.TodayLocal.AddDays(-RangeDays(_range));
         return entries.Where(e => e.DateOnly >= cutoff).ToArray();
     }
 
@@ -315,23 +316,14 @@ else
             new ProgressChartSeries("Bodyweight", values)
         };
 
-        if (chronological.Count >= 10)
+        if (chronological.Count >= 3)
         {
-            var movingAvg = new double[values.Length];
-            for (var i = 0; i < values.Length; i++)
-            {
-                var start = Math.Max(0, i - 6);
-                var window = i - start + 1;
-                var sum = 0.0;
-                for (var j = start; j <= i; j++)
-                {
-                    sum += values[j];
-                }
-
-                movingAvg[i] = Math.Round(sum / window, 1, MidpointRounding.AwayFromZero);
-            }
-
-            series.Add(new ProgressChartSeries("7-day average", movingAvg, IsSecondary: true));
+            BodyweightTrendSummary trend = ProgressSummaryCalculator.ComputeBodyweightSummary(
+                chronological.Select(e => (e.DateOnly, e.BodyweightKg)));
+            var ewmaDisplay = trend.Points
+                .Select(p => Math.Round(ExerciseWeightFormatter.ToDisplay(p.EwmaKg, WeightUnitService.Current), 1, MidpointRounding.AwayFromZero))
+                .ToArray();
+            series.Add(new ProgressChartSeries("10-day EWMA", ewmaDisplay, IsSecondary: true));
         }
 
         _chartSeries = series;
@@ -412,7 +404,7 @@ else
             "Entry restored.",
             "Could not restore entry. Try again.");
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly Today => DayService.TodayLocal;
 
     /// <summary>The profile bodyweight is the live value used for volume and
     /// records. Update it when today's row changes here, matching the history

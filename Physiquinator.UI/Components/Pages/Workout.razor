@@ -91,7 +91,7 @@ else
                                         <MudIcon Icon="@Icons.Material.Filled.AlarmOn" />
                                     </div>
                                     <div class="workout-timesup-banner__text">
-                                        <span class="workout-timesup-banner__title">TIME'S UP</span>
+                                        <span class="workout-timesup-banner__title">READY</span>
                                         <span class="workout-timesup-banner__exercise-name">@FocusedExercise.Name</span>
                                     </div>
                                 </div>
@@ -164,6 +164,21 @@ else
                     </div>
 
                     <h2 class="workout-focus__name">@FocusedExercise.Name</h2>
+
+                    <div class="workout-focus__provenance" aria-label="@("Target reference")">
+                        @if (FocusedDefaultWeight is { } defW && defW > 0)
+                        {
+                            <span>@($"DEFAULT: {ToDisplayWeight(defW):0.##} {UnitSuffix} × {FocusedDefaultReps}")</span>
+                        }
+                        else if (FocusedDefaultReps > 0)
+                        {
+                            <span>@($"DEFAULT: {FocusedDefaultReps} {(FocusedExercise.LogType == ExerciseLogType.Duration ? "s" : "reps")}")</span>
+                        }
+                        else
+                        {
+                            <span>@("BASELINE · NO PRIOR DEFAULT")</span>
+                        }
+                    </div>
 
                     <div class="workout-focus__controls">
                         <span class="workout-focus__bumper" aria-hidden="true"></span>
@@ -373,6 +388,10 @@ else
                 <button type="button"
                         class="workout-undo-inline"
                         @onclick="UndoLastSetCoreAsync"
+                        @onmouseenter="PauseUndoTimer"
+                        @onfocusin="PauseUndoTimer"
+                        @onmouseleave="ResumeUndoTimer"
+                        @onfocusout="ResumeUndoTimer"
                         aria-label="@($"Undo {_undoMessage}")">
                     <MudIcon Icon="@Icons.Material.Filled.Restore" Size="Size.Small" aria-hidden="true" />
                     <span class="workout-undo-inline__text">@_undoMessage</span>
@@ -406,7 +425,7 @@ else
     // drifts past 1 s per tick and the countdown can jump from 2 straight to
     // done without ever painting 1.
     private const int RestTickIntervalMs = 250;
-    private const int UndoToastDurationMs = 8000;
+    private const int UndoToastDurationMs = 10000;
 
     private bool _isRestComplete;
     private bool _overlayPermissionMissing;
@@ -668,25 +687,19 @@ else
             {
                 var isWarmup = exercise.IsWarmupSet(setIndex);
                 <span class="workout-rest-takeover__next-set @(isWarmup ? "workout-rest-takeover__next-set--warmup" : "")">@(isWarmup ? "WARM-UP" : "SET") @(exercise.GetSetNumber(setIndex))/@(exercise.GetSetKindTotal(setIndex))</span>
+                <span class="workout-rest-takeover__next-rest">
+                    <MudIcon Icon="@Icons.Material.Filled.Timer" Class="workout-rest-takeover__next-rest-icon" aria-hidden="true" />
+                    <span>@FormatRestLabel(exercise.RestIntervalSeconds)</span>
+                </span>
             }
         </div>
-        <span class="workout-rest-takeover__next-name">@name</span>
-        @if (!string.IsNullOrEmpty(preview) || exercise != null)
-        {
-            <div class="workout-rest-takeover__next-meta">
-                @if (!string.IsNullOrEmpty(preview))
-                {
-                    <span class="workout-rest-takeover__next-preview">@preview</span>
-                }
-                @if (exercise != null)
-                {
-                    <span class="workout-rest-takeover__next-rest">
-                        <MudIcon Icon="@Icons.Material.Filled.Timer" Class="workout-rest-takeover__next-rest-icon" aria-hidden="true" />
-                        <span>@FormatRestLabel(exercise.RestIntervalSeconds)</span>
-                    </span>
-                }
-            </div>
-        }
+        <div class="workout-rest-takeover__next-body">
+            <span class="workout-rest-takeover__next-name">@name</span>
+            @if (!string.IsNullOrEmpty(preview))
+            {
+                <span class="workout-rest-takeover__next-preview">@preview</span>
+            }
+        </div>
     </text>;
 
     private string FormatLoggedAmount(ExercisePlan exercise, double weightKg, int reps)
@@ -1158,12 +1171,12 @@ else
         {
             try
             {
-                await HistoryRepository.DeleteSessionAsync(_historySessionId);
+                await HistoryRepository.SoftDiscardSessionAsync(_historySessionId);
                 StatsService.InvalidateCache();
             }
             catch (Exception ex)
             {
-                Logger.LogError(ex, "History DeleteSession error");
+                Logger.LogError(ex, "History SoftDiscardSession error");
                 Snackbar.Add("Could not discard the workout.", Severity.Error);
                 // Fall through: the in-memory session is still ended and the
                 // page still leaves, so a storage failure cannot trap the user.
@@ -1541,12 +1554,39 @@ else
         HideUndoToast();
         _undoMessage = message;
         _undoVisible = true;
+        _undoPaused = false;
         _undoTimer = new System.Threading.Timer(
             _ => OnUndoTimerElapsed(),
             null,
             TimeSpan.FromMilliseconds(UndoToastDurationMs),
             Timeout.InfiniteTimeSpan);
         _ = InvokeAsync(StateHasChanged);
+    }
+
+    private bool _undoPaused;
+
+    private void PauseUndoTimer()
+    {
+        if (!_undoVisible || _undoPaused)
+            return;
+
+        _undoPaused = true;
+        _undoTimer?.Dispose();
+        _undoTimer = null;
+    }
+
+    private void ResumeUndoTimer()
+    {
+        if (!_undoVisible || !_undoPaused)
+            return;
+
+        _undoPaused = false;
+        _undoTimer?.Dispose();
+        _undoTimer = new System.Threading.Timer(
+            _ => OnUndoTimerElapsed(),
+            null,
+            TimeSpan.FromMilliseconds(UndoToastDurationMs),
+            Timeout.InfiniteTimeSpan);
     }
 
     private async Task<IReadOnlyList<WorkoutSummaryPr>> BuildWorkoutSummaryAsync()

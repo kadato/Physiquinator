@@ -102,6 +102,22 @@ else
                 }
             </div>
 
+            @if (!string.IsNullOrEmpty(ProgressVerdictText))
+            {
+                <div class="progress-verdict-banner @(_progressSummary?.ShowPlateauCheckIn == true ? "progress-verdict-banner--checkin" : "")"
+                     role="status"
+                     data-testid="chart-verdict">
+                    @ProgressVerdictText
+                </div>
+            }
+
+            @if (_metric == ChartMetric.Est1RM)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    @("EST. uses Epley on 1-10 rep sets only; >10-rep sets are excluded and session 1 is your baseline.")
+                </MudText>
+            }
+
             @if (MetricOptions.Count > 1)
             {
                 <div class="exercise-metric-tabs" role="tablist" aria-label="Metric view">
@@ -249,6 +265,7 @@ else
     {
         Volume,
         BestWeight,
+        Est1RM,
         TotalReps,
         TotalTime
     }
@@ -279,7 +296,7 @@ else
     private int _loadedListCount;
     private bool _hasMoreListItems;
     private ExerciseProgressRange _range = ExerciseProgressRange.Last30;
-    private ChartMetric _metric = ChartMetric.BestWeight;
+    private ChartMetric _metric = ChartMetric.Est1RM;
     private string[] _chartPointLabels = Array.Empty<string>();
     private List<ProgressChartSeries> _chartSeries = [];
     private double _chartYMin;
@@ -333,11 +350,12 @@ else
     private IReadOnlyList<ChartMetric> MetricOptions => _logType switch
     {
         ExerciseLogType.Duration => [ChartMetric.TotalTime],
-        _ => [ChartMetric.BestWeight, ChartMetric.Volume, ChartMetric.TotalReps]
+        _ => [ChartMetric.Est1RM, ChartMetric.BestWeight, ChartMetric.TotalReps, ChartMetric.Volume]
     };
 
     private static string MetricLabel(ChartMetric metric) => metric switch
     {
+        ChartMetric.Est1RM => "Est. 1RM",
         ChartMetric.Volume => "Volume",
         ChartMetric.BestWeight => "Best weight",
         ChartMetric.TotalReps => "Total reps",
@@ -471,10 +489,10 @@ else
         if (_logType == ExerciseLogType.Duration)
             _metric = ChartMetric.TotalTime;
         else
-            _metric = ChartMetric.BestWeight;
+            _metric = ChartMetric.Est1RM;
         await LoadRowsAsync();
-        BuildChartData();
         await LoadRecordSessionsAsync();
+        BuildChartData();
         ResetListPaging();
         _ready = true;
     }
@@ -495,11 +513,39 @@ else
     /// Marks sessions that set a record for any record kind, so the badge stays
     /// stable when the chart metric tab changes.
     /// </summary>
+    private ExerciseProgressSummary? _progressSummary;
+
+    private string ProgressVerdictText
+    {
+        get
+        {
+            if (_progressSummary == null || _progressSummary.Points.Count < 2)
+                return string.Empty;
+
+            if (_progressSummary.ShowPlateauCheckIn)
+                return "Flat across 5+ recent sessions (±5%). Consider a deload or rep-range tweak.";
+
+            if (_progressSummary.MedianDeltaKg is { } delta && _progressSummary.LatestE1rmKg is { } latest)
+            {
+                var unit = ExerciseWeightFormatter.UnitSuffix(WeightUnitService.Current);
+                var displayLatest = Math.Round(ExerciseWeightFormatter.ToDisplay(latest, WeightUnitService.Current));
+                var displayDelta = Math.Round(ExerciseWeightFormatter.ToDisplay(Math.Abs(delta), WeightUnitService.Current), 1);
+                if (_progressSummary.IsWithinNoiseBand && Math.Abs(delta) < 1.0)
+                    return $"Est. 1RM {displayLatest:0} {unit} (EST.) · Within normal variation (±5%).";
+                var dir = delta >= 0 ? "up" : "down";
+                return $"Est. 1RM {displayLatest:0} {unit} (EST.) · 5-session median {dir} {displayDelta:0.#} {unit}.";
+            }
+
+            return string.Empty;
+        }
+    }
+
     private async Task LoadRecordSessionsAsync()
     {
         if (string.IsNullOrWhiteSpace(_decodedExerciseName))
         {
             _prSessionIds = [];
+            _progressSummary = null;
             return;
         }
 
@@ -509,13 +555,14 @@ else
                 await HistoryRepo.GetExerciseSetLogRowsAsync(PlanId, _decodedExerciseName);
             _prSessionIds =
             [
-                .. PersonalRecordCalculator.FindRecordSessionIds(
-                    rows, _logType, EffectiveBodyweightKg, _bodyweightPercent)
+                .. PersonalRecordCalculator.FindRecordSessionIdsExcludingBaseline(rows, _logType)
             ];
+            _progressSummary = ProgressSummaryCalculator.ComputeExerciseSummary(rows, _logType);
         }
         catch
         {
             _prSessionIds = [];
+            _progressSummary = null;
         }
     }
 
@@ -575,16 +622,41 @@ else
         _hasChartData = hasPositive;
         _chartPointLabels = labels;
 
-        _chartSeries =
-        [
+        var seriesList = new List<ProgressChartSeries>
+        {
             new ProgressChartSeries(GetSeriesName(), values)
-        ];
+        };
+
+        if (_metric == ChartMetric.Est1RM && _progressSummary?.Points is { Count: > 0 } summaryPoints)
+        {
+            var e1rmBySession = summaryPoints
+                .Where(p => p.RollingMedianE1rmKg.HasValue)
+                .ToDictionary(
+                    p => p.SessionId,
+                    p => Math.Round(ExerciseWeightFormatter.ToDisplay(p.RollingMedianE1rmKg!.Value, WeightUnitService.Current), 0, MidpointRounding.AwayFromZero),
+                    StringComparer.Ordinal);
+            var medianValues = new double[count];
+            var hasMedian = false;
+            for (var i = 0; i < count; i++)
+            {
+                var row = _rows[count - 1 - i];
+                if (e1rmBySession.TryGetValue(row.SessionId, out var med))
+                {
+                    medianValues[i] = med;
+                    hasMedian = true;
+                }
+            }
+            if (hasMedian)
+                seriesList.Add(new ProgressChartSeries("5-session median", medianValues, IsSecondary: true));
+        }
+
+        _chartSeries = seriesList;
 
         var maxValue = values.Max();
         var positiveValues = values.Where(v => v > 0).ToArray();
         var minPositive = positiveValues.Length > 0 ? positiveValues.Min() : 0;
 
-        if (_metric == ChartMetric.BestWeight && minPositive > 0 && maxValue > 0)
+        if ((_metric == ChartMetric.BestWeight || _metric == ChartMetric.Est1RM) && minPositive > 0 && maxValue > 0)
         {
             var rangeScale = ChartAxisScale.SuggestYAxisRange(minPositive, maxValue);
             _chartYMin = rangeScale.Min;
@@ -606,6 +678,11 @@ else
     {
         var raw = _metric switch
         {
+            ChartMetric.Est1RM => _progressSummary?.Points
+                .FirstOrDefault(p => string.Equals(p.SessionId, row.SessionId, StringComparison.Ordinal))
+                ?.EstimatedOneRepMaxKg is { } e1rmKg
+                ? ExerciseWeightFormatter.ToDisplay(e1rmKg, WeightUnitService.Current)
+                : 0,
             ChartMetric.BestWeight when _logType == ExerciseLogType.BodyweightReps => ExerciseWeightFormatter.ToDisplay(
                 ExerciseWeightFormatter.ComputeEffectiveWeight(row.BestWeightKg, EffectiveBodyweightKg, _bodyweightPercent) ?? 0,
                 WeightUnitService.Current),
@@ -617,7 +694,7 @@ else
         };
 
         // Round so the chart never shows 176.3696 or 12.3400001 on the Y axis.
-        return _metric == ChartMetric.TotalReps || _metric == ChartMetric.TotalTime
+        return _metric == ChartMetric.TotalReps || _metric == ChartMetric.TotalTime || _metric == ChartMetric.Est1RM
             ? Math.Round(raw)
             : Math.Round(raw, 1, MidpointRounding.AwayFromZero);
     }
@@ -627,6 +704,7 @@ else
         var unitSuffix = ExerciseWeightFormatter.UnitSuffix(WeightUnitService.Current);
         return _metric switch
         {
+            ChartMetric.Est1RM => string.Format("Est. 1RM ({0})", unitSuffix),
             ChartMetric.BestWeight => string.Format("Best weight ({0})", unitSuffix),
             ChartMetric.TotalReps => "Total reps",
             ChartMetric.TotalTime => "Total duration in seconds",
@@ -639,6 +717,7 @@ else
         var unitSuffix = ExerciseWeightFormatter.UnitSuffix(WeightUnitService.Current);
         return _metric switch
         {
+            ChartMetric.Est1RM => $"{value.ToString("0", CultureInfo.InvariantCulture)} {unitSuffix} EST.",
             ChartMetric.BestWeight or ChartMetric.Volume => $"{value.ToString("0.#", CultureInfo.InvariantCulture)} {unitSuffix}",
             ChartMetric.TotalTime => $"{value.ToString("0", CultureInfo.InvariantCulture)}s",
             _ => value.ToString("0", CultureInfo.InvariantCulture)

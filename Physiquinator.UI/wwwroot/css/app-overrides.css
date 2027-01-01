@@ -522,7 +522,7 @@ h1:focus-visible,
   border-radius: var(--radius) !important;
 }
 
-.home-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0; }
+.home-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0; }
 .stat-card.mud-paper {
   display: grid;
   grid-template-rows: 1fr 32px;
@@ -701,7 +701,6 @@ button.heatmap-cell.heatmap-scheduled { border:1.5px dashed var(--pl-stone-2); b
 button.heatmap-cell.heatmap-planned { background:var(--pl-chip); border:1.5px dashed var(--pl-stone); }
 button.heatmap-cell.heatmap-planned::before { content:''; position:absolute; inset:30%; border-radius:50%; background:var(--pl-cyan); opacity:0.95; }
 button.heatmap-cell.heatmap-missed { border:1.5px solid var(--pl-stone-2); background:repeating-linear-gradient(-45deg, transparent 0 2px, color-mix(in srgb, var(--pl-stone-2) 34%, transparent) 2px 5px); }
-button.heatmap-cell.heatmap-missed--recent { border:1.5px solid var(--pl-err-text); background:repeating-linear-gradient(-45deg, transparent 0 2px, color-mix(in srgb, var(--pl-err-text) 34%, transparent) 2px 5px); }
 button.heatmap-cell.heatmap-today { box-shadow:inset 0 0 0 2px var(--pl-volt-fill), 0 0 0 1px var(--pl-paper); outline:none; }
 button.heatmap-cell.heatmap-selected { border-color:var(--pl-ink) !important; box-shadow:inset 0 0 0 2.5px var(--pl-ink); }
 button.heatmap-cell.heatmap-today.heatmap-selected { box-shadow:inset 0 0 0 2.5px var(--pl-ink), inset 0 0 0 4.5px var(--pl-volt-fill); }
@@ -784,7 +783,7 @@ button.heatmap-cell.heatmap-today.heatmap-selected { box-shadow:inset 0 0 0 2.5p
   font-family:var(--font-display) !important; font-size:16px !important;
   font-weight:800 !important; letter-spacing:0.02em !important;
   text-transform:uppercase !important; color:var(--pl-ink);
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  white-space:normal; overflow-wrap:break-word; line-height:1.2;
 }
 .history-session-card__subtitle {
   font-family:var(--font-mono); font-size:0.6875rem; letter-spacing:0.04em;
@@ -4761,7 +4760,7 @@ html[data-theme-mode="light"] .app-main-scroll {
 
 /* Floating chrome casts the deepest shadow: pill, FABs, undo. */
 .app-nav-pill__inner {
-  box-shadow: var(--pl-plate-shadow-lg) !important;
+  box-shadow: none !important;
 }
 .app-fab {
   box-shadow: var(--pl-plate-shadow-md) !important;
@@ -6621,13 +6620,13 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
 .workout-rest-takeover__next {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 16px 18px 18px;
+  align-items: stretch;
+  gap: 12px;
+  padding: 14px 16px 16px;
   background: var(--pl-chip);
   border: 2px solid var(--pl-ink-border);
   box-shadow: 6px 6px 0 var(--pl-plate-shadow-color);
-  text-align: center;
+  text-align: left;
   user-select: none;
   touch-action: pan-y;
   cursor: default;
@@ -6649,7 +6648,14 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
   justify-content: space-between;
   width: 100%;
   gap: 8px;
-  margin-bottom: 2px;
+}
+.workout-rest-takeover__next-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  width: 100%;
 }
 .workout-rest-takeover__next-set {
   display: inline-flex;
@@ -6663,7 +6669,7 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
   background: var(--pl-chip-2) !important;
   border: 1.5px solid var(--pl-cyan) !important;
   box-shadow: 2px 2px 0 var(--pl-plate-shadow-color);
-  padding: 3px 10px;
+  padding: 4px 10px;
   border-radius: var(--radius);
   line-height: 1;
 }
@@ -6674,72 +6680,64 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
 }
 .workout-rest-takeover__next-name {
   font-family: var(--font-display);
-  font-size: clamp(26px, 7vw, 36px) !important;
+  font-size: clamp(24px, 6.5vw, 32px) !important;
   font-weight: 900 !important;
   letter-spacing: -0.02em;
   text-transform: uppercase;
-  line-height: 1.08;
+  line-height: 1.1;
   color: var(--pl-ink) !important;
-  text-align: center;
+  text-align: left;
   word-break: break-word;
-  margin: 4px 0 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
 }
 .workout-rest-takeover__next-preview {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-mono);
-  font-size: 1.0625rem !important;
+  font-size: 1rem !important;
   font-weight: 900 !important;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--pl-purple-text) !important;
   background: var(--pl-chip-2) !important;
   border: 2px solid var(--pl-purple) !important;
   box-shadow: 3px 3px 0 var(--pl-plate-shadow-color) !important;
   border-radius: var(--radius);
-  padding: 8px 18px;
+  padding: 7px 14px;
   line-height: 1;
-  margin-top: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin: 0;
 }
 .workout-rest-takeover__next-preview:empty { display: none; }
-.workout-rest-takeover__next-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 4px;
-  max-width: 100%;
-}
-.workout-rest-takeover__next-meta .workout-rest-takeover__next-preview {
-  margin-top: 0;
-}
 .workout-rest-takeover__next-rest {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
   font-family: var(--font-mono);
-  font-size: 0.9375rem !important;
+  font-size: 11px !important;
   font-weight: 800 !important;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--pl-ink) !important;
   background: var(--pl-chip-2) !important;
-  border: 2px solid var(--pl-hairline-strong) !important;
-  box-shadow: 3px 3px 0 var(--pl-plate-shadow-color) !important;
+  border: 1.5px solid var(--pl-hairline-strong) !important;
+  box-shadow: 2px 2px 0 var(--pl-plate-shadow-color) !important;
   border-radius: var(--radius);
-  padding: 8px 14px;
+  padding: 4px 10px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .workout-rest-takeover__next-rest-icon,
 .workout-rest-takeover__next-rest-icon.mud-icon-root {
-  font-size: 16px !important;
-  width: 16px !important;
-  height: 16px !important;
+  font-size: 14px !important;
+  width: 14px !important;
+  height: 14px !important;
   color: inherit !important;
   flex-shrink: 0;
 }
@@ -6747,11 +6745,14 @@ html[data-theme-mode="dark"] .workout-rest-takeover .rest-timer-digits {
 /* Override rest timer controls inside takeover to be brutal */
 .workout-rest-takeover .rest-timer-controls {
   padding: 8px 14px 16px !important;
-  gap: 12px !important;
+  gap: 10px !important;
   display: grid !important;
-  grid-template-columns: repeat(3, 1fr) !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   background: transparent !important;
   border-top: none !important;
+}
+.workout-rest-takeover .rest-timer-controls:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
 }
 .workout-rest-takeover .rest-timer-add-btn,
 .workout-rest-takeover .rest-timer-icon-btn {
@@ -7904,7 +7905,7 @@ html[data-theme-mode="light"] .home-skeleton__hero {
 }
 .home-skeleton__stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 }
 .home-skeleton__plans {
@@ -8352,7 +8353,7 @@ html[data-theme-mode] :is(
 }
 html[data-theme-mode] .app-nav-pill__inner {
   border: 2px solid var(--pl-edge) !important;
-  box-shadow: var(--pl-lift-lg) !important;
+  box-shadow: none !important;
 }
 html[data-theme-mode] .mud-dialog {
   border: 2px solid var(--pl-edge) !important;
@@ -8372,8 +8373,8 @@ html[data-theme-mode] .page-header__title {
   padding: 8px 14px !important;
 }
 html[data-theme-mode] .page-header {
-  border-bottom: 2px solid var(--pl-edge) !important;
-  padding-bottom: 14px !important;
+  border-bottom: none !important;
+  padding-bottom: 6px !important;
 }
 html[data-theme-mode] :is(
   .home-plans-header__title, .section-plate-title, .history-section-header__title,
@@ -8878,10 +8879,11 @@ html[data-theme-mode] .mud-button-outlined.mud-button-outlined-primary {
   gap: 12px;
 }
 
-.history-activity-body .history-heatmap-panel.mud-paper {
+html[data-theme-mode] .history-activity-body .history-heatmap-panel.mud-paper {
   border: none !important;
   padding: 2px 2px 0 !important;
   background: transparent !important;
+  background-color: transparent !important;
   box-shadow: none !important;
   overflow: visible !important;
 }
@@ -9357,4 +9359,88 @@ html #app .coach-view .ai-bridge-options .mud-checkbox .mud-button-root.mud-icon
 
 .activity-heatmap .heatmap-grid {
     padding-right: 40px !important;
+}
+
+/* Home Today hero reason chip, plan category badge, and collapsible sections */
+.home-hero__reason {
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--pl-stone-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.plan-card__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: var(--pl-accent, var(--mud-palette-primary));
+  color: var(--pl-bg, #0d0d0d);
+  border: 1.5px solid var(--pl-ink, currentColor);
+}
+
+.home-plan-section {
+  margin-top: 12px;
+  border: 1.5px solid var(--pl-hairline-strong);
+  background: var(--pl-surface);
+}
+
+.home-plan-section__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  list-style: none;
+}
+
+.home-plan-section__summary::-webkit-details-marker {
+  display: none;
+}
+
+.home-plan-section > .home-plan-list {
+  padding: 0 8px 8px;
+}
+
+.rest-timer-icon-btn--pause {
+  min-width: 72px;
+}
+
+/* Progress verdict banner and workout provenance strip */
+.progress-verdict-banner {
+  padding: 10px 12px;
+  border: 1.5px solid var(--pl-hairline-strong);
+  background: var(--pl-surface);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.progress-verdict-banner--checkin {
+  border-color: var(--pl-accent, var(--mud-palette-primary));
+}
+
+.workout-focus__provenance {
+  padding: 6px 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--pl-stone-2);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--pl-chip-2);
+  border-bottom: 1.5px solid var(--pl-hairline);
 }

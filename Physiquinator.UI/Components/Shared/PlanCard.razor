@@ -1,6 +1,10 @@
 <MudCard Class="plan-card" Elevation="0">
     <div class="plan-card__header-bar">
         <div class="plan-card__header-left">
+            @if (!string.IsNullOrEmpty(Badge))
+            {
+                <span class="plan-card__badge">@Badge</span>
+            }
             <span class="plan-card__meta-chip">@ExerciseCountLabel</span>
             @if (!string.IsNullOrEmpty(LastDoneLabel))
             {
@@ -45,6 +49,14 @@
                                  OnClick="OnMoveDown">Move down</MudMenuItem>
                     <MudMenuItem Icon="@Icons.Material.Filled.Upload" OnClick="OnExport">@("Export plan")</MudMenuItem>
                     <MudMenuItem Icon="@Icons.Material.Filled.ContentCopy" OnClick="OnDuplicate">Duplicate plan</MudMenuItem>
+                    @if (OnSetCategory.HasDelegate)
+                    {
+                        <MudDivider />
+                        <MudMenuItem Disabled="@(Category == PlanCategory.Active)" OnClick="@(() => OnSetCategory.InvokeAsync(PlanCategory.Active))">@("Move to Active")</MudMenuItem>
+                        <MudMenuItem Disabled="@(Category == PlanCategory.Deload)" OnClick="@(() => OnSetCategory.InvokeAsync(PlanCategory.Deload))">@("Move to Deload")</MudMenuItem>
+                        <MudMenuItem Disabled="@(Category == PlanCategory.Seasonal)" OnClick="@(() => OnSetCategory.InvokeAsync(PlanCategory.Seasonal))">@("Move to Seasonal")</MudMenuItem>
+                        <MudMenuItem Disabled="@(Category == PlanCategory.Archived)" OnClick="@(() => OnSetCategory.InvokeAsync(PlanCategory.Archived))">@("Archive")</MudMenuItem>
+                    }
                     <MudMenuItem Icon="@Icons.Material.Outlined.DeleteOutline" IconColor="Color.Error" OnClick="OnDelete">@("Delete plan")</MudMenuItem>
                 </MudMenu>
             </div>
@@ -56,6 +68,9 @@
     [Parameter] public string PlanName { get; set; } = "";
     [Parameter] public int ExerciseCount { get; set; }
     [Parameter] public string LastDoneLabel { get; set; } = "";
+    [Parameter] public string Badge { get; set; } = "";
+    [Parameter] public PlanCategory Category { get; set; } = PlanCategory.Active;
+    [Parameter] public EventCallback<PlanCategory> OnSetCategory { get; set; }
     [Parameter] public EventCallback OnStart { get; set; }
     [Parameter] public EventCallback OnEdit { get; set; }
     [Parameter] public EventCallback OnExport { get; set; }

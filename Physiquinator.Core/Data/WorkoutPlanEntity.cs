@@ -14,6 +14,8 @@ public class WorkoutPlanEntity
 
     public int DefaultSetCount { get; set; }
 
+    public int Category { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAtUtc { get; set; }

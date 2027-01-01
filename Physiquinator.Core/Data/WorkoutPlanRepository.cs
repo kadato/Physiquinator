@@ -18,6 +18,7 @@ public sealed class WorkoutPlanRepository(
         Name = planEntity.Name,
         RestIntervalSeconds = planEntity.RestIntervalSeconds,
         DefaultSetCount = planEntity.DefaultSetCount,
+        Category = Enum.IsDefined(typeof(PlanCategory), planEntity.Category) ? (PlanCategory)planEntity.Category : PlanCategory.Active,
         CreatedAt = planEntity.CreatedAt,
         UpdatedAtUtc = planEntity.UpdatedAtUtc == default ? planEntity.CreatedAt : planEntity.UpdatedAtUtc,
         SortOrder = planEntity.SortOrder,
@@ -46,6 +47,7 @@ public sealed class WorkoutPlanRepository(
         Name = plan.Name,
         RestIntervalSeconds = plan.RestIntervalSeconds,
         DefaultSetCount = plan.DefaultSetCount,
+        Category = (int)plan.Category,
         CreatedAt = plan.CreatedAt,
         UpdatedAtUtc = updatedAtUtc,
         SortOrder = plan.SortOrder

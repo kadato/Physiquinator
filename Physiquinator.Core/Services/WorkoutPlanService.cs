@@ -55,6 +55,7 @@ public sealed class WorkoutPlanService(WorkoutPlanRepository repository)
             Name = $"{plan.Name} Copy",
             RestIntervalSeconds = plan.RestIntervalSeconds,
             DefaultSetCount = plan.DefaultSetCount,
+            Category = plan.Category,
             CreatedAt = DateTime.UtcNow,
             SortOrder = maxSortOrder + 1,
             Exercises =

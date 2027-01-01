@@ -106,7 +106,7 @@ public sealed class AppDatabase
         }
     }
 
-    private const int CurrentSchemaVersion = 3;
+    private const int CurrentSchemaVersion = 5;
 
 #pragma warning disable S1144 // Row type is populated via reflection by sqlite-net.
 #pragma warning disable S3459 // Unassigned members should be removed.
@@ -149,6 +149,9 @@ public sealed class AppDatabase
         if (!sessionColumnNames.Contains("PlanSnapshotJson"))
             await db.ExecuteAsync("ALTER TABLE WorkoutSessionLogs ADD COLUMN PlanSnapshotJson TEXT").ConfigureAwait(false);
 
+        if (!sessionColumnNames.Contains("DiscardedAtUtc"))
+            await db.ExecuteAsync("ALTER TABLE WorkoutSessionLogs ADD COLUMN DiscardedAtUtc INTEGER").ConfigureAwait(false);
+
         if (!exerciseColumnNames.Contains("DefaultReps"))
             await db.ExecuteAsync("ALTER TABLE ExercisePlans ADD COLUMN DefaultReps INTEGER").ConfigureAwait(false);
 
@@ -157,6 +160,9 @@ public sealed class AppDatabase
 
         if (!planColumnNames.Contains("SortOrder"))
             await db.ExecuteAsync("ALTER TABLE WorkoutPlans ADD COLUMN SortOrder INTEGER NOT NULL DEFAULT 0").ConfigureAwait(false);
+
+        if (!planColumnNames.Contains("Category"))
+            await db.ExecuteAsync("ALTER TABLE WorkoutPlans ADD COLUMN Category INTEGER NOT NULL DEFAULT 0").ConfigureAwait(false);
 
         if (!exerciseColumnNames.Contains("LogType"))
             await db.ExecuteAsync("ALTER TABLE ExercisePlans ADD COLUMN LogType INTEGER NOT NULL DEFAULT 0").ConfigureAwait(false);

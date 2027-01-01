@@ -192,7 +192,7 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
         await _db.EnsureInitializedAsync();
         var planIdStr = planId.ToString();
         return await _db.Database.Table<WorkoutSessionLogEntity>()
-            .Where(s => s.WorkoutPlanId == planIdStr && s.EndedAtUtc == null)
+            .Where(s => s.WorkoutPlanId == planIdStr && s.EndedAtUtc == null && s.DiscardedAtUtc == null)
             .OrderByDescending(s => s.StartedAtUtc)
             .FirstOrDefaultAsync();
     }
@@ -229,8 +229,50 @@ public sealed class WorkoutHistoryRepository(AppDatabase db, TimeProvider time, 
     {
         await _db.EnsureInitializedAsync();
         return await _db.Database.Table<WorkoutSessionLogEntity>()
-            .Where(s => s.EndedAtUtc == null)
+            .Where(s => s.EndedAtUtc == null && s.DiscardedAtUtc == null)
             .OrderByDescending(s => s.StartedAtUtc)
+            .FirstOrDefaultAsync();
+    }
+
+    /// <summary>Marks an active session as soft-discarded so it can be restored within 7 days.</summary>
+    public async Task SoftDiscardSessionAsync(string sessionId)
+    {
+        await _db.EnsureInitializedAsync();
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
+        WorkoutSessionLogEntity? session = await _db.Database.Table<WorkoutSessionLogEntity>()
+            .Where(s => s.Id == sessionId)
+            .FirstOrDefaultAsync();
+        if (session == null) return;
+        session.DiscardedAtUtc = nowUtc;
+        session.UpdatedAtUtc = nowUtc;
+        await _db.Database.UpdateAsync(session);
+        _changeNotifier?.NotifyDataChanged();
+    }
+
+    /// <summary>Restores a soft-discarded session back to in-progress.</summary>
+    public async Task RestoreDiscardedSessionAsync(string sessionId)
+    {
+        await _db.EnsureInitializedAsync();
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
+        WorkoutSessionLogEntity? session = await _db.Database.Table<WorkoutSessionLogEntity>()
+            .Where(s => s.Id == sessionId)
+            .FirstOrDefaultAsync();
+        if (session == null) return;
+        session.DiscardedAtUtc = null;
+        session.EndedAtUtc = null;
+        session.UpdatedAtUtc = nowUtc;
+        await _db.Database.UpdateAsync(session);
+        _changeNotifier?.NotifyDataChanged();
+    }
+
+    /// <summary>Returns the most recently discarded session within the given retention window.</summary>
+    public async Task<WorkoutSessionLogEntity?> GetLatestDiscardedSessionAsync(TimeSpan retention)
+    {
+        await _db.EnsureInitializedAsync();
+        var cutoffUtc = _time.GetUtcNow().UtcDateTime - retention;
+        return await _db.Database.Table<WorkoutSessionLogEntity>()
+            .Where(s => s.DiscardedAtUtc != null && s.DiscardedAtUtc >= cutoffUtc)
+            .OrderByDescending(s => s.DiscardedAtUtc)
             .FirstOrDefaultAsync();
     }
 

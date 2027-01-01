@@ -87,7 +87,7 @@ html[data-theme="light"] {
 	--pl-stone: #5A5644;
 	--pl-stone-2: #605C4B;
 	--pl-hairline: #C6C1AB;
-	--pl-hairline-strong: #A39D82;
+	--pl-hairline-strong: #868065;
 	--pl-chip: #FFFFFF;
 	--pl-chip-2: #EDE8D3;
 	--pl-rubber: #1A1B26;
@@ -143,7 +143,7 @@ html[data-theme="dark"] {
 	--pl-stone: #8A90B8;
 	--pl-stone-2: #858CB6;
 	--pl-hairline: #282B42;
-	--pl-hairline-strong: #414770;
+	--pl-hairline-strong: #585E87;
 	--pl-chip: #181A2A;
 	--pl-chip-2: #22253B;
 	--pl-dot: rgba(192, 202, 245, 0.04);
@@ -243,7 +243,7 @@ html[data-theme="tokyo-night-storm"] {
 	--pl-stone: #8C9CC4;
 	--pl-stone-2: #9AA3C2;
 	--pl-hairline: #414868;
-	--pl-hairline-strong: #565F89;
+	--pl-hairline-strong: #68719B;
 	--pl-chip: #1F2335;
 	--pl-chip-2: #292E42;
 	--pl-rubber: #1F2335;
@@ -291,7 +291,7 @@ html[data-theme="tokyo-night-moon"] {
 	--pl-stone: #B4BFD9;
 	--pl-stone-2: #B8BFD4;
 	--pl-hairline: #2F334D;
-	--pl-hairline-strong: #444A73;
+	--pl-hairline-strong: #676D96;
 	--pl-chip: #2F334D;
 	--pl-chip-2: #444A73;
 	--pl-rubber: #1E2030;
@@ -448,7 +448,7 @@ html[data-theme="one-dark-pro"] {
 	--pl-stone: #ADB3BD;
 	--pl-stone-2: #ACB3C0;
 	--pl-hairline: #3E4451;
-	--pl-hairline-strong: #5C6370;
+	--pl-hairline-strong: #6F7683;
 	--pl-chip: #2C313C;
 	--pl-chip-2: #3E4451;
 	--pl-rubber: #21252B;
@@ -482,7 +482,7 @@ html[data-theme="one-dark-pro"] {
 	--pl-plate-shadow-color: #000000;
 	--pl-volt-fill: #E5C07B;
 	--pl-bevel-highlight: rgba(192, 202, 245, 0.07);
-	--pl-danger: #E06C75;
+	--pl-danger: #E47079;
 	--pl-warning: #E5C07B;
 	--pl-on-fill: #10111A;
 }
@@ -497,7 +497,7 @@ html[data-theme="nord"] {
 	--pl-stone: #B3BED4;
 	--pl-stone-2: #C0CAF5;
 	--pl-hairline: #434C5E;
-	--pl-hairline-strong: #4C566A;
+	--pl-hairline-strong: #747E92;
 	--pl-chip: #3B4252;
 	--pl-chip-2: #434C5E;
 	--pl-rubber: #3B4252;
@@ -545,7 +545,7 @@ html[data-theme="solarized-dark"] {
 	--pl-stone: #B0C2C9;
 	--pl-stone-2: #A4B5BB;
 	--pl-hairline: #073642;
-	--pl-hairline-strong: #586E75;
+	--pl-hairline-strong: #5F757C;
 	--pl-chip: #073642;
 	--pl-chip-2: #0A4A5A;
 	--pl-rubber: #002B36;
@@ -593,7 +593,7 @@ html[data-theme="solarized-light"] {
 	--pl-stone: #3D4F5B;
 	--pl-stone-2: #3D4F5B;
 	--pl-hairline: #EEE8D5;
-	--pl-hairline-strong: #93A1A1;
+	--pl-hairline-strong: #829090;
 	--pl-chip: #EEE8D5;
 	--pl-chip-2: #D3CBB7;
 	--pl-rubber: #657B83;
@@ -641,7 +641,7 @@ html[data-theme="github-dark"] {
 	--pl-stone: #8B949E;
 	--pl-stone-2: #888F98;
 	--pl-hairline: #30363D;
-	--pl-hairline-strong: #21262D;
+	--pl-hairline-strong: #5D6269;
 	--pl-chip: #161B22;
 	--pl-chip-2: #21262D;
 	--pl-rubber: #161B22;
@@ -690,7 +690,7 @@ html[data-theme="github-light"] {
 	--pl-stone: #57606A;
 	--pl-stone-2: #636B74;
 	--pl-hairline: #D0D7DE;
-	--pl-hairline-strong: #AFB8C1;
+	--pl-hairline-strong: #8B949D;
 	--pl-chip: #F6F8FA;
 	--pl-chip-2: #EDEEF0;
 	--pl-rubber: #24292F;
@@ -738,7 +738,7 @@ html[data-theme="night-owl"] {
 	--pl-stone: #7FA0BB;
 	--pl-stone-2: #8BB0CC;
 	--pl-hairline: #122D42;
-	--pl-hairline-strong: #1D3B53;
+	--pl-hairline-strong: #49677F;
 	--pl-chip: #0B253A;
 	--pl-chip-2: #122D42;
 	--pl-rubber: #0B253A;

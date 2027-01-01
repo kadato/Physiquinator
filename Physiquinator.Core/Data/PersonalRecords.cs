@@ -254,4 +254,107 @@ public static class PersonalRecordCalculator
         if (best != null)
             entries.Add(best);
     }
+
+    /// <summary>
+    /// Epley estimated 1RM formula (<c>weight * (1 + reps / 30)</c>), capped at
+    /// 1-10 reps because accuracy degrades sharply above 10 reps. Returns
+    /// <c>null</c> outside 1-10 reps or for non-positive weights.
+    /// </summary>
+    public static double? EstimateOneRepMaxEpley(double? weightKg, int? reps)
+    {
+        if (weightKg is not > 0 || reps is not > 0 or > 10)
+            return null;
+
+        return reps.Value == 1
+            ? weightKg.Value
+            : weightKg.Value * (1.0 + (reps.Value / 30.0));
+    }
+
+    /// <summary>
+    /// Live-set PR check for the active workout loop. Enforces two research rules:
+    /// session 1 is always a baseline (no prior rows means no PR), and volume PRs
+    /// are excluded from the live loop so only actual lifted weight, rep, or
+    /// duration records fire mid-workout.
+    /// </summary>
+    public static ExerciseRecordCandidate? FindLiveSetRecord(
+        IEnumerable<ExerciseSetLogRow> priorRows,
+        ExerciseSetLogRow newSet,
+        ExerciseLogType logType)
+    {
+        ArgumentNullException.ThrowIfNull(priorRows);
+        ArgumentNullException.ThrowIfNull(newSet);
+
+        var priorList = priorRows as IReadOnlyCollection<ExerciseSetLogRow> ?? priorRows.ToList();
+        if (priorList.Count == 0)
+            return null; // Session 1 is always a baseline.
+
+        PersonalRecords prior = Compute(priorList, logType);
+
+        if (logType == ExerciseLogType.Duration)
+        {
+            return newSet.Reps is { } seconds && seconds > 0 && Beats(prior, ExerciseRecordKind.LongestDuration, seconds)
+                ? new ExerciseRecordCandidate(ExerciseRecordKind.LongestDuration, seconds, seconds, null)
+                : null;
+        }
+
+        if (newSet.WeightKg is { } weight && weight > 0 && Beats(prior, ExerciseRecordKind.BestWeight, weight))
+        {
+            return new ExerciseRecordCandidate(
+                ExerciseRecordKind.BestWeight, weight, newSet.Reps ?? 0, weight);
+        }
+
+        if (newSet.Reps is { } reps && reps > 0 && Beats(prior, ExerciseRecordKind.MostReps, reps))
+        {
+            return new ExerciseRecordCandidate(
+                ExerciseRecordKind.MostReps, reps, reps, null);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Session ids where at least one set beat an earlier session's lifted best,
+    /// treating the chronologically first session as a baseline (never a PR).
+    /// Excludes volume PRs so stars reflect actual weight, reps, or duration.
+    /// </summary>
+    public static IReadOnlySet<string> FindRecordSessionIdsExcludingBaseline(
+        IEnumerable<ExerciseSetLogRow> rows,
+        ExerciseLogType logType)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        var bestByKind = new Dictionary<ExerciseRecordKind, double>();
+        var sessions = new HashSet<string>(StringComparer.Ordinal);
+        string? baselineSessionId = null;
+
+        foreach (ExerciseSetLogRow row in rows)
+        {
+            baselineSessionId ??= row.SessionId;
+            var isBaseline = string.Equals(row.SessionId, baselineSessionId, StringComparison.Ordinal);
+
+            if (logType == ExerciseLogType.Duration)
+            {
+                if (row.Reps is { } seconds)
+                    Consider(ExerciseRecordKind.LongestDuration, seconds, row.SessionId, isBaseline);
+                continue;
+            }
+
+            if (row.WeightKg is { } weight)
+                Consider(ExerciseRecordKind.BestWeight, weight, row.SessionId, isBaseline);
+
+            if (row.Reps is { } reps)
+                Consider(ExerciseRecordKind.MostReps, reps, row.SessionId, isBaseline);
+        }
+
+        return sessions;
+
+        void Consider(ExerciseRecordKind kind, double value, string sessionId, bool isBaseline)
+        {
+            if (value <= 0) return;
+            if (bestByKind.TryGetValue(kind, out var current) && value <= current) return;
+            bestByKind[kind] = value;
+            if (!isBaseline)
+                sessions.Add(sessionId);
+        }
+    }
 }

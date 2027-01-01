@@ -27,6 +27,7 @@ public static class PhysiquinatorServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(databasePathProvider);
 
         services.AddSingleton(TimeProvider.System);
+        services.TryAddSingleton<DayService>();
 
         if (scopeStatefulServicesPerCircuit)
         {

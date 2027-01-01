@@ -13,6 +13,7 @@
 @inject NavigationManager Navigation
 @inject IDialogService DialogService
 @inject UiFeedbackService UiFeedback
+@inject DayService DayService
 @inject WorkoutScheduleService WorkoutSchedule
 @inject WorkoutStatsService StatsService
 @inject IAppUpdateService AppUpdateService
@@ -890,7 +891,7 @@
         get
         {
             var days = string.Join(", ", ScheduleDayOrder.Where(_scheduleDays.Contains).Select(AbbreviatedDayName));
-            var next = WorkoutSchedule.NextWorkoutDay(DateOnly.FromDateTime(DateTime.Today));
+            var next = WorkoutSchedule.NextWorkoutDay(DayService.TodayLocal);
             var nextLabel = next is { } n ? $"{DayName(n.DayOfWeek)} {UiDateFormats.DateOnlyCompact(n)}" : "-";
             return string.Format("You train {0} days per week: {1}. Next training day: {2}.", _scheduleDays.Count, days, nextLabel);
         }

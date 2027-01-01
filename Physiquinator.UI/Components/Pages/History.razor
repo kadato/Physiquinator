@@ -10,6 +10,7 @@
 @inject IDialogService DialogService
 @inject WeightUnitService WeightUnitService
 @inject SyncChangeNotifier SyncNotifier
+@inject DayService DayService
 <MudStack Spacing="3">
     <PageTitle>@("History")</PageTitle>
     <PageHeader Title="@("History")">
@@ -623,7 +624,7 @@
 
     private async Task LoadHistoryDataAsync(bool applyQuery = true)
     {
-        _heatmapEndLocal = DateOnly.FromDateTime(DateTime.Today);
+        _heatmapEndLocal = DayService.TodayLocal;
         if (applyQuery)
             ApplyQueryToState();
 
@@ -785,7 +786,7 @@
         if (!CanLogBodyweight) return;
 
         var kg = _bodyweightInputKg!.Value;
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = DayService.TodayLocal;
         try
         {
             await HistoryRepo.UpsertBodyweightLogAsync(today, kg);

@@ -1,4 +1,5 @@
 @inject IJSRuntime JSRuntime
+@inject DayService DayService
 @implements IAsyncDisposable
 
 <div class="sr-only" aria-live="polite" role="status">@A11ySummary</div>
@@ -139,7 +140,7 @@
     protected override void OnParametersSet()
     {
         Weeks = Math.Clamp(Weeks, 1, 104);
-        _today = DateOnly.FromDateTime(DateTime.Today);
+        _today = DayService.TodayLocal;
         _endLocal = EndLocal ?? _today;
         var mondayOfEndWeek = HeatmapGrid.GetMondayOfWeek(_endLocal);
         _leftMonday = mondayOfEndWeek.AddDays(-7 * (Weeks - 1));
